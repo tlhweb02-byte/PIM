@@ -19,6 +19,7 @@ PAGES = {
     "modules.mod_fonts": "品牌字体",
     "modules.mod_stats": "数据统计",
     "modules.mod_pc": "电脑远程开关机",
+    "modules.mod_vpn": "VPN 订阅",
 }
 
 

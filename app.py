@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc
+from modules import auth, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 
@@ -15,7 +15,7 @@ auth.sync_cookie()
 user = auth.current_user()
 
 # 未登录：任何网址都只显示登录 / 注册页；保留原网址，登录后直接进入要访问的页面
-PAGE_PATHS = ["home", "excel", "compress", "expand", "dam", "fonts", "stats", "account", "pc"]
+PAGE_PATHS = ["home", "excel", "compress", "expand", "dam", "fonts", "stats", "account", "pc", "vpn"]
 if not user:
   st.navigation([st.Page(auth.render_login, title="登录", icon=":material/login:", url_path=p, default=(p == "home"))
                  for p in PAGE_PATHS], position="hidden").run()
@@ -41,7 +41,9 @@ def home():
 
 # 设备开关只能直接访问 /pc，不在顶部导航显示
 pc = st.Page(mod_pc.render_ui, title="电脑远程开关机", icon=":material/power_settings_new:", url_path="pc", visibility="hidden")
+# VPN 订阅同样只能直接访问 /vpn
+vpn = st.Page(mod_vpn.render_ui, title="VPN 订阅", icon=":material/vpn_key:", url_path="vpn", visibility="hidden")
 account = st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
 
-pages = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), *tools, account, pc]
+pages = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), *tools, account, pc, vpn]
 st.navigation(pages, position="top").run()

@@ -1,0 +1,84 @@
+/* VPN 订阅页（/vpn）：与 /pc 同一套 Nike 式黑白、粗体大字、浅灰卡片、胶囊按钮 */
+.st-key-vpn-hero { padding: 2.5rem 0 1.75rem; gap: 0.35rem; }
+.vpn-eyebrow {
+  font-size: 0.8rem; font-weight: 600; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #71717A;
+}
+.st-key-vpn-hero h1 {
+  font-size: clamp(2.6rem, 5vw, 4.25rem) !important; font-weight: 800 !important;
+  letter-spacing: -0.04em; line-height: 1.02; text-transform: uppercase;
+}
+.st-key-vpn-hero p { font-size: 1.05rem; color: #52525B; }
+
+.vpn-num {
+  font-size: 4.5rem; font-weight: 800; line-height: 0.9;
+  letter-spacing: -0.06em; color: #111111; font-variant-numeric: tabular-nums;
+}
+
+/* 01 打开开关：黑色大卡片 */
+.st-key-vpn-switch {
+  background: #111111; color: #FFFFFF; border-radius: 24px;
+  padding: 1.75rem 1.75rem 1.6rem; gap: 0.6rem; margin-bottom: 2.5rem;
+}
+.st-key-vpn-switch .vpn-num { color: #FFFFFF; margin-bottom: 0.75rem; }
+.st-key-vpn-switch h3 { color: #FFFFFF; font-size: 1.6rem !important; font-weight: 700 !important; letter-spacing: -0.02em; }
+.st-key-vpn-switch p, .st-key-vpn-switch strong { color: #E4E4E7; }
+.st-key-vpn-switch [data-testid="stCaptionContainer"] { color: #A1A1AA; }
+.st-key-vpn-switch a[kind="primary"], .st-key-vpn-switch [data-testid="stLinkButton"] a {
+  background: #FFFFFF !important; border-color: #FFFFFF !important; color: #111111 !important;
+  border-radius: 999px; min-height: 3.25rem; font-weight: 700; font-size: 1.05rem; max-width: 420px;
+}
+.st-key-vpn-switch [data-testid="stLinkButton"] a:hover { background: #E4E4E7 !important; border-color: #E4E4E7 !important; }
+.st-key-vpn-switch [data-testid="stLinkButton"] a p,
+.st-key-vpn-switch [data-testid="stLinkButton"] a span { color: #111111 !important; font-weight: 700; }
+
+/* 02 标题 */
+.vpn-step { display: flex; align-items: baseline; gap: 1rem; margin: 0 0 1rem; }
+.vpn-step span:last-child { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; color: #111111; }
+
+/* 客户端卡片 */
+[class*="st-key-vpn-card-"] {
+  background: #F5F5F5; border-radius: 24px;
+  padding: 1.5rem 1.5rem 1.6rem; gap: 0.5rem; margin-bottom: 1rem;
+  transition: background-color 0.3s ease;
+}
+[class*="st-key-vpn-card-"]:hover { background: #EFEFEF; }
+[class*="st-key-vpn-card-"] h3 { font-size: 1.35rem !important; font-weight: 700 !important; letter-spacing: -0.02em; line-height: 1.3; padding: 0 0 0.1rem; }
+[class*="st-key-vpn-card-"] [data-testid="stCaptionContainer"] { color: #71717A; }
+.vpn-proto {
+  display: inline-block; margin-top: 0.5rem; padding: 0.1rem 0.6rem; border-radius: 999px;
+  background: #111111; color: #FFFFFF; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em;
+}
+/* 链接框 + 复制按钮（一行胶囊） */
+.vpn-copy {
+  display: flex; align-items: center; gap: 0.4rem;
+  background: #FFFFFF; border: 1.5px solid #E4E4E7; border-radius: 999px; padding: 0.3rem 0.3rem 0.3rem 1rem;
+}
+.vpn-copy:focus-within { border-color: #111111; }
+.vpn-url {
+  flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+  font: 0.78rem/1.4 "Source Code Pro", ui-monospace, Menlo, monospace; color: #3F3F46;
+  text-overflow: ellipsis;
+}
+.vpn-copy-btn {
+  flex: none; border: none; border-radius: 999px; cursor: pointer;
+  background: #111111; color: #FFFFFF; font-weight: 600; font-size: 0.85rem;
+  padding: 0.45rem 1.1rem; transition: background-color 0.2s ease;
+}
+.vpn-copy-btn:hover { background: #3F3F46; }
+.vpn-copy-btn.done { background: #16A34A; }
+[class*="st-key-vpn-card-"] button, [class*="st-key-vpn-card-"] [data-testid="stLinkButton"] a {
+  border-radius: 999px !important; font-weight: 600;
+}
+[class*="st-key-vpn-card-"] [data-testid="stLinkButton"] a { background: #111111; border-color: #111111; color: #FFFFFF; }
+[class*="st-key-vpn-card-"] [data-testid="stLinkButton"] a:hover { background: #3F3F46; border-color: #3F3F46; color: #FFFFFF; }
+[class*="st-key-vpn-card-"] [data-testid="stPopover"] button { background: #FFFFFF; border: 1.5px solid #D4D4D8; color: #111111; }
+
+/* 口令 */
+.st-key-vpn-lock { max-width: 360px; }
+.st-key-vpn-lock button { border-radius: 999px; padding: 0 1.75rem; }
+
+@media (max-width: 768px) {
+  .vpn-num { font-size: 3.25rem; }
+  .st-key-vpn-switch { padding: 1.4rem 1.25rem; }
+}
