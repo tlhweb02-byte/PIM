@@ -278,5 +278,41 @@ class FlowTests(unittest.TestCase):
       dam.wait(3)
 
 
+class TimingTests(unittest.TestCase):
+  """预计耗时按模型 + 质量档分开统计"""
+
+  def setUp(self):
+    import tempfile
+    from pathlib import Path
+    from modules.baozun_dam import app as dam_app
+    self.app = dam_app
+    self.tmp = tempfile.TemporaryDirectory()
+    patcher = mock.patch.object(dam_app, "TIMINGS_FILE", Path(self.tmp.name) / "t.json")
+    patcher.start()
+    self.addCleanup(patcher.stop)
+    self.addCleanup(self.tmp.cleanup)
+
+  def test_quality_separated(self):
+    a = self.app
+    for s in (20, 30, 40):
+      a.record_timing("gpt", s, "low")
+    a.record_timing("gpt", 400, "high")
+    self.assertEqual(a.estimate_seconds("gpt", "low"), 30)
+    self.assertEqual(a.estimate_seconds("gpt", "high"), 400)
+
+  def test_unknown_quality_uses_default_not_other_quality(self):
+    a = self.app
+    a.record_timing("gpt", 26, "low")
+    self.assertEqual(a.estimate_seconds("gpt", "high"), a.DEFAULT_ESTIMATES["high"])
+    self.assertEqual(a.estimate_seconds("gpt", "medium"), a.DEFAULT_ESTIMATES["medium"])
+
+  def test_model_without_quality(self):
+    a = self.app
+    self.assertEqual(a.estimate_seconds("gemini"), a.DEFAULT_ESTIMATE)
+    a.record_timing("gemini", 50)
+    self.assertEqual(a.estimate_seconds("gemini"), 50)
+    self.assertEqual(a.estimate_seconds("other"), 50)  # 没有该模型记录时用全部记录
+
+
 if __name__ == "__main__":
   unittest.main()

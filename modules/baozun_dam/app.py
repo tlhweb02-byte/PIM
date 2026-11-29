@@ -36,18 +36,33 @@ def _load_timings() -> dict:
     return {}
 
 
-def estimate_seconds(model: str) -> int:
-  """按该模型最近几次实际耗时的中位数估算；没有记录时用全部模型的，再没有就用默认值"""
+# 没有该质量档历史数据时的预计秒数（粗估：质量越高越慢；晚高峰「超高」大图曾在宝尊排队 14 分钟后超时）
+DEFAULT_ESTIMATES = {"low": 60, "medium": 150, "high": 300}
+
+
+def timing_key(model: str, quality: str | None = None) -> str:
+  """耗时按「模型 + 质量档」分开统计；不支持质量参数的模型（如 Gemini）只按模型"""
+  return f"{model}|{quality}" if quality else model
+
+
+def estimate_seconds(model: str, quality: str | None = None) -> int:
+  """按该模型、该质量档最近几次实际耗时的中位数估算。
+  没有该质量档记录时：用该档的默认值（不能拿「标准」的耗时去估「超高」，会差好几倍）；
+  不分质量的模型依次退回到该模型、全部记录、默认值"""
   timings = _load_timings()
-  values = timings.get(model) or [v for vs in timings.values() for v in vs]
+  values = timings.get(timing_key(model, quality))
+  if not values and quality:
+    return DEFAULT_ESTIMATES.get(quality, DEFAULT_ESTIMATE)
+  values = values or timings.get(model) or [v for vs in timings.values() for v in vs]
   return int(statistics.median(values)) if values else DEFAULT_ESTIMATE
 
 
-def record_timing(model: str, seconds: float):
+def record_timing(model: str, seconds: float, quality: str | None = None):
   """记录一次实际耗时，供下次预计进度使用；写失败不影响出图"""
   try:
     timings = _load_timings()
-    timings[model] = (timings.get(model) or [])[-(KEEP_TIMINGS - 1):] + [int(seconds)]
+    key = timing_key(model, quality)
+    timings[key] = (timings.get(key) or [])[-(KEEP_TIMINGS - 1):] + [int(seconds)]
     tmp = TIMINGS_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(timings), encoding="utf-8")
     tmp.replace(TIMINGS_FILE)
@@ -96,8 +111,8 @@ def _run_job(job, status):
     job["message"] = dam.send(job["conversation"], job["payload"])
     job["submitted_at"] = time.time()
   status.write(f"{job['model_name']} 生成中...")
-  model = job["payload"]["model"]
-  estimate = job.setdefault("estimate", estimate_seconds(model))
+  model, quality = job["payload"]["model"], job["payload"].get("quality")
+  estimate = job.setdefault("estimate", estimate_seconds(model, quality))
   bar = st.progress(0.0, text=_progress_text(0, estimate))
 
   def tick(_):
@@ -108,7 +123,7 @@ def _run_job(job, status):
   tick(0)
   images = dam.wait(job["message"], poll_interval=2, on_tick=tick)
   gen_seconds = time.time() - job["submitted_at"]
-  record_timing(model, gen_seconds)
+  record_timing(model, gen_seconds, quality)
   status.write("下载图片...")
   dl_start = time.time()
   ext = "jpg" if job["payload"]["outputFormat"] == "jpeg" else job["payload"]["outputFormat"]
@@ -131,7 +146,7 @@ def _run_job(job, status):
       size = f"{target[0]}×{target[1]}（由 {size} 缩放）"
     results.append({"bytes": data, "name": f"dam_{job['message']}_{i}.{ext}", "size": size})
   bar.progress(1.0, text=f"全部完成：出图 {gen_seconds:.0f} 秒 · 下载 {time.time() - dl_start:.0f} 秒")
-  print(f"[素材生成] {job['payload']['model']} {job['payload']['size']} {len(results)} 张 "
+  print(f"[素材生成] {job['payload']['model']} {job['payload']['size']} 质量 {quality or '-'} {len(results)} 张 "
         f"参考图 {len(job.get('refs') or [])} 张 "
         f"出图 {gen_seconds:.0f} 秒 下载 {time.time() - dl_start:.0f} 秒")
   return results
