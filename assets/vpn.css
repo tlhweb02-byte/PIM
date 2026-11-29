@@ -48,6 +48,14 @@
 .st-key-vpn-switch [data-testid="stLinkButton"] a:hover { background: #E4E4E7 !important; border-color: #E4E4E7 !important; }
 .st-key-vpn-switch [data-testid="stLinkButton"] a p,
 .st-key-vpn-switch [data-testid="stLinkButton"] a span { color: #111111 !important; font-weight: 700; }
+/* 次要按钮「进入产品页」：透明底、白色描边 */
+.st-key-vpn-switch a[data-testid="stBaseLinkButton-secondary"] {
+  background: transparent !important; border: 1.5px solid #52525B !important;
+  min-height: 2.6rem !important; font-size: 0.92rem !important;
+}
+.st-key-vpn-switch a[data-testid="stBaseLinkButton-secondary"]:hover { border-color: #FFFFFF !important; background: transparent !important; }
+.st-key-vpn-switch a[data-testid="stBaseLinkButton-secondary"] p,
+.st-key-vpn-switch a[data-testid="stBaseLinkButton-secondary"] span { color: #E4E4E7 !important; font-weight: 600; }
 
 /* 02 标题 */
 .vpn-step { display: flex; align-items: baseline; gap: 1rem; margin: 0 0 1rem; }

@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 from modules import mod_vpn
 
-SECRETS = {"vpn": {"portal": "https://example.com/portal", "links": [
+SECRETS = {"vpn": {"portal": "https://example.com/clientarea.php?action=productdetails&id=7", "links": [
     {"name": "Shadowrocket（小火箭）", "protocol": "SS", "desc": "iOS", "url": "https://sub.example/ss"},
     {"name": "Shadowrocket（小火箭）", "protocol": "Trojan", "url": "https://sub.example/tj"},
     {"name": "Clash", "protocol": "SS", "desc": "FlClash", "url": "https://sub.example/clash?a=1&b=2"},
@@ -20,7 +20,7 @@ SECRETS = {"vpn": {"portal": "https://example.com/portal", "links": [
 class ConfigTests(unittest.TestCase):
     def test_load_config(self):
         portal, password, links = mod_vpn.load_config(SECRETS)
-        self.assertEqual((portal, password), ("https://example.com/portal", ""))
+        self.assertEqual((portal, password), ("https://example.com/clientarea.php?action=productdetails&id=7", ""))
         self.assertEqual(len(links), 4)  # 空链接被跳过
         self.assertEqual(links[1]["desc"], "")
 
@@ -50,6 +50,14 @@ class ImportUrlTests(unittest.TestCase):
     def test_unsupported(self):
         self.assertEqual(mod_vpn.import_url("Clash 兼容订阅", "https://x"), "")
         self.assertEqual(mod_vpn.import_url("通用订阅", "https://x"), "")
+
+    def test_switch_url(self):
+        u = mod_vpn.switch_url("https://flower.yt/clientarea.php?action=productdetails&id=123")
+        self.assertEqual(u, "https://flower.yt/clientarea.php?action=productdetails&id=123"
+                            "&V2raySocksAction=ActivateSublink&Serviceid=123")
+        self.assertEqual(mod_vpn.switch_url("https://flower.yt/clientarea.php"), "")
+        self.assertEqual(mod_vpn.switch_url("https://x/?id=abc"), "")
+        self.assertEqual(mod_vpn.switch_url(""), "")
 
     def test_account(self):
         self.assertEqual(mod_vpn.load_account({}), ("", ""))
@@ -95,6 +103,9 @@ class PageTests(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertEqual(at.title[0].value, "VPN 订阅")
         self.assertEqual(self._urls(at), 4)
+        labels = [b.proto.label for b in at.get("link_button")]
+        self.assertEqual(labels[:2], ["一键打开开关", "进入产品页"])
+        self.assertIn("V2raySocksAction=ActivateSublink", at.get("link_button")[0].proto.url)
         steps = sum(1 for h in at.get("html") if '<div class="vpn-tut-step">' in h.proto.body)
         self.assertEqual(steps, len(mod_vpn.TUTORIAL))  # 图文教程每一步都渲染了
 

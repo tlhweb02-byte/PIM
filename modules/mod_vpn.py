@@ -26,7 +26,7 @@ import hmac
 import html
 import io
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlencode, urlsplit, urlunsplit
 
 import streamlit as st
 
@@ -66,6 +66,24 @@ def load_config(secrets=None):
             "url": url,
         })
     return portal, password, links
+
+
+def switch_url(portal):
+    """由产品详情页地址生成「打开订阅更新开关」的直达链接；无法识别时返回空字符串。
+
+    2026-11-29 抓包：产品页上的按钮只是发一个 GET 请求
+        clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>
+    返回纯文本 success，只靠浏览器里的登录 Cookie 鉴权（没有 CSRF 令牌）。
+    所以在用户自己已登录 flower.yt 的浏览器里打开这个链接，开关就直接打开了。
+    """
+    parts = urlsplit(portal)
+    ids = parse_qs(parts.query).get("id")
+    if not parts.scheme or not ids or not ids[0].isdigit():
+        return ""
+    sid = ids[0]
+    query = urlencode({"action": "productdetails", "id": sid,
+                       "V2raySocksAction": "ActivateSublink", "Serviceid": sid})
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
 
 
 def load_account(secrets=None):
@@ -178,9 +196,11 @@ def _unlocked(password):
 
 
 TUTORIAL = [  # (说明, 配图文件名或 None)
-    ("点上方 **前往打开开关**。第一次打开会先出现 Cloudflare 人机验证，勾选「Verify you are human」；"
-     "要求登录时，用旁边复制的 **账号** 和 **密码** 登录 FlowerCloud。", None),
-    ("登录后一般会直接进入产品详情页。如果停在「客户中心」首页，"
+    ("点上方 **一键打开开关**，新标签页里只显示 `success` 就说明开关已经打开，直接去客户端更新订阅即可。", None),
+    ("没看到 `success`：第一次打开会先出现 Cloudflare 人机验证，勾选「Verify you are human」；"
+     "要求登录时，用旁边复制的 **账号** 和 **密码** 登录 FlowerCloud，登录后回到本页再点一次 **一键打开开关**。"
+     "下面几步是一键开启不成功时的手动方法（点 **进入产品页**）。", None),
+    ("如果停在「客户中心」首页，"
      "在 **您已激活的产品/服务** 里点 **Global Acceleration Plus**。", "vpn-step1-products.jpg"),
     ("进入产品页会弹出「重要提示」，点 **关闭** 即可。", "vpn-step2-notice.jpg"),
     ("向下滚动到 **订阅链接**，链接被一个「订阅更新开关已关闭」的弹框挡住，点里面的 **打开订阅更新开关**。",
@@ -200,23 +220,34 @@ def _tutorial():
                 st.image(str(ASSETS / "vpn" / img), width="stretch")
 
 
+def _switch_buttons(portal):
+    direct = switch_url(portal)
+    if direct:
+        st.link_button("一键打开开关", url=direct, type="primary", icon=":material/toggle_on:", width="stretch")
+        st.link_button("进入产品页", url=portal, icon=":material/open_in_new:", width="stretch")
+    else:  # 地址里认不出产品编号时，退回到进入产品页手动点
+        st.link_button("前往打开开关", url=portal, type="primary", icon=":material/toggle_on:", width="stretch")
+
+
 def _switch_card(portal, account, account_password):
     with st.container(key="vpn-switch"):
         st.html('<div class="vpn-num">01</div>')
         st.subheader("打开订阅更新开关", anchor=False)
-        st.write(f"出于安全考虑，订阅更新默认关闭。点下方按钮进入 FlowerCloud 产品页，"
-                 f"在「订阅链接」上方点 **打开订阅更新开关**，之后 **{SWITCH_MINUTES} 分钟内** 到客户端里更新订阅。")
+        st.write(f"出于安全考虑，订阅更新默认关闭。点 **一键打开开关**，新页面显示 `success` 即已打开，"
+                 f"之后 **{SWITCH_MINUTES} 分钟内** 到客户端里更新订阅。")
         if account or account_password:
             left, right = st.columns([2, 3], gap="medium", vertical_alignment="center")
-            left.link_button("前往打开开关", url=portal, type="primary", icon=":material/toggle_on:", width="stretch")
+            with left:
+                _switch_buttons(portal)
             with right:
                 if account:
                     st.html(copy_box_html("vpn-acc", account, "账号"), unsafe_allow_javascript=True)
                 if account_password:
                     st.html(copy_box_html("vpn-pwd", account_password, "密码", mask=True), unsafe_allow_javascript=True)
         else:
-            st.link_button("前往打开开关", url=portal, type="primary", icon=":material/toggle_on:", width="stretch")
-        st.caption("首次打开可能要先通过 Cloudflare 验证并登录 flower.yt。已下载的配置不会失效，只有需要更新节点时才要打开开关。")
+            _switch_buttons(portal)
+        st.caption("需要在本浏览器里登录过 flower.yt；没登录时会先跳到 Cloudflare 验证和登录页，登录后再点一次。"
+                   "已下载的配置不会失效，只有需要更新节点时才要打开开关。")
     _tutorial()
 
 
