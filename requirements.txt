@@ -16,3 +16,4 @@ google-auth==2.57.1
 scrapling==0.4.15
 python-dotenv==1.2.3
 qrcode==8.2
+paramiko==4.0.0

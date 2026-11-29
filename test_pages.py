@@ -12,8 +12,10 @@ PAGES = {
     "modules.mod_07_excel": "表格转化",
     "modules.mod_05_compress": "图片压缩",
     "modules.baozun_expand.app": "智能扩图",
+    "modules.baozun_dam.app": "素材生成",
     "modules.mod_fonts": "品牌字体",
     "modules.mod_stats": "数据统计",
+    "modules.mod_pc": "设备开关",
 }
 
 

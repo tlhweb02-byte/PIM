@@ -10,6 +10,7 @@
 | 智能扩图 | `/expand` | 宝尊 ROSS 引擎扩展图片背景 |
 | 品牌字体 | `/fonts` | Helvetica Neue · NowText 字体包 |
 | 数据统计 | `/stats` | 团队使用数据（Google 表格存储） |
+| 设备开关 | `/pc` | 四台电脑远程开机 / 关机（不在导航显示，需直接访问；配置见 `modules/mod_pc.py` 顶部） |
 
 ## 运行
 
@@ -30,5 +31,5 @@ streamlit run app.py
 ## 测试
 
 ```bash
-python -m unittest test_pages test_excel_titles
+python -m unittest test_pages test_excel_titles test_pc
 ```

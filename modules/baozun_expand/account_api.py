@@ -341,7 +341,7 @@ class BaozunAccountAPI:
     resp = session.get(
         f"{UAAC_BASE}/api/uaac/account/token",
         params={"saasTenantCode": self.tenant, "appkey": self.appkey},
-        timeout=15,
+        timeout=(30, 45),
     ).json()
     code = str(resp.get("code", ""))
     if code in ("0", "200", "00000"):
@@ -368,7 +368,7 @@ class BaozunAccountAPI:
     session = self._new_session()
 
     # 1. 获取 RSA 公钥并加密密码
-    pk_resp = session.get(f"{UAAC_BASE}/api/uaac/account/publicKey", timeout=15)
+    pk_resp = session.get(f"{UAAC_BASE}/api/uaac/account/publicKey", timeout=(30, 45))
     if pk_resp.status_code != 200:
       raise ValueError(f"获取宝尊加密公钥失败: HTTP {pk_resp.status_code}")
     n, e = _parse_rsa_public_key(pk_resp.json()["data"])
@@ -378,7 +378,7 @@ class BaozunAccountAPI:
     login_resp = session.post(
         f"{UAAC_BASE}/api/uaac/account/login",
         json={"loginName": self.username, "password": enc_pwd},
-        timeout=15,
+        timeout=(30, 45),
     ).json()
     code = str(login_resp.get("code", ""))
     if code not in ("0", "200", "00000"):
@@ -410,7 +410,7 @@ class BaozunAccountAPI:
       send_resp = session.get(
           f"{UAAC_BASE}/api/uaac/account/twoFactor/sendCode",
           params={"type": "email", "saasTenantCode": self.tenant},
-          timeout=15,
+          timeout=(30, 45),
       ).json()
       code = str(send_resp.get("code", ""))
       if code not in ("0", "200", "00000"):
@@ -437,7 +437,7 @@ class BaozunAccountAPI:
               "saasTenantCode": self.tenant,
               "code": otp,
           },
-          timeout=15,
+          timeout=(30, 45),
       ).json()
       code = str(verify_resp.get("code", ""))
       if code not in ("0", "200", "00000"):
@@ -469,7 +469,7 @@ class BaozunAccountAPI:
             "saasTenantCode": self.tenant,
             "code": otp_code,
         },
-        timeout=15,
+        timeout=(30, 45),
     ).json()
     code = str(verify_resp.get("code", ""))
     if code not in ("0", "200", "00000"):

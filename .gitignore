@@ -16,3 +16,10 @@ __pycache__/
 .venv/
 venv/
 modules/stats_data.json
+
+# 网站账号数据库（含密码哈希与登录令牌）
+data/
+
+# 服务器上改代码时留下的备份（如 app.py.bak-net）、密钥文件的各种备份
+*.bak-*
+.streamlit/secrets.toml*

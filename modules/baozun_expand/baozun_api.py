@@ -137,7 +137,7 @@ class BaozunExpandAPI:
     for path in ("/ross-modern-api/login", "/iforce/login"):
       try:
         resp = self.session.post(
-            self.base_url + path, json={}, headers=self._auth_headers(), timeout=15
+            self.base_url + path, json={}, headers=self._auth_headers(), timeout=(30, 45)
         )
         if _json(resp).get("success") is not True:
           print(f"兑换登录 {path} 未成功: {resp.text[:120]}")
@@ -279,7 +279,7 @@ class BaozunExpandAPI:
         "prompt": "",
         "generateChannel": 110,
     }
-    data = _json(self._request("post", "/iforce/art/image/imageExpand", json=payload, timeout=15))
+    data = _json(self._request("post", "/iforce/art/image/imageExpand", json=payload, timeout=(30, 45)))
     if isinstance(data, dict):
       if data.get("success") is not True:
         raise ValueError(f"提交扩图任务失败: {data.get('message') or data}")
@@ -308,7 +308,7 @@ class BaozunExpandAPI:
     while time.time() - start < timeout:
       data = _json(self._request(
           "get", "/iforce/art/image/getImageExpand",
-          params={"recordCode": record_code}, timeout=15,
+          params={"recordCode": record_code}, timeout=(30, 45),
       ))
       if isinstance(data, dict):
         if data.get("success") is False:
