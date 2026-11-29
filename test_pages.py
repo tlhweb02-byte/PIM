@@ -2,11 +2,14 @@
 import io
 import unittest
 import zipfile
+from pathlib import Path
 
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from modules.mod_05_compress import compress_files
+
+APP = str(Path(__file__).resolve().parent / "app.py")
 
 PAGES = {
     "modules.mod_07_excel": "表格转化",
@@ -15,7 +18,7 @@ PAGES = {
     "modules.baozun_dam.app": "素材生成",
     "modules.mod_fonts": "品牌字体",
     "modules.mod_stats": "数据统计",
-    "modules.mod_pc": "设备开关",
+    "modules.mod_pc": "电脑远程开关机",
 }
 
 
@@ -37,11 +40,21 @@ class PageTests(unittest.TestCase):
                 self.assertEqual(app.title[0].value, title)
 
     def test_app_navigation_runs(self):
-        app = AppTest.from_file("app.py").run(timeout=30)
+        # 模拟已登录用户（否则只显示登录页），并跳过宝尊 DAM 后台预热，不连真实接口
+        script = (
+            "from unittest import mock\n"
+            "from modules import auth\n"
+            "from modules.baozun_dam import app as dam\n"
+            "mock.patch.object(auth, 'current_user', return_value={'username': '测试'}).start()\n"
+            "mock.patch.object(dam, 'get_dam_api', return_value=None).start()\n"
+            f"exec(compile(open({APP!r}, encoding='utf-8').read(), {APP!r}, 'exec'),"
+            f" {{'__file__': {APP!r}, '__name__': '__main__'}})\n"
+        )
+        app = AppTest.from_string(script).run(timeout=30)
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(app.title[0].value, "作图自动化中台")
         # 首页每个章节都有标题，并带粒子脚本
-        self.assertEqual([h.value for h in app.header], ["表格转化", "图片压缩", "智能扩图", "数据统计"])
+        self.assertEqual([h.value for h in app.header], ["表格转化", "图片压缩", "智能扩图", "素材生成", "品牌字体", "数据统计"])
 
 
 class FontsPageTests(unittest.TestCase):

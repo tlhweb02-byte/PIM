@@ -17,14 +17,12 @@
   const lerp = (a, b, t) => a + (b - a) * t;
 
   // ---------- 目标形态：每个形态 N 个 [x, y, z]，范围约 [-1, 1] ----------
-  function swoosh() {
-    const W = 480, H = Math.round(W * 11.2 / 24);
+  // 在离屏画布上画出图形，按像素采样出 N 个点（45% 取边缘，轮廓更清晰）；返回 [x, y]，x ∈ [-1, 1]
+  function sampleMask(W, H, draw) {
     const c = document.createElement("canvas");
     c.width = W; c.height = H;
     const g = c.getContext("2d");
-    g.scale(W / 24, H / 11.2);
-    g.translate(0, -5.5);
-    g.fill(new Path2D(SWOOSH_PATH));
+    draw(g);
     const data = g.getImageData(0, 0, W, H).data;
     const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && data[(y * W + x) * 4 + 3] > 128;
     const fill = [], edge = [];
@@ -32,16 +30,25 @@
       if (!on(x, y)) continue;
       (on(x + 1, y) && on(x - 1, y) && on(x, y + 1) && on(x, y - 1) ? fill : edge).push([x, y]);
     }
+    if (!fill.length && !edge.length) edge.push([W / 2, H / 2]);
     const pts = [];
     for (let i = 0; i < N; i++) {
-      const src = Math.random() < 0.45 ? edge : fill;
+      const src = (Math.random() < 0.45 && edge.length) || !fill.length ? edge : fill;
       const [px, py] = src[(Math.random() * src.length) | 0];
-      const x = (px / W) * 2 - 1;
-      const y = -((py / H) * 2 - 1) * (H / W);
-      // 沿 x 方向弯出弧度 + 少量厚度，形成立体感
-      pts.push([x, y + 0.08, 0.35 * Math.cos(x * 1.4) - 0.2 + rand(-0.06, 0.06)]);
+      pts.push([(px / W) * 2 - 1, -((py / H) * 2 - 1) * (H / W)]);
     }
     return pts;
+  }
+
+  function swoosh() {
+    const W = 480, H = Math.round(W * 11.2 / 24);
+    return sampleMask(W, H, (g) => {
+      g.scale(W / 24, H / 11.2);
+      g.translate(0, -5.5);
+      g.fill(new Path2D(SWOOSH_PATH));
+    }).map(([x, y]) =>
+      // 沿 x 方向弯出弧度 + 少量厚度，形成立体感
+      [x, y + 0.08, 0.35 * Math.cos(x * 1.4) - 0.2 + rand(-0.06, 0.06)]);
   }
 
   function grid() { // 表格转化：表格框线（横线 + 竖线），按线长分配粒子
@@ -72,6 +79,29 @@
     return pts;
   }
 
+  function photo() { // 素材生成：图片图标（相框 + 太阳 + 山峦）
+    const W = 400, H = 300;
+    return sampleMask(W, H, (g) => {
+      g.lineWidth = 14;
+      g.lineJoin = "round";
+      g.strokeRect(24, 24, W - 48, H - 48);
+      g.beginPath(); g.arc(288, 98, 30, 0, Math.PI * 2); g.fill();
+      g.beginPath();
+      g.moveTo(40, H - 40); g.lineTo(150, 120); g.lineTo(225, 205);
+      g.lineTo(265, 165); g.lineTo(W - 40, H - 40); g.closePath(); g.fill();
+    }).map(([x, y]) => [x * 0.9, y * 0.9, rand(-0.05, 0.05)]);
+  }
+
+  function glyphs() { // 品牌字体：“Aa”字形
+    const W = 480, H = 260;
+    return sampleMask(W, H, (g) => {
+      g.font = 'bold 210px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText("Aa", W / 2, H / 2 + 8);
+    }).map(([x, y]) => [x * 0.95, y * 0.95, rand(-0.07, 0.07)]);
+  }
+
   function bars() { // 数据统计：柱状图
     const H = [0.45, 0.8, 0.6, 1.1, 0.9], pts = [];
     for (let i = 0; i < N; i++) {
@@ -81,9 +111,10 @@
     return pts;
   }
 
-  const SHAPES = [swoosh(), grid(), sphere(), ring(), bars()];
+  // 顺序与首页章节一致（modules/mod_home.py 的 SECTIONS，前面多一个首屏 Swoosh）
+  const SHAPES = [swoosh(), grid(), sphere(), ring(), photo(), glyphs(), bars()];
   // 每个章节的视角 [绕 X, 绕 Y]
-  const VIEWS = [[0.12, -0.35], [0.5, 0.3], [0.25, 0.0], [0.15, 0.45], [0.2, -0.45]];
+  const VIEWS = [[0.12, -0.35], [0.5, 0.3], [0.25, 0.0], [0.15, 0.45], [0.18, 0.35], [0.1, -0.3], [0.2, -0.45]];
 
   const P = Array.from({ length: N }, (_, i) => {
     const s = SHAPES[0][i];
@@ -143,7 +174,7 @@
     document.addEventListener("pointerleave", onLeave);
   }
 
-  // ---------- 滚动进度：根据各章节相对视口位置计算 0..4 ----------
+  // ---------- 滚动进度：根据各章节相对视口位置计算 0..章节数-1 ----------
   let sections = [];
   function progress() {
     sections = [...document.querySelectorAll(SECTION_SELECTOR)];
