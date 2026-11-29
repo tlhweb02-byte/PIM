@@ -26,6 +26,18 @@
 5. **在服务器上用 `pkill -f` / `pgrep -f` 时要小心**：`ssh pim '...'` 这条命令自身的命令行里就包含匹配串，会把自己的 SSH 会话也杀掉。
 6. 不要提交、也不要在对话里贴出 `.streamlit/secrets.toml` 里的任何内容（宝尊账号、QQ 邮箱授权码、设备令牌、邀请码等）。
 
+## Git 与 GitHub
+
+- 仓库：`github.com/tlhweb02-byte/pim`。服务器上的 `/opt/pim` 平时停在 `main` 分支，线上运行的就是 `main` 的代码。
+- 服务器用**部署密钥**（`/home/tlhweb/.ssh/id_ed25519_github`，已在 GitHub 仓库 Deploy keys 里开启写入权限）拉取和推送，已写进仓库配置 `core.sshCommand`。不要向用户索要 GitHub 令牌或密码。
+- 在服务器上改完、测试通过、重启验证后，**要提交并推送**，别再让改动长期停留在工作区：
+  ```bash
+  cd /opt/pim && sudo -u tlhweb git add -A && sudo -u tlhweb git commit -m "说明" && sudo -u tlhweb git push origin main
+  ```
+  提交前用 `git status` 确认没有带上密钥、数据库、备份文件（`.gitignore` 已覆盖常见情况）。
+- 推送前先 `git fetch`，看远程 `main` 有没有别人（例如云端会话）的新提交，有的话先合并再推。
+- GitHub 上的 `claude/clever-edison-kla6fv` 分支有一个未合并的提交：“通过 GitHub Actions 自动部署到香港服务器”。启用前要先和用户确认，并检查它会不会覆盖服务器上未提交的改动。
+
 ## 网站账号（`modules/auth.py`）
 
 - 整站都要登录才能用。未登录时，任何网址都只显示登录 / 注册页，原网址保持不变，登录后直接进入要访问的页面。
