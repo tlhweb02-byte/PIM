@@ -51,6 +51,22 @@ class ImportUrlTests(unittest.TestCase):
         self.assertEqual(mod_vpn.import_url("Clash 兼容订阅", "https://x"), "")
         self.assertEqual(mod_vpn.import_url("通用订阅", "https://x"), "")
 
+    def test_account(self):
+        self.assertEqual(mod_vpn.load_account({}), ("", ""))
+        self.assertEqual(mod_vpn.load_account({"vpn": {"account": " a@b.c ", "account_password": "p w"}}),
+                         ("a@b.c", "p w"))
+
+    def test_masked_box(self):
+        h = mod_vpn.copy_box_html("p1", "secret", "密码", mask=True)
+        self.assertNotIn(' value="secret"', h)  # 输入框里只显示圆点
+        self.assertIn('data-value="secret"', h)  # 复制时取这里
+        self.assertIn("密码", h)
+
+    def test_tutorial_images_exist(self):
+        for _, img in mod_vpn.TUTORIAL:
+            if img:
+                self.assertTrue((mod_vpn.ASSETS / "vpn" / img).exists(), img)
+
     def test_copy_box_escapes(self):
         h = mod_vpn.copy_box_html("b1", 'https://x/?a=1&b="2"')
         self.assertIn('value="https://x/?a=1&amp;b=&quot;2&quot;"', h)
@@ -68,8 +84,10 @@ def _page():
 
 
 class PageTests(unittest.TestCase):
-    def _run(self, secrets):
-        with mock.patch.object(mod_vpn, "load_config", return_value=mod_vpn.load_config(secrets)):
+    def _run(self, secrets, account=("", "")):
+        # 两个读取函数都打桩，避免读到服务器上真实的 secrets.toml
+        with mock.patch.object(mod_vpn, "load_config", return_value=mod_vpn.load_config(secrets)), \
+                mock.patch.object(mod_vpn, "load_account", return_value=account):
             return AppTest.from_function(_page).run()
 
     def test_render(self):
@@ -77,6 +95,13 @@ class PageTests(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertEqual(at.title[0].value, "VPN 订阅")
         self.assertEqual(self._urls(at), 4)
+        steps = sum(1 for h in at.get("html") if '<div class="vpn-tut-step">' in h.proto.body)
+        self.assertEqual(steps, len(mod_vpn.TUTORIAL))  # 图文教程每一步都渲染了
+
+    def test_render_with_account(self):
+        at = self._run(SECRETS, account=("a@b.c", "pw"))
+        self.assertFalse(at.exception)
+        self.assertEqual(self._urls(at), 6)  # 4 条订阅 + 账号 + 密码
 
     @staticmethod
     def _urls(at):
@@ -88,7 +113,8 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self._urls(at), 0)
         at.text_input[0].input("pw")
         at.button[0].click()
-        with mock.patch.object(mod_vpn, "load_config", return_value=mod_vpn.load_config(secrets)):
+        with mock.patch.object(mod_vpn, "load_config", return_value=mod_vpn.load_config(secrets)), \
+                mock.patch.object(mod_vpn, "load_account", return_value=("", "")):
             at.run()
         self.assertEqual(self._urls(at), 4)
 

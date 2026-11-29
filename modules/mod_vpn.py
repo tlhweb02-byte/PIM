@@ -12,6 +12,8 @@
     [vpn]
     portal = "https://flower.yt/clientarea.php?action=productdetails&id=..."   # 产品详情页
     password = "访问口令"          # 可选；设置后打开页面需先输入
+    account = "FlowerCloud 登录账号"        # 可选；与下一项一起显示在开关按钮旁，供复制
+    account_password = "FlowerCloud 登录密码"
 
     [[vpn.links]]
     name = "Shadowrocket（小火箭）"  # 同名的多条链接合并成一张卡片
@@ -66,6 +68,18 @@ def load_config(secrets=None):
     return portal, password, links
 
 
+def load_account(secrets=None):
+    """FlowerCloud 登录账号与密码（[vpn] 的 account / account_password），页面上供复制。"""
+    if secrets is None:
+        try:
+            cfg = st.secrets["vpn"] if "vpn" in st.secrets else {}
+        except Exception:
+            cfg = {}
+    else:
+        cfg = secrets.get("vpn", {})
+    return str(cfg.get("account", "")).strip(), str(cfg.get("account_password", ""))
+
+
 def group_links(links):
     """按客户端名称合并，保持配置里的先后顺序：[(名称, 说明, [链接…]), …]。"""
     groups = {}
@@ -91,17 +105,19 @@ def import_url(name, url, remark=REMARK):
     return ""
 
 
-def copy_box_html(box_id, url):
-    """只读链接框 + 复制按钮。
+def copy_box_html(box_id, value, label="", mask=False):
+    """只读文本框 + 复制按钮；label 为框内左侧小标签，mask=True 时以圆点显示（密码）。
 
     网站只有 HTTP，浏览器不提供 navigator.clipboard（只在 HTTPS 下可用），
-    Streamlit 自带的代码框复制按钮因此不显示；这里改用 document.execCommand('copy')，
+    Streamlit 自带的代码框复制按钮因此不显示；这里改用临时 textarea + document.execCommand('copy')，
     HTTPS 下优先用 navigator.clipboard。
     """
-    value = html.escape(url, quote=True)
+    esc = html.escape(value, quote=True)
+    shown = "•" * 10 if mask else esc
+    tag = f'<span class="vpn-label">{html.escape(label)}</span>' if label else ""
     return f"""
-<div class="vpn-copy" id="{box_id}">
-  <input class="vpn-url" type="text" readonly value="{value}" aria-label="订阅链接">
+<div class="vpn-copy{' masked' if mask else ''}" id="{box_id}" data-value="{esc}">
+  {tag}<input class="vpn-url" type="text" readonly value="{shown}" aria-label="{html.escape(label or '订阅链接', quote=True)}">
   <button type="button" class="vpn-copy-btn">复制</button>
 </div>
 <script>
@@ -110,18 +126,23 @@ def copy_box_html(box_id, url):
   if (!box || box.dataset.ready) return;
   box.dataset.ready = "1";
   const input = box.querySelector("input"), btn = box.querySelector("button");
-  input.addEventListener("focus", () => input.select());
+  const text = box.dataset.value;
+  if (!box.classList.contains("masked")) input.addEventListener("focus", () => input.select());
   btn.addEventListener("click", async () => {{
     let ok = false;
     try {{
-      if (navigator.clipboard && window.isSecureContext) {{ await navigator.clipboard.writeText(input.value); ok = true; }}
+      if (navigator.clipboard && window.isSecureContext) {{ await navigator.clipboard.writeText(text); ok = true; }}
     }} catch (e) {{}}
     if (!ok) {{
-      input.focus(); input.select(); input.setSelectionRange(0, input.value.length);
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+      document.body.appendChild(ta);
+      ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
       try {{ ok = document.execCommand("copy"); }} catch (e) {{}}
-      input.blur();
+      ta.remove();
     }}
-    btn.textContent = ok ? "已复制" : "请长按链接手动复制";
+    btn.textContent = ok ? "已复制" : "复制失败";
     btn.classList.toggle("done", ok);
     setTimeout(() => {{ btn.textContent = "复制"; btn.classList.remove("done"); }}, 2000);
   }});
@@ -156,14 +177,47 @@ def _unlocked(password):
     return False
 
 
-def _switch_card(portal):
+TUTORIAL = [  # (说明, 配图文件名或 None)
+    ("点上方 **前往打开开关**。第一次打开会先出现 Cloudflare 人机验证，勾选「Verify you are human」；"
+     "要求登录时，用旁边复制的 **账号** 和 **密码** 登录 FlowerCloud。", None),
+    ("登录后一般会直接进入产品详情页。如果停在「客户中心」首页，"
+     "在 **您已激活的产品/服务** 里点 **Global Acceleration Plus**。", "vpn-step1-products.jpg"),
+    ("进入产品页会弹出「重要提示」，点 **关闭** 即可。", "vpn-step2-notice.jpg"),
+    ("向下滚动到 **订阅链接**，链接被一个「订阅更新开关已关闭」的弹框挡住，点里面的 **打开订阅更新开关**。",
+     "vpn-step3-switch.jpg"),
+    (f"右上角提示 **订阅开启成功**，链接不再模糊。接下来 **{SWITCH_MINUTES} 分钟内** 到客户端里更新订阅："
+     "小火箭在首页把订阅向左滑、点「更新」；Clash Verge / FlClash 在「订阅」页点刷新。"
+     "超过 10 分钟没更新成功，重新点一次开关就行。", "vpn-step4-done.jpg"),
+]
+
+
+def _tutorial():
+    with st.expander("图文教程：怎么打开订阅更新开关", icon=":material/menu_book:"):
+        for n, (text, img) in enumerate(TUTORIAL, start=1):
+            st.html(f'<div class="vpn-tut-step">第 {n} 步</div>')
+            st.markdown(text)
+            if img and (ASSETS / "vpn" / img).exists():
+                st.image(str(ASSETS / "vpn" / img), width="stretch")
+
+
+def _switch_card(portal, account, account_password):
     with st.container(key="vpn-switch"):
         st.html('<div class="vpn-num">01</div>')
         st.subheader("打开订阅更新开关", anchor=False)
         st.write(f"出于安全考虑，订阅更新默认关闭。点下方按钮进入 FlowerCloud 产品页，"
                  f"在「订阅链接」上方点 **打开订阅更新开关**，之后 **{SWITCH_MINUTES} 分钟内** 到客户端里更新订阅。")
-        st.link_button("前往打开开关", url=portal, type="primary", icon=":material/toggle_on:", width="stretch")
+        if account or account_password:
+            left, right = st.columns([2, 3], gap="medium", vertical_alignment="center")
+            left.link_button("前往打开开关", url=portal, type="primary", icon=":material/toggle_on:", width="stretch")
+            with right:
+                if account:
+                    st.html(copy_box_html("vpn-acc", account, "账号"), unsafe_allow_javascript=True)
+                if account_password:
+                    st.html(copy_box_html("vpn-pwd", account_password, "密码", mask=True), unsafe_allow_javascript=True)
+        else:
+            st.link_button("前往打开开关", url=portal, type="primary", icon=":material/toggle_on:", width="stretch")
         st.caption("首次打开可能要先通过 Cloudflare 验证并登录 flower.yt。已下载的配置不会失效，只有需要更新节点时才要打开开关。")
+    _tutorial()
 
 
 def _client_card(i, name, desc, items):
@@ -194,6 +248,7 @@ def _client_card(i, name, desc, items):
 def render_ui():
     st.html(ASSETS / "vpn.css")
     portal, password, links = load_config()
+    account, account_password = load_account()
 
     with st.container(key="vpn-hero"):
         st.html('<div class="vpn-eyebrow">Network</div>')
@@ -207,7 +262,7 @@ def render_ui():
         return
 
     if portal:
-        _switch_card(portal)
+        _switch_card(portal, account, account_password)
 
     if links:
         st.html('<div class="vpn-step"><span class="vpn-num">02</span><span>复制订阅链接</span></div>')
