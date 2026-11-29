@@ -83,6 +83,9 @@
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）也是隐藏页：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
   - **不要改成服务器代调**：flower.yt 全站在 Cloudflare 人机验证之后（服务器请求 403），`cf_clearance` 与浏览器指纹、IP 绑定；订阅接口也拒绝机房 IP（2026-11-29 实测）。
+  - 页面左侧竖排导航切换三部分：01 订阅开关 / 02 订阅链接 / 03 合租分摊，选中项写进网址 `?tab=switch|links|split`。`[vpn]` 里设了 `password` 时要先输口令。
+  - 03 合租分摊（`modules/vpn_split.py`）由用户提供的「合租分摊计算器.html」移植，与原网页 JS 对照 301 组随机数据结果一致。数据存 `data/vpn_split.json`（不入库），页面上点「保存并计算」写入；表格控件的 key 带 `rev`，每次保存后换新，避免 data_editor 的旧编辑记录叠加到新数据上。
+  - 测试：`test_vpn`、`test_vpn_split`（离线，页面测试把合租数据换成临时文件）。
   - 网站只有 HTTP，浏览器没有 `navigator.clipboard`，Streamlit 代码框的复制按钮不显示，所以复制框是自己用 `execCommand("copy")` 写的。
 - 「图片生成」页面已经下架，不在导航里（`modules/baozun_expand/generate_app.py` 还保留着）。
 

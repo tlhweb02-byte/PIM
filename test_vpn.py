@@ -1,12 +1,14 @@
 """VPN 订阅页测试（离线，不连 flower.yt）：python -m unittest test_vpn。"""
 import base64
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 from urllib.parse import unquote
 
 from streamlit.testing.v1 import AppTest
 
-from modules import mod_vpn
+from modules import mod_vpn, vpn_split
 
 SECRETS = {"vpn": {"portal": "https://example.com/clientarea.php?action=productdetails&id=7", "links": [
     {"name": "Shadowrocket（小火箭）", "protocol": "SS", "desc": "iOS", "url": "https://sub.example/ss"},
@@ -92,41 +94,112 @@ def _page():
 
 
 class PageTests(unittest.TestCase):
-    def _run(self, secrets, account=("", "")):
+    def setUp(self):
+        # 合租数据换成临时文件，不读写线上 data/vpn_split.json
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data = Path(tmp.name) / "vpn_split.json"
+        patcher = mock.patch.object(vpn_split, "DATA", self.data)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _patches(self, secrets, account=("", "")):
         # 两个读取函数都打桩，避免读到服务器上真实的 secrets.toml
-        with mock.patch.object(mod_vpn, "load_config", return_value=mod_vpn.load_config(secrets)), \
-                mock.patch.object(mod_vpn, "load_account", return_value=account):
-            return AppTest.from_function(_page).run()
+        return (mock.patch.object(mod_vpn, "load_config", return_value=mod_vpn.load_config(secrets)),
+                mock.patch.object(mod_vpn, "load_account", return_value=account))
 
-    def test_render(self):
-        at = self._run(SECRETS)
-        self.assertFalse(at.exception)
-        self.assertEqual(at.title[0].value, "VPN 订阅")
-        self.assertEqual(self._urls(at), 4)
-        labels = [b.proto.label for b in at.get("link_button")]
-        self.assertEqual(labels[:2], ["一键打开开关", "进入产品页"])
-        self.assertIn("V2raySocksAction=ActivateSublink", at.get("link_button")[0].proto.url)
-        steps = sum(1 for h in at.get("html") if '<div class="vpn-tut-step">' in h.proto.body)
-        self.assertEqual(steps, len(mod_vpn.TUTORIAL))  # 图文教程每一步都渲染了
-
-    def test_render_with_account(self):
-        at = self._run(SECRETS, account=("a@b.c", "pw"))
-        self.assertFalse(at.exception)
-        self.assertEqual(self._urls(at), 6)  # 4 条订阅 + 账号 + 密码
+    def _run(self, secrets, account=("", ""), tab=None, at=None):
+        p1, p2 = self._patches(secrets, account)
+        with p1, p2:
+            if at is None:
+                at = AppTest.from_function(_page)
+                if tab:
+                    at.query_params["tab"] = tab
+            return at.run()
 
     @staticmethod
     def _urls(at):
         return sum(1 for h in at.get("html") if 'class="vpn-url"' in h.proto.body)
 
+    @staticmethod
+    def _html(at):
+        return " ".join(h.proto.body for h in at.get("html"))
+
+    def _nav_selected(self, at):
+        return [b.key for b in at.button if b.key and b.key.startswith("vpn-nav-") and b.proto.type == "primary"]
+
+    # ---- 01 订阅开关（默认） ----
+    def test_default_tab_is_switch(self):
+        at = self._run(SECRETS)
+        self.assertFalse(at.exception)
+        self.assertEqual(at.title[0].value, "VPN 订阅")
+        self.assertEqual(self._nav_selected(at), ["vpn-nav-switch"])
+        labels = [b.proto.label for b in at.get("link_button")]
+        self.assertEqual(labels[:2], ["一键打开开关", "进入产品页"])
+        self.assertIn("V2raySocksAction=ActivateSublink", at.get("link_button")[0].proto.url)
+        steps = sum(1 for h in at.get("html") if '<div class="vpn-tut-step">' in h.proto.body)
+        self.assertEqual(steps, len(mod_vpn.TUTORIAL))  # 图文教程每一步都渲染了
+        self.assertEqual(self._urls(at), 0)  # 订阅链接不在这一部分
+        self.assertNotIn("<div class=\"vpn-chips\">", self._html(at))  # 合租分摊也不在
+
+    def test_switch_with_account(self):
+        at = self._run(SECRETS, account=("a@b.c", "pw"))
+        self.assertFalse(at.exception)
+        self.assertEqual(self._urls(at), 2)  # 账号 + 密码
+
+    # ---- 02 订阅链接 ----
+    def test_links_tab(self):
+        at = self._run(SECRETS, tab="links")
+        self.assertFalse(at.exception)
+        self.assertEqual(self._nav_selected(at), ["vpn-nav-links"])
+        self.assertEqual(self._urls(at), 4)
+        self.assertEqual(len(at.get("link_button")), 3)  # 两条小火箭 + 一条 Clash 的一键导入
+
+    # ---- 导航 ----
+    def test_nav_click_switches_tab(self):
+        at = self._run(SECRETS)
+        next(b for b in at.button if b.key == "vpn-nav-split").click()
+        at = self._run(SECRETS, at=at)
+        self.assertFalse(at.exception)
+        self.assertEqual(self._nav_selected(at), ["vpn-nav-split"])
+        self.assertIn("<div class=\"vpn-chips\">", self._html(at))
+        self.assertEqual(at.query_params["tab"], ["split"])
+
+    def test_unknown_tab_falls_back(self):
+        at = self._run(SECRETS, tab="oops")
+        self.assertFalse(at.exception)
+        self.assertEqual(self._nav_selected(at), ["vpn-nav-switch"])
+
+    # ---- 03 合租分摊 ----
+    def test_split_section_and_save(self):
+        at = self._run(SECRETS, tab="split")
+        self.assertFalse(at.exception)
+        self.assertTrue(any("vpn-chips" in h.proto.body and "365" in h.proto.body
+                            for h in at.get("html")))  # 默认 2026-11-24～2027-11-24
+        self.assertFalse(self.data.exists())
+        next(b for b in at.button if b.label == "保存并计算").click()
+        at = self._run(SECRETS, at=at)
+        self.assertFalse(at.exception)
+        saved = vpn_split.load(self.data)
+        self.assertEqual((saved["rev"], saved["total"], len(saved["members"])), (1, "458.64", 6))
+
+    def test_split_with_joiners(self):
+        vpn_split.save({"total": "458.64", "start": "2026-11-24", "end": "2027-11-24",
+                        "members": ["我", "甲"], "joiners": [{"name": "乙", "date": "2027-03-01"}]}, self.data)
+        at = self._run(SECRETS, tab="split")
+        self.assertFalse(at.exception)
+        self.assertIn("乙", self._html(at))
+        self.assertIn("vpn-notice", self._html(at))
+
+    # ---- 口令 / 未配置 ----
     def test_password(self):
         secrets = {"vpn": dict(SECRETS["vpn"], password="pw")}
-        at = self._run(secrets)
+        at = self._run(secrets, tab="links")
         self.assertEqual(self._urls(at), 0)
+        self.assertFalse([b for b in at.button if (b.key or "").startswith("vpn-nav-")])  # 解锁前不显示导航
         at.text_input[0].input("pw")
         at.button[0].click()
-        with mock.patch.object(mod_vpn, "load_config", return_value=mod_vpn.load_config(secrets)), \
-                mock.patch.object(mod_vpn, "load_account", return_value=("", "")):
-            at.run()
+        at = self._run(secrets, at=at)
         self.assertEqual(self._urls(at), 4)
 
     def test_unconfigured(self):

@@ -22,13 +22,18 @@
     url = "https://..."
 """
 import base64
+import datetime as dt
 import hmac
 import html
 import io
+import json
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urlsplit, urlunsplit
 
+import pandas as pd
 import streamlit as st
+
+from modules import vpn_split
 
 try:
     import qrcode
@@ -137,7 +142,20 @@ def copy_box_html(box_id, value, label="", mask=False):
 <div class="vpn-copy{' masked' if mask else ''}" id="{box_id}" data-value="{esc}">
   {tag}<input class="vpn-url" type="text" readonly value="{shown}" aria-label="{html.escape(label or '订阅链接', quote=True)}">
   <button type="button" class="vpn-copy-btn">复制</button>
-</div>
+</div>""" + _copy_js(box_id)
+
+
+def notice_html(box_id, text, button="复制群通知"):
+    """多行文字（群通知）+ 复制按钮。"""
+    return f"""
+<div class="vpn-notice" id="{box_id}" data-value="{html.escape(text, quote=True)}">
+  <pre>{html.escape(text)}</pre>
+  <button type="button" class="vpn-copy-btn">{html.escape(button)}</button>
+</div>""" + _copy_js(box_id, button)
+
+
+def _copy_js(box_id, label="复制"):
+    return f"""
 <script>
 (() => {{
   const box = document.getElementById("{box_id}");
@@ -145,7 +163,7 @@ def copy_box_html(box_id, value, label="", mask=False):
   box.dataset.ready = "1";
   const input = box.querySelector("input"), btn = box.querySelector("button");
   const text = box.dataset.value;
-  if (!box.classList.contains("masked")) input.addEventListener("focus", () => input.select());
+  if (input && !box.classList.contains("masked")) input.addEventListener("focus", () => input.select());
   btn.addEventListener("click", async () => {{
     let ok = false;
     try {{
@@ -162,7 +180,7 @@ def copy_box_html(box_id, value, label="", mask=False):
     }}
     btn.textContent = ok ? "已复制" : "复制失败";
     btn.classList.toggle("done", ok);
-    setTimeout(() => {{ btn.textContent = "复制"; btn.classList.remove("done"); }}, 2000);
+    setTimeout(() => {{ btn.textContent = {json.dumps(label, ensure_ascii=False)}; btn.classList.remove("done"); }}, 2000);
   }});
 }})();
 </script>"""
@@ -231,7 +249,6 @@ def _switch_buttons(portal):
 
 def _switch_card(portal, account, account_password):
     with st.container(key="vpn-switch"):
-        st.html('<div class="vpn-num">01</div>')
         st.subheader("打开订阅更新开关", anchor=False)
         st.write(f"出于安全考虑，订阅更新默认关闭。点 **一键打开开关**，新页面显示 `success` 即已打开，"
                  f"之后 **{SWITCH_MINUTES} 分钟内** 到客户端里更新订阅。")
@@ -276,6 +293,161 @@ def _client_card(i, name, desc, items):
                         st.caption("服务器未安装 qrcode，无法生成二维码")
 
 
+# ---------------------------------------------------------------------------
+# 03 合租分摊
+# ---------------------------------------------------------------------------
+def _to_date(v):
+    """data_editor 日期单元格转 date；空值或无法识别返回 None。"""
+    if v is None:
+        return None
+    try:
+        if pd.isna(v):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if isinstance(v, dt.datetime):  # 含 pandas.Timestamp
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
+    try:
+        return dt.date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return None
+
+
+def _cell(v):
+    """data_editor 单元格转字符串；空值（None / NaN）返回空字符串。"""
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return ""
+    return str(v).strip()
+
+
+def _current_username():
+    try:
+        from modules import auth
+        user = auth.current_user()
+        return user["username"] if user else ""
+    except Exception:  # 单独测试页面时没有登录上下文
+        return ""
+
+
+def _split_form(state):
+    """左侧编辑表单；点「保存并计算」后写入服务器，返回新数据（未保存返回 None）。"""
+    rev = state["rev"]  # 每次保存后 rev 变化，表格控件换新 key，避免旧的编辑记录叠加到新数据上
+    start0 = vpn_split._date(state["start"])
+    end0 = vpn_split._date(state["end"])
+    with st.form(f"vpn-split-form-{rev}", border=False):
+        total = st.number_input("一年总价（元）", min_value=0.0, step=0.01, format="%.2f",
+                                value=float(state["total"] or 0))
+        c1, c2 = st.columns(2)
+        start = c1.date_input("开始日期", value=start0, format="YYYY-MM-DD")
+        end = c2.date_input("到期日期", value=end0, format="YYYY-MM-DD")
+
+        st.markdown("**一开始的成员**（含你自己，名字留空的行不计入）")
+        members = st.data_editor(
+            pd.DataFrame({"名字": pd.Series(state["members"], dtype="string")}), key=f"vpn-members-{rev}",
+            num_rows="dynamic", hide_index=True, width="stretch",
+            column_config={"名字": st.column_config.TextColumn("名字", max_chars=20)})
+
+        st.markdown("**中途加入**（加入当天算新人的）")
+        joiners = st.data_editor(
+            # 显式指定列类型：没有中途加入的人时空表格会被推断成数字列，文本 / 日期列会报错
+            pd.DataFrame({"名字": pd.Series([j["name"] for j in state["joiners"]], dtype="string"),
+                          "加入日期": pd.to_datetime(pd.Series([j["date"] for j in state["joiners"]],
+                                                               dtype="string"))}),
+            key=f"vpn-joiners-{rev}", num_rows="dynamic", hide_index=True, width="stretch",
+            column_config={"名字": st.column_config.TextColumn("名字", max_chars=20),
+                           "加入日期": st.column_config.DateColumn("加入日期", format="YYYY-MM-DD")})
+        submitted = st.form_submit_button("保存并计算", type="primary", icon=":material/save:", width="stretch")
+
+    if not submitted:
+        return None
+    new = {
+        "total": f"{total:.2f}", "start": start.isoformat(), "end": end.isoformat(),
+        "members": [_cell(v) for v in members["名字"].tolist()],
+        "joiners": [{"name": _cell(n) or "新人", "date": _to_date(d).isoformat()}
+                    for n, d in zip(joiners["名字"].tolist(), joiners["加入日期"].tolist())
+                    if _to_date(d) is not None],
+    }
+    return vpn_split.save(new, by=_current_username())
+
+
+def _split_results(state):
+    r = vpn_split.compute(state)
+    if "err" in r:
+        st.warning(r["err"], icon=":material/error:")
+        return
+    yuan = vpn_split.yuan
+    st.html(
+        '<div class="vpn-chips">'
+        f'<span>有效期 <b>{r["D"]}</b> 天</span>'
+        f'<span>每天 <b>{r["C"] / r["D"] / 100:.4f}</b> 元</span>'
+        f'<span>最终 <b>{len(r["people"])}</b> 人</span></div>')
+
+    st.markdown("**开局每人应付**")
+    if len(set(r["init"])) == 1:
+        st.html(f'<div class="vpn-pay"><span class="big">{yuan(r["init"][0])}</span> 元 / 人，'
+                f'共 {r["n0"]} 人（{yuan(r["C"])} ÷ {r["n0"]}）</div>')
+    else:
+        st.html('<div class="vpn-tr">' + "".join(
+            f'<span>{html.escape(p["name"])} <b>{yuan(p["initial"])}</b></span>'
+            for p in r["people"][:r["n0"]]) + "</div>")
+
+    st.markdown("**每次加人怎么转账**")
+    if not r["events"]:
+        st.caption("还没有人中途加入。在左边「中途加入」表里添加名字和加入日期，保存后这里会列出新人付多少、转给谁。")
+    for k, e in enumerate(r["events"]):
+        same = len({t["amt"] for t in e["transfers"]}) == 1
+        each = f'，每人收 <b>{yuan(e["transfers"][0]["amt"])}</b> 元' if same else ""
+        st.html(
+            '<div class="vpn-event">'
+            f'<div class="head"><strong>{html.escape(e["who"])}</strong>'
+            f'<span>{html.escape(e["date"])} 加入 · 剩余 {e["R"]} 天 · 加入前 {e["n"]} 人</span></div>'
+            f'<div class="vpn-pay">应付 <span class="big">{yuan(e["pay"])}</span> 元，平分给原来的 {e["n"]} 人{each}</div>'
+            '<div class="vpn-tr">' + "".join(
+                f'<span>{html.escape(t["name"])} <b>+{yuan(t["amt"])}</b></span>' for t in e["transfers"])
+            + "</div></div>")
+        st.html(notice_html(f"vpn-notice-{state['rev']}-{k}", vpn_split.notice_text(e)),
+                unsafe_allow_javascript=True)
+
+    st.markdown("**到期时每个人实际花了多少**")
+    rows = "".join(
+        f'<tr><td>{html.escape(p["name"])}'
+        + (f'<span class="tag">{html.escape(p["date"])} 加入</span>' if p["is_new"] else "")
+        + f'</td><td>{yuan(p["join_pay"] if p["is_new"] else p["initial"])}</td>'
+        f'<td>{"-" + yuan(p["refund"]) if p["refund"] else "—"}</td>'
+        f'<td><b>{yuan(p["net"])}</b></td><td>{float(p["exact"]) / 100:.4f}</td></tr>'
+        for p in r["people"])
+    total_net = sum(p["net"] for p in r["people"])
+    st.html('<div class="vpn-table"><table><thead><tr><th>成员</th><th>付出</th><th>收回</th><th>实际花费</th>'
+            f'<th>按天精确值</th></tr></thead><tbody>{rows}</tbody><tfoot><tr><td>合计</td><td></td><td></td>'
+            f'<td>{yuan(total_net)}</td><td>{r["C"] / 100:.2f}</td></tr></tfoot></table></div>')
+    with st.expander("算法说明"):
+        st.markdown(
+            "- 每天的费用 = 总价 ÷ 总天数，当天在群里的人平分这一天的费用。\n"
+            "- 有人在第 X 天加入、剩余 R 天、加入前有 n 人时：新人付 总价 × R ÷ 总天数 ÷ (n+1)，"
+            "这笔钱平均分给原来的 n 个人。这样每人最终花费正好等于按天平摊的结果，上表最后一列可以核对。\n"
+            "- 金额精确到分，除不尽的几分钱依次分给排在前面的人，差额最多 1 分。")
+
+
+def _split_section():
+    st.caption("按天平摊年费。中途有人加入时，新人只付剩余天数的钱，这笔钱平均退给已在群里的人。"
+               "数据保存在服务器上，所有能打开本页的人看到同一份。")
+    state = vpn_split.load()
+    with st.container(key="vpn-split"):
+        left, right = st.columns([2, 3], gap="large")
+        with left:
+            saved = _split_form(state)
+            if saved:
+                state = saved
+                st.toast("合租信息已保存", icon=":material/check_circle:")
+                st.rerun()  # 用新的 rev 重新渲染表单
+            if state["updated"]:
+                st.caption(f"上次保存：{state['updated']}" + (f" · {state['by']}" if state["by"] else ""))
+        with right:
+            _split_results(state)
+
+
 def render_ui():
     st.html(ASSETS / "vpn.css")
     portal, password, links = load_config()
@@ -292,14 +464,55 @@ def render_ui():
     if not _unlocked(password):
         return
 
-    if portal:
-        _switch_card(portal, account, account_password)
+    tab = _current_tab()
+    nav_col, pane = st.columns([1, 3.6], gap="large")
+    with nav_col:
+        _nav(tab)
+    with pane:  # 不再重复大标题：左侧导航已标明当前是哪一部分
+        if tab == "switch":
+            if portal:
+                _switch_card(portal, account, account_password)
+            else:
+                st.info("尚未配置产品页地址：在 Secrets 的 [vpn] 中添加 portal。", icon=":material/info:")
+        elif tab == "links":
+            _links_section(links)
+        else:
+            _split_section()
 
-    if links:
-        st.html('<div class="vpn-step"><span class="vpn-num">02</span><span>复制订阅链接</span></div>')
-        groups = group_links(links)
-        cols = st.columns(min(len(groups), 3), gap="medium")
-        for i, (name, desc, items) in enumerate(groups):
-            with cols[i % len(cols)]:
-                _client_card(i, name, desc, items)
-        st.caption("订阅链接固定不变，请勿外传。SS 与 Trojan 是两套节点，任选其一；Trojan 在部分网络环境下更稳定。")
+
+# 左侧竖排导航：键 → (编号, 标题, 说明)。选中项写进网址 ?tab=，可直接收藏某一部分
+SECTIONS = {
+    "switch": ("01", "订阅开关", "一键打开，10 分钟内更新订阅"),
+    "links": ("02", "订阅链接", "复制、一键导入、二维码"),
+    "split": ("03", "合租分摊", "按天平摊年费，算转账"),
+}
+
+
+def _current_tab():
+    tab = st.query_params.get("tab") or st.session_state.get("vpn_tab") or "switch"
+    return tab if tab in SECTIONS else "switch"
+
+
+def _select_tab(key):
+    st.session_state.vpn_tab = key
+    st.query_params["tab"] = key
+
+
+def _nav(current):
+    with st.container(key="vpn-nav"):
+        for key, (num, title, desc) in SECTIONS.items():
+            st.button(f"**{num}**　{title}", key=f"vpn-nav-{key}", width="stretch",
+                      type="primary" if key == current else "secondary",
+                      on_click=_select_tab, args=(key,))
+
+
+def _links_section(links):
+    if not links:
+        st.info("尚未配置订阅链接：在 Secrets 的 [vpn] 中添加 [[vpn.links]]。", icon=":material/info:")
+        return
+    st.caption("订阅链接固定不变，请勿外传。SS 与 Trojan 是两套节点，任选其一；Trojan 在部分网络环境下更稳定。")
+    groups = group_links(links)
+    cols = st.columns(min(len(groups), 2), gap="medium")
+    for i, (name, desc, items) in enumerate(groups):
+        with cols[i % len(cols)]:
+            _client_card(i, name, desc, items)
