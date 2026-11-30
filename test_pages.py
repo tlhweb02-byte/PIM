@@ -22,6 +22,8 @@ PAGES = {
     "modules.mod_vpn": "VPN 订阅",
     "modules.mod_ai": "AI 服务",
     "modules.mod_claude": "Claude 检测",
+    "modules.mod_gpt": "ChatGPT 检测",
+    "modules.mod_split": "分流测试",
 }
 
 

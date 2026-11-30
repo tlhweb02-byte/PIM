@@ -39,6 +39,13 @@ PLANS = [
 # 活动价提示；真的涨价或活动结束时，改 PLANS / EXTRAS 的价格和这里
 PROMO = ("活动价", "随时涨价，涨价不另行通知。需要的话请尽早联系。")
 
+# 自助检测入口：(名称, 网址, 说明)
+CHECKS = [
+    ("Claude 检测", "/Claude", "出口 IP、泄露和设备环境"),
+    ("ChatGPT 检测", "/gpt", "出口 IP、泄露和设备环境"),
+    ("分流测试", "/split", "逐个网站核对出口"),
+]
+
 # (名称, 价格, 说明)
 EXTRAS = [
     ("加急", "+¥50", "安排在当天处理。"),
@@ -117,6 +124,8 @@ def render_ui():
         st.html('<div class="ai-eyebrow">AI Service</div>')
         st.title("AI 服务", anchor=False)
         st.write("Claude、ChatGPT、Claude Code 远程配置，从环境到开通一次讲清，配好当场验收。")
+    st.html('<div class="ai-checks">' + "".join(
+        f'<a href="{u}" target="_self"><b>{_esc(n)}</b><span>{_esc(d)}</span></a>' for n, u, d in CHECKS) + "</div>")
 
     _section("01", "套餐")
     st.html(_promo_html(), unsafe_allow_javascript=True)

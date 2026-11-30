@@ -1,0 +1,84 @@
+/* 检测类页面（/Claude、/gpt、/split）：与 /ai、/vpn 同一套黑白、粗体大字、浅灰圆角卡片 */
+.st-key-cl-hero { padding: 0.75rem 0 1rem; gap: 0.6rem; }
+.cl-eyebrow { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #71717A; }
+.st-key-cl-hero h1 {
+  font-size: clamp(1.9rem, 3vw, 2.5rem) !important; font-weight: 800 !important;
+  letter-spacing: -0.03em; line-height: 1.2; padding: 0.1rem 0 0.3rem !important;
+}
+.st-key-cl-hero p { font-size: 1rem; color: #71717A; }
+.cl-note { color: #71717A; font-size: 0.85rem; line-height: 1.7; margin: 0; }
+
+.cl-root.cl-root { color: #111111; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.cl-root.cl-root [hidden] { display: none !important; }
+.cl-root.cl-root .cl-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
+.cl-root.cl-root .cl-btn {
+  border: 1.5px solid #E4E4E7; background: #FFFFFF; color: #111111; border-radius: 999px; min-height: 2.5rem;
+  padding: 0 1.1rem; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: background-color 0.2s ease;
+}
+.cl-root.cl-root .cl-btn:hover:not(:disabled) { background: #F5F5F5; }
+.cl-root.cl-root .cl-btn:focus-visible { outline: 2px solid #111111; outline-offset: 2px; }
+.cl-root.cl-root .cl-btn:disabled { opacity: 0.45; cursor: default; }
+.cl-root.cl-root .cl-btn.main { background: #111111; border-color: #111111; color: #FFFFFF; }
+.cl-root.cl-root .cl-btn.main:hover:not(:disabled) { background: #3F3F46; }
+
+.cl-root.cl-root .cl-top { background: #111111; color: #FFFFFF; border-radius: 24px; padding: 1.75rem; display: grid; grid-template-columns: 1fr auto; gap: 1rem 2rem; align-items: center; }
+.cl-root.cl-root .cl-top small { color: #A1A1AA; font-size: 0.85rem; }
+.cl-root.cl-root .cl-ip { font-size: clamp(1.6rem, 4vw, 2.75rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.3; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cl-root.cl-root .cl-score { text-align: right; }
+.cl-root.cl-root .cl-score b { display: block; font-size: 3rem; font-weight: 800; letter-spacing: -0.05em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cl-root.cl-root .cl-track { grid-column: 1 / -1; height: 6px; border-radius: 6px; background: #3F3F46; overflow: hidden; }
+.cl-root.cl-root .cl-track i { display: block; height: 100%; width: 0; background: #FFFFFF; transition: width 0.6s ease; }
+.cl-root.cl-root .cl-verdict { grid-column: 1 / -1; font-size: 1rem; font-weight: 600; margin: 0; }
+
+.cl-root.cl-root .cl-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; }
+.cl-root.cl-root .cl-steps > div { background: #F5F5F5; border-radius: 18px; padding: 1rem; font-weight: 700; font-size: 0.95rem; }
+.cl-root.cl-root .cl-steps i { display: block; font-style: normal; font-size: 0.75rem; color: #71717A; margin-bottom: 0.35rem; }
+.cl-root.cl-root .cl-steps span { display: block; margin-top: 0.4rem; font-size: 0.82rem; }
+
+.cl-root.cl-root .cl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.cl-root.cl-root .cl-card { border: 1.5px solid #E4E4E7; border-radius: 18px; padding: 1.1rem 1.25rem; min-width: 0; }
+.cl-root.cl-root .cl-card h4 { margin: 0 0 0.5rem; padding: 0; font-size: 1.05rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.cl-root.cl-root .cl-card dl { margin: 0; padding: 0; }
+.cl-root.cl-root .cl-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-top: 1px solid #F4F4F5; font-size: 0.9rem; }
+.cl-root.cl-root .cl-row:first-child { border-top: none; }
+.cl-root.cl-root .cl-row dt { color: #71717A; font-weight: 400; flex: none; }
+.cl-root.cl-root .cl-row dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.cl-root.cl-root .ok { color: #15803D; }
+.cl-root.cl-root .warn { color: #B45309; }
+.cl-root.cl-root .bad { color: #DC2626; }
+.cl-root.cl-root .wait { color: #71717A; font-weight: 400; }
+.cl-root.cl-root .cl-top .ok { color: #4ADE80; }
+.cl-root.cl-root .cl-top .warn { color: #FBBF24; }
+.cl-root.cl-root .cl-top .bad { color: #F87171; }
+.cl-root.cl-root .cl-link { border: none; background: none; padding: 0.2rem; color: #71717A; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.cl-root.cl-root .cl-help { display: block; border-radius: 18px; background: #F5F5F5; padding: 1.1rem 1.25rem; color: #111111 !important; text-decoration: none !important; font-weight: 600; }
+.cl-root.cl-root .cl-help:hover { background: #E4E4E7; }
+
+/* 分流测试表格 */
+.cl-root.cl-root .cl-sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; }
+.cl-root.cl-root .cl-sum > div { background: #F5F5F5; border-radius: 18px; padding: 1rem; min-width: 0; }
+.cl-root.cl-root .cl-sum b { display: block; font-size: 1.05rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cl-root.cl-root .cl-sum span { font-size: 0.82rem; color: #71717A; }
+.cl-root.cl-root .cl-alert { margin: 0; border-radius: 18px; padding: 1rem 1.25rem; background: #F5F5F5; font-weight: 600; }
+.cl-root.cl-root .cl-site { display: grid; grid-template-columns: 1.1fr 1.2fr 1.1fr 1.4fr 4.5rem; gap: 0.75rem; padding: 0.5rem 0; border-top: 1px solid #F4F4F5; font-size: 0.9rem; align-items: baseline; }
+.cl-root.cl-root .cl-site:first-of-type { border-top: none; }
+.cl-root.cl-root .cl-site > * { min-width: 0; overflow-wrap: anywhere; }
+.cl-root.cl-root .cl-site > :first-child { font-weight: 600; }
+.cl-root.cl-root .cl-site > :last-child { text-align: right; font-weight: 600; }
+
+@media (max-width: 900px) {
+  .cl-root.cl-root .cl-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cl-root.cl-root .cl-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .cl-root.cl-root .cl-site { grid-template-columns: 1fr auto; gap: 0.1rem 0.75rem; }
+  .cl-root.cl-root .cl-site > :nth-child(2) { grid-column: 1; grid-row: 2; }
+  .cl-root.cl-root .cl-site > :nth-child(3) { grid-column: 1; grid-row: 3; color: #71717A; }
+  .cl-root.cl-root .cl-site > :nth-child(4) { display: none; }
+  .cl-root.cl-root .cl-site > :last-child { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 480px) {
+  .cl-root.cl-root .cl-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cl-root.cl-root .cl-top { grid-template-columns: minmax(0, 1fr); padding: 1.25rem; }
+  .cl-root.cl-root .cl-score { text-align: left; }
+}

@@ -1,41 +1,23 @@
-// Claude 检测页：全部在访客浏览器内检测，不请求本站后端。
-// 远程接口返回的内容一律用 textContent 写入，不拼 HTML。
+// Claude / ChatGPT 检测页：全部在访客浏览器内检测，不请求本站后端。
+// 由 modules/netcheck.py 与 netlib.js 拼在一起，CFG 是该页的配置；远程内容一律用 textContent 写入，不拼 HTML。
 (() => {
-  const root = document.getElementById("cl-root");
+  const root = document.getElementById(CFG.root);
   if (!root || root.dataset.ready) return;
   root.dataset.ready = "1";
 
-  const HIST_KEY = "rako_claude_hist", HIDE_KEY = "rako_claude_hide";
-  // 明确不在 Claude 支持范围内的地区（只列确定的；其余请看官方名单）
+  const APP = CFG.name, HIST_KEY = `rako_${CFG.key}_hist`;
+  // Claude 和 ChatGPT 都明确不支持的地区（只列确定的；其余请看官方名单）
   const BLOCKED = ["CN", "HK", "MO", "RU", "BY", "KP", "IR", "SY", "CU"];
-  const store = {
-    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 隐私模式下忽略 */ } },
-  };
   let hide = store.get(HIDE_KEY) !== "0", runId = 0, data = {};
-
-  const el = (tag, cls, text) => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
-  };
-  const add = (parent, ...kids) => { parent.append(...kids); return parent; };
-  const button = (text, fn, cls = "cl-btn") => {
-    const b = el("button", cls, text);
-    b.type = "button";
-    b.addEventListener("click", fn);
-    return b;
-  };
 
   // ---------- 页面骨架 ----------
   const STEPS = [["ip", "出口 IP"], ["split", "分流"], ["risk", "IP 风险"], ["leak", "泄露"], ["net", "连通性"], ["dev", "设备环境"]];
   const CARDS = [
-    ["三个出口", [["dom", "国内网站"], ["cf", "Cloudflare"], ["claude", "Claude"], ["splitTxt", "判断"]]],
-    ["出口 IP 属性", [["country", "国家 / 地区"], ["city", "城市"], ["type", "类型"], ["asn", "ASN"], ["isp", "运营商"], ["region", "Claude 支持地区"]]],
+    ["三个出口", [["dom", "国内网站"], ["cf", "Cloudflare"], ["app", APP], ["splitTxt", "判断"]]],
+    ["出口 IP 属性", [["country", "国家 / 地区"], ["city", "城市"], ["type", "类型"], ["asn", "ASN"], ["isp", "运营商"], ["region", `${APP} 支持地区`]]],
     ["IP 风险", [["vpn", "VPN"], ["proxy", "代理"], ["tor", "Tor"], ["dc", "机房 IP"], ["mobile", "移动网络"], ["riskScore", "风险分（0 最低）"]]],
     ["泄露", [["rtc", "WebRTC"], ["rtcIp", "WebRTC 公网 IP"], ["dns", "DNS"], ["dnsIp", "DNS 出口"]]],
-    ["连通性", [["n0", "claude.ai"], ["n1", "api.anthropic.com"], ["n2", "www.anthropic.com"], ["status", "官方状态"]]],
+    ["连通性", [...CFG.hosts.map((h, i) => ["n" + i, h]), ["status", "官方状态"]]],
     ["连接信息", [["colo", "接入节点"], ["warp", "WARP"], ["gateway", "Zero Trust 网关"], ["http", "HTTP 协议"], ["tls", "TLS"]]],
     ["设备环境", [["tz", "时区"], ["lang", "语言"], ["ua", "系统 / 浏览器"], ["cookie", "Cookie"], ["gpu", "WebGL 渲染器"], ["canvas", "Canvas 指纹"], ["webgl", "WebGL 指纹"]]],
   ];
@@ -58,7 +40,7 @@
   const verdict = el("p", "cl-verdict", "");
   verdict.setAttribute("role", "status");
   root.append(add(el("div", "cl-top"),
-    add(el("div"), el("small", "", "访问 Claude 的出口 IP"), ipText, where),
+    add(el("div"), el("small", "", `访问 ${APP} 的出口 IP`), ipText, where),
     add(el("div", "cl-score"), el("small", "", "可信分"), score),
     add(el("div", "cl-track"), bar), verdict));
 
@@ -90,11 +72,6 @@
   root.append(help);
 
   // ---------- 显示 ----------
-  const IP_RE = /(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}/gi;
-  const mask = (s) => String(s).replace(IP_RE, (ip) => {
-    const sep = ip.includes(":") ? ":" : ".";
-    return ip.split(sep).slice(0, 2).join(sep) + sep + "*" + sep + "*";
-  });
   const show = (s) => (hide ? mask(s) : String(s));
   function set(k, text, cls = "", isIp = false) {
     rows[k].text = text; rows[k].cls = cls; rows[k].isIp = isIp;
@@ -143,59 +120,29 @@
   }
 
   // ---------- 请求 ----------
-  async function get(url, ms = 8000) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
-    try {
-      const r = await fetch(url, { signal: ctl.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return await r.text();
-    } finally { clearTimeout(timer); }
-  }
-  const json = async (url, ms) => JSON.parse(await get(url, ms));
-  const safe = (p) => p.catch(() => null);
-  async function trace(host) {
-    const out = {};
-    (await get(`https://${host}/cdn-cgi/trace`)).split("\n").forEach((l) => { const i = l.indexOf("="); if (i > 0) out[l.slice(0, i)] = l.slice(i + 1); });
-    if (!out.ip) throw new Error("没有 IP");
-    return out;
-  }
   async function domestic() {
     const d = (await json("https://myip.ipip.net/json")).data;
     const loc = d.location || [];
     const special = ["香港", "澳门", "台湾"].some((n) => (loc[1] || "").includes(n));
     return { ip: d.ip, cn: loc[0] === "中国" && !special, text: loc.filter(Boolean).join(" ") };
   }
-  const ipCache = {};
-  // 风险和归属信息：优先 ipquery.io（带风险），失败时用 ipwho.is（只有归属）
-  function lookup(ip) {
-    return ipCache[ip] || (ipCache[ip] = (async () => {
-      const q = await safe(json(`https://api.ipquery.io/${encodeURIComponent(ip)}?format=json`));
-      if (q && q.location) return { cc: q.location.country_code, country: q.location.country, city: [q.location.state, q.location.city].filter(Boolean).join(" "), tz: q.location.timezone, asn: q.isp && q.isp.asn, isp: q.isp && (q.isp.isp || q.isp.org), risk: q.risk };
-      const w = await safe(json(`https://ipwho.is/${encodeURIComponent(ip)}`));
-      if (w && w.success) return { cc: w.country_code, country: w.country, city: [w.region, w.city].filter(Boolean).join(" "), tz: w.timezone && w.timezone.id, asn: w.connection && "AS" + w.connection.asn, isp: w.connection && w.connection.isp, risk: null };
-      delete ipCache[ip];
-      return null;
-    })());
-  }
-  const countryName = (cc, fallback) => { try { return new Intl.DisplayNames(["zh-CN"], { type: "region" }).of(cc); } catch (e) { return fallback || cc || "未知"; } };
-
   // ---------- 各项检测 ----------
   function checkSplit(c, f, d) {
     set("cf", f ? `${f.ip} ${countryName(f.loc)}` : "获取失败", f ? "" : "warn", true);
     set("dom", d ? `${d.ip} ${d.text}` : "获取失败", d ? "" : "warn", true);
-    if (!c) { set("claude", "无法连接", "bad"); set("splitTxt", "连不上 Claude，无法判断", "bad"); return step("split", "bad"); }
-    set("claude", `${c.ip} ${countryName(c.loc)}`, "", true);
-    if (c.loc === "CN") { set("splitTxt", "Claude 没有走代理", "bad"); return step("split", "bad", "未走代理"); }
+    if (!c) { set("app", "无法连接", "bad"); set("splitTxt", `连不上 ${APP}，无法判断`, "bad"); return step("split", "bad"); }
+    set("app", `${c.ip} ${countryName(c.loc)}`, "", true);
+    if (c.loc === "CN") { set("splitTxt", `${APP} 没有走代理`, "bad"); return step("split", "bad", "未走代理"); }
     if (!d) { set("splitTxt", "国内出口获取失败，无法判断", "warn"); return step("split", "warn"); }
-    if (d.cn) { set("splitTxt", "国内直连，Claude 走代理，分流生效", "ok"); return step("split", "ok"); }
-    set("splitTxt", d.ip === c.ip ? "国内网站和 Claude 走同一出口，可能是全局代理，或你本来就在境外" : "国内网站也从境外出口访问，可能未直连", "warn");
+    if (d.cn) { set("splitTxt", `国内直连，${APP} 走代理，分流生效`, "ok"); return step("split", "ok"); }
+    set("splitTxt", d.ip === c.ip ? `国内网站和 ${APP} 走同一出口，可能是全局代理，或你本来就在境外` : "国内网站也从境外出口访问，可能未直连", "warn");
     step("split", "warn", "未分流");
   }
 
   function checkIp(c, info) {
     if (!c) {
       ["country", "city", "type", "asn", "isp", "region"].forEach((k) => set(k, "—", "wait"));
-      ipText.textContent = "连不上 Claude";
+      ipText.textContent = `连不上 ${APP}`;
       where.textContent = "请检查代理或规则";
       return step("ip", "bad", "无法连接");
     }
@@ -278,15 +225,15 @@
     set("rtcIp", rtc && rtc.length ? rtc.join("、") : "—", "", true);
     if (!rtc) set("rtc", "浏览器已禁用", "ok");
     else if (!rtc.length) set("rtc", "没有暴露公网 IP", "ok");
-    else if (!c) { set("rtc", "缺少 Claude 出口，无法比较", "warn"); rtcState = "warn"; }
-    else if (rtc.every((ip) => ip === exit)) set("rtc", "与 Claude 出口一致", "ok");
+    else if (!c) { set("rtc", `缺少 ${APP} 出口，无法比较`, "warn"); rtcState = "warn"; }
+    else if (rtc.every((ip) => ip === exit)) set("rtc", `与 ${APP} 出口一致`, "ok");
     else {
       // IPv4 / IPv6 可能不同：同一国家只提醒，不同国家算泄露
       const ccs = await Promise.all(rtc.filter((ip) => ip !== exit).map(lookup));
       if (!alive()) return;
       const other = ccs.some((i) => i && i.cc !== exitCc);
       rtcState = other ? "bad" : "warn";
-      set("rtc", other ? "泄露：出现其他地区的 IP" : "与 Claude 出口不同，地区相同", rtcState);
+      set("rtc", other ? "泄露：出现其他地区的 IP" : `与 ${APP} 出口不同，地区相同`, rtcState);
     }
     let dnsState = "ok";
     if (!dns || !dns.length) { set("dns", "没有拿到结果", "warn"); set("dnsIp", "—", "wait"); dnsState = "warn"; }
@@ -303,8 +250,7 @@
   }
 
   async function checkNet(alive) {
-    const hosts = ["claude.ai", "api.anthropic.com", "www.anthropic.com"];
-    const ms = await Promise.all(hosts.map(async (h) => {
+    const ms = await Promise.all(CFG.hosts.map(async (h) => {
       // 先连一次，第二次量复用连接后的延迟
       if (!await safe(trace(h))) return null;
       const t = performance.now();
@@ -315,7 +261,7 @@
     step("net", ms.some((v) => v == null) ? "bad" : ms.some((v) => v > 600) ? "warn" : "ok");
   }
   async function checkStatus(alive) {
-    const s = await safe(json("https://status.claude.com/api/v2/status.json"));
+    const s = await safe(json(CFG.status));
     if (!alive()) return;
     const map = { none: ["正常", "ok"], minor: ["轻微故障", "warn"], major: ["较大故障", "bad"], critical: ["严重故障", "bad"], maintenance: ["维护中", "warn"] };
     const m = s && s.status && map[s.status.indicator];
@@ -373,36 +319,19 @@
 
   // ---------- 报告 ----------
   function reportLines() {
-    const out = ["Claude 检测报告 · Rako 工作台", new Date().toLocaleString("zh-CN", { hour12: false }), "",
-      `出口 IP：${data.ip ? show(data.ip) : "连不上 Claude"}`, `可信分：${data.score == null ? "—" : data.score}`, `结论：${verdict.textContent}`];
+    const out = [`${APP} 检测报告 · Rako 工作台`, new Date().toLocaleString("zh-CN", { hour12: false }), "",
+      `出口 IP：${data.ip ? show(data.ip) : `连不上 ${APP}`}`, `可信分：${data.score == null ? "—" : data.score}`, `结论：${verdict.textContent}`];
     CARDS.forEach(([title, items]) => {
       out.push("", `【${title}】`);
       items.forEach(([k]) => out.push(`${LABELS[k]}：${rows[k].isIp ? show(rows[k].text) : rows[k].text}`));
     });
-    return out.concat("", "https://rako.im/Claude");
+    return out.concat("", "https://rako.im/" + CFG.path);
   }
   const report = () => reportLines().join("\n");
-  function flash(b, text) {
-    const old = b.dataset.label || (b.dataset.label = b.textContent);
-    b.textContent = text;
-    setTimeout(() => { b.textContent = old; }, 1500);
-  }
-  async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* 换旧方法 */ }
-    const t = el("textarea");
-    t.value = text;
-    t.style.cssText = "position:fixed;opacity:0";
-    document.body.append(t);
-    t.select();
-    let ok = false;
-    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-    t.remove();
-    return ok;
-  }
   function download(blob, ext) {
     const a = el("a"), url = URL.createObjectURL(blob);
     a.href = url;
-    a.download = `claude-check-${new Date().toISOString().slice(0, 10)}.${ext}`;
+    a.download = `${CFG.key}-check-${new Date().toISOString().slice(0, 10)}.${ext}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
@@ -443,7 +372,7 @@
 
     checkStatus(alive);
     const net = checkNet(alive);
-    const [c, f, d] = await Promise.all([safe(trace("claude.ai")), safe(trace("www.cloudflare.com")), safe(domestic())]);
+    const [c, f, d] = await Promise.all([safe(trace(CFG.hosts[0])), safe(trace("www.cloudflare.com")), safe(domestic())]);
     if (!alive()) return;
     checkSplit(c, f, d);
     const on = (v) => (v == null ? "—" : v === "off" ? "未启用" : "已启用");
