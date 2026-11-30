@@ -29,29 +29,24 @@ def members_only(render):
 
 
 # 每个页面有独立网址，可直接访问，例如 /compress
-tools = [
-    st.Page(mod_07_excel.render_ui, title="表格转化", icon=":material/table_chart:", url_path="excel"),
-    st.Page(mod_05_compress.render_ui, title="图片压缩", icon=":material/compress:", url_path="compress"),
-    st.Page(mod_baozun_expand.render_ui, title="智能扩图", icon=":material/open_in_full:", url_path="expand"),
-    st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/photo_library:", url_path="dam"),
-]
-more = [  # 顶部导航收进「更多」下拉菜单
-    st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/font_download:", url_path="fonts"),
-    st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats"),
-]
+excel = st.Page(mod_07_excel.render_ui, title="表格转化", icon=":material/table_chart:", url_path="excel")
+compress = st.Page(mod_05_compress.render_ui, title="图片压缩", icon=":material/compress:", url_path="compress")
+expand = st.Page(mod_baozun_expand.render_ui, title="智能扩图", icon=":material/open_in_full:", url_path="expand")
+dam = st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/photo_library:", url_path="dam")
+fonts = st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/font_download:", url_path="fonts")
+stats = st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats")
+pc = st.Page(members_only(mod_pc.render_ui), title="电脑远程开关机", icon=":material/power_settings_new:", url_path="pc")
+vpn_render = mod_vpn.render_ui if mod_vpn.is_public() else members_only(mod_vpn.render_ui)
+vpn = st.Page(vpn_render, title="VPN 订阅", icon=":material/vpn_key:", url_path="vpn")
 
 
 def home():
-  mod_home.render_ui({p.title: p for p in tools + more})
+  mod_home.render_ui({p.title: p for p in (excel, compress, expand, dam, fonts, stats)})
 
 
-# 设备开关只能直接访问 /pc，不在顶部导航显示
-pc = st.Page(members_only(mod_pc.render_ui), title="电脑远程开关机", icon=":material/power_settings_new:", url_path="pc", visibility="hidden")
-# VPN 订阅同样只能直接访问 /vpn
-vpn_render = mod_vpn.render_ui if mod_vpn.is_public() else members_only(mod_vpn.render_ui)
-vpn = st.Page(vpn_render, title="VPN 订阅", icon=":material/vpn_key:", url_path="vpn", visibility="hidden")
 account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
-pages = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), *tools, account, pc, vpn]
-st.navigation({"": pages, "更多": more}, position="top").run()
+main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), dam, expand, compress, account]
+more = [excel, fonts, stats, pc, vpn]  # 收进「更多」下拉菜单
+st.navigation({"": main, "更多": more}, position="top").run()

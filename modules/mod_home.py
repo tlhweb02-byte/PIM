@@ -5,7 +5,7 @@ import streamlit as st
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
-# (标题, 一句话说明)；顺序与顶部导航一致，并与粒子形态一一对应：
+# (标题, 一句话说明)；顺序与粒子形态一一对应（与顶部导航顺序不同）：
 # 网格 / 球体 / 圆环 / 图片 / 字形 / 柱状图（assets/particles.js 的 SHAPES）
 SECTIONS = [
     ("表格转化", "上传运营 Excel，自动生成标准清单。"),
