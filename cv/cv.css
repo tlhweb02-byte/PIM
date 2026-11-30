@@ -224,7 +224,7 @@ section[id]{scroll-margin-top:0}
 /* ---- 样机舞台 ---- */
 .stage,.rev{aspect-ratio:1920/1200;overflow:hidden;background:#000;color:#fff}
 .stage-bg,.stage-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.dim .stage-bg img{opacity:.48}
-.ph{position:absolute;will-change:transform}.ph img{width:100%;transition:scale .8s var(--ease)}.ph:hover img{scale:1.025}
+.ph{position:absolute;left:calc(var(--side,0px) + var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--w)*var(--u));will-change:transform}.ph img{width:100%;transition:scale .8s var(--ease)}.ph:hover img{scale:1.025}
 .so{position:absolute;z-index:5;left:calc(84*var(--u));right:calc(84*var(--u));display:flex;justify-content:space-between;pointer-events:none}
 .so.t{top:calc(80*var(--u));align-items:flex-start}.so.b{bottom:calc(72*var(--u));align-items:flex-end}.so.b>b{font-size:max(15px,calc(45*var(--u)));font-weight:800;line-height:1.1}
 .slogo{width:calc(194*var(--u));min-width:64px}.slogo.wide{width:calc(365*var(--u));min-width:120px}.wh img{width:100%;filter:invert(1)}
@@ -309,7 +309,7 @@ section[id]{scroll-margin-top:0}
 .bento,.g4,.goal4 .g4{grid-template-columns:1fr;width:100%;margin-left:0!important;gap:12px}.bento .bx{padding:24px 20px;border-radius:22px;grid-column:auto;grid-row:auto}.wall{grid-template-columns:repeat(5,1fr);gap:10px;margin-top:24px}.ico:nth-child(n+21){display:none}.key{width:44px;right:18px;top:14px}.sw{margin-top:24px}.say{padding:24px 0;background:none}.say img{width:62vw}.typ p{padding:0}.space-g{grid-template-columns:1fr;gap:20px}.skel{width:100%;height:62vw;margin:0}.wire p{margin:14px 0 0}.theme .fur{width:80px;right:14px;top:10px}.acc{height:88vw;gap:6px}.acc figure{border-radius:14px}.acc figure.on{flex:4.5}
 .g3-h{margin-bottom:34px;gap:14px;flex-direction:column-reverse}.goal3 .g3-h .label{position:static}.steps{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-20px;padding:0 20px 20px;gap:14px;scrollbar-width:none}.step{flex:0 0 56vw;scroll-snap-align:center}.step h4{font-size:24px}.step p{font-size:14px}.sico{height:52px;margin-bottom:10px}.dn{margin:16px auto}.card{border-radius:18px}.brk{display:none}.lib{flex-direction:column;gap:34px}.lib>.tilt{width:100%}.lib .nums{margin-top:20px;gap:50px}
 .goal4 .tbl,.goal4 .tools,.goal4 .res{grid-column:auto}.g4 .bx{border-radius:22px;padding-top:22px}.goal4 .tbl{height:80vw}.goal4 .auto{height:auto}.autos{grid-template-columns:1fr 1fr;padding:22px 16px 26px;gap:10px}.goal4 .tools{flex-direction:row;height:110px;min-height:0;gap:26px}.tools img{width:58px}.goal4 .res{height:auto;padding:0;display:flex;flex-direction:column-reverse}.res-t{position:relative;width:auto;padding:24px 20px 0;background:none}.res-t p{width:auto}.iso{position:relative;left:auto;top:auto;width:46%;height:66vw;margin:15vw auto 0 8%}.res-t{z-index:1}.space-g .plain img{max-width:100%}
-.stage,.rb618,.rev{aspect-ratio:auto;height:92svh;max-height:150vw}.stage .ph{scale:1.5;transform-origin:50% 50%}.so{left:20px;right:20px}.so.t{top:24px}.so.b{bottom:28px}.so .nums{gap:20px}.stage:after{content:"";position:absolute;z-index:4;inset:62% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.stage,.rb618,.rev{aspect-ratio:auto;height:92svh;max-height:150vw}.stage .ph{left:calc(var(--x)/19.2*1%);top:calc(var(--y)/12*1%);width:calc(var(--w)/19.2*1%);scale:1.5;transform-origin:50% 50%}.so{left:20px;right:20px}.so.t{top:24px}.so.b{bottom:28px}.so .nums{gap:20px}.stage:after{content:"";position:absolute;z-index:4;inset:62% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.6))}
 .ip-g{grid-template-columns:1fr 1fr;gap:10px;margin-top:30px}.poster{border-radius:14px}.cols{display:block;padding-bottom:30px}.cols>.label{margin-bottom:18px;display:none}.cols-head .body{width:auto;margin:16px 0}.cols-row{display:flex;overflow-x:auto;height:auto;max-height:150vw;overflow-y:hidden;gap:12px;margin:30px -20px 0;padding:0 20px;width:auto;max-width:none;scroll-snap-type:x proximity;scrollbar-width:none}.col{flex:0 0 58vw;margin-top:0;scroll-snap-align:center;translate:none!important}.nums{gap:30px}
 .pillars{padding:60px 14px}.pil-row{gap:8px}.story{padding:50px 20px 64px}.story hr{margin:34px 0}.feat div{width:27vw}
 .dark{padding:60px 20px}.bgp{grid-template-columns:1fr;gap:34px}.bgp h4{margin:34px 0 12px}.bgp figure{border-radius:22px}.says li{gap:14px}.says q{border-radius:18px}.oldp>.label,.data>.label{position:relative;right:auto;top:auto;margin-bottom:18px}.olds{display:flex;overflow-x:auto;margin:34px -20px 0;padding:0 20px;gap:12px;height:auto;max-height:120vw;scrollbar-width:none}.olds figure{flex:0 0 46vw}.olds figcaption{margin-bottom:14px}
@@ -321,6 +321,39 @@ section[id]{scroll-margin-top:0}
 .end-top{grid-template-columns:1fr}.end-man{width:78%;margin:0 auto -6px;order:-1}.end-top .body{margin:20px 0 34px}.rail{padding:18px 0;border-radius:22px}.rail li{margin-right:12px}.tr .bx{min-height:0}.photo h4{margin-bottom:18px}
 .bye{grid-template-columns:1fr;padding:90px 20px 110px;gap:40px;align-content:center}.bye>div:first-child>.label{left:20px;top:26px}.bye-h img{width:66vw}.bye-z{margin:30px 0 16px}.bye-z .wipe img{width:58vw}.bye-z .sig{width:34vw}.contact{border-radius:24px}.contact button{gap:18px;padding:18px}.contact em{display:none}
 .dock a{padding:8px 12px;font-size:13px}#lb .pv,#lb .nx{top:auto;bottom:14px}
+}
+/* ---- 桌面：画板同时按窗口宽度和高度缩放，一屏画板（1920×1200）正好放进窗口；
+   背景仍铺满整个窗口，内容收在中间，--side 是两侧多出来的留白 ---- */
+@media (min-width:821px){
+:root{--u:min(100vw/1920,max(100svh/1200,100vw/2800),1.4px);--side:max(0px,(100vw - 1920*var(--u))/2);--pad:calc(100*var(--u) + var(--side))}
+.sec>*,.part>*{max-width:calc(1720*var(--u))}
+.part>.pat,.part>.part-no{max-width:none!important}
+.bento,.rail{max-width:calc(1820*var(--u))!important}.g4{max-width:calc(1720*var(--u))!important}.goal4>.body{max-width:calc(1720*var(--u))}
+.bento{width:calc(1820*var(--u));margin-left:calc(-50*var(--u))!important}
+.cover-top,.so{left:calc(80*var(--u) + var(--side));right:calc(80*var(--u) + var(--side))}
+.cover-bot{padding-inline:calc(80*var(--u) + var(--side))}
+.cover .cover-t,.tags{left:var(--pad)}
+.play,.arrow{inset:0 var(--side)}
+.index-l{left:calc(76*var(--u) + var(--side))}
+.index-man{right:calc(58*var(--u) + var(--side));width:calc(768*var(--u))}
+.cv{grid-template-columns:calc(550*var(--u) + var(--side)) 1fr}.cv aside{padding-left:var(--pad)}.cv-main{padding-inline:calc(100*var(--u)) var(--pad);max-width:calc(1370*var(--u) + var(--side))}
+.brand{height:max(1200*var(--u),560px);top:min(0px,100svh - max(1200*var(--u),560px))}
+.brand-txt{width:auto}
+/* 宽版主图：1920×1200 画板两侧各多 440，居中显示；比它还宽的超宽屏按宽度铺满 */
+.brand-bg img{left:50%;right:auto;width:max(100%,calc(2800*var(--u)));margin-left:calc(max(100%,2800*var(--u))/-2);max-width:none}
+.brand.l .brand-txt{left:calc(192*var(--u) + var(--side))}#ugg .brand-txt{left:calc(280*var(--u) + var(--side))!important}.brand.r .brand-txt{left:calc(1233*var(--u) + var(--side))}
+#tumi .brand-bg:after{background:linear-gradient(90deg,transparent calc(1075*var(--u) + var(--side)),#000 calc(1536*var(--u) + var(--side)))}
+.en{right:var(--pad)}
+.lap{left:calc(459*var(--u) + var(--side));width:calc(1385*var(--u))}
+.goal1-t{width:calc(700*var(--u) + var(--pad))}
+.award-bg{width:min(100%,calc(1920*var(--u)));height:auto;margin-inline:auto;-webkit-mask:linear-gradient(90deg,transparent,#000 min(var(--side),180px) calc(100% - min(var(--side),180px)),transparent);mask:linear-gradient(90deg,transparent,#000 min(var(--side),180px) calc(100% - min(var(--side),180px)),transparent)}
+.award-t{width:calc(768*var(--u))}
+.stage,.rev,.rb618{aspect-ratio:auto;height:calc(1200*var(--u))}
+.rev .stage-bg img{object-position:50% 8%}.rev-t{left:calc(167*var(--u) + var(--side))}
+.bgp{padding-right:calc(50*var(--u) + var(--side))}
+.oldp>.label,.data>.label{right:calc(80*var(--u) + var(--side))}
+.story{padding-inline:calc(200*var(--u) + var(--side))}
+.bye{padding-inline:calc(120*var(--u) + var(--side)) var(--pad)}.bye>div:first-child>.label{left:calc(80*var(--u) + var(--side))}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}.js .rv,.js .wipe>img,.js .clip>img,.js .sig,.js .col,.js .icons .ico,.js .skel i,.js .arrow .main{opacity:1;translate:none;scale:none;clip-path:none}}
 @media print{.dock,.bar,#lb,#toast{display:none}.brand{position:relative!important}}
