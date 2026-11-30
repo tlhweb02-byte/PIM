@@ -88,6 +88,25 @@ def _plan_html(name, price, desc, items, hot):
             f'<div class="ai-price"><small>¥</small>{price}<em>{_esc(PROMO[0])}</em></div><p>{_esc(desc)}</p><ul>{lis}</ul></article>')
 
 
+def _promo_html():
+    """活动价通知条，右侧可关闭；关闭状态存 sessionStorage，本次浏览不再显示，重新打开标签页会再出现。"""
+    return f"""
+<div class="ai-promo" id="ai-promo"><b>{_esc(PROMO[0])}</b><span>{_esc(PROMO[1])}</span>
+  <button type="button" aria-label="关闭通知" title="关闭">×</button></div>
+<script>
+(() => {{
+  const bar = document.getElementById("ai-promo"), key = "rako_ai_promo_closed";
+  if (!bar || bar.dataset.ready) return;
+  bar.dataset.ready = "1";
+  try {{ if (sessionStorage.getItem(key)) bar.classList.add("closed"); }} catch (e) {{}}
+  bar.querySelector("button").addEventListener("click", () => {{
+    bar.classList.add("closed");
+    try {{ sessionStorage.setItem(key, "1"); }} catch (e) {{}}
+  }});
+}})();
+</script>"""
+
+
 def _section(num, title):
     st.html(f'<div class="ai-step"><span class="ai-num">{num}</span><span>{_esc(title)}</span></div>')
 
@@ -100,7 +119,7 @@ def render_ui():
         st.write("Claude、ChatGPT、Claude Code 远程配置，从环境到开通一次讲清，配好当场验收。")
 
     _section("01", "套餐")
-    st.html(f'<div class="ai-promo"><b>{_esc(PROMO[0])}</b><span>{_esc(PROMO[1])}</span></div>')
+    st.html(_promo_html(), unsafe_allow_javascript=True)
     st.html('<div class="ai-plans">' + "".join(_plan_html(*p) for p in PLANS) + "</div>")
     st.html('<div class="ai-extras">' + "".join(
         f"<div><b>{_esc(n)}</b><strong>{_esc(p)}</strong><p>{_esc(d)}</p></div>" for n, p, d in EXTRAS) + "</div>")

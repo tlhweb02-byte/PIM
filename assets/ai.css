@@ -28,9 +28,17 @@
   background: #DC2626; color: #FFFFFF; font-size: 0.75rem; font-weight: 600; font-style: normal; letter-spacing: 0; line-height: 1.5;
 }
 .ai-promo {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; padding: 0.8rem 1.25rem;
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; padding: 0.8rem 3.5rem 0.8rem 1.25rem;
   border: 1.5px solid #DC2626; border-radius: 18px; background: #FEF2F2; color: #111111; font-size: 0.95rem;
 }
+.ai-promo button {
+  position: absolute; right: 0.5rem; top: 0.4rem; width: 2.5rem; height: 2.5rem; padding: 0; border: none; border-radius: 50%;
+  background: transparent; color: #DC2626; font-size: 1.5rem; line-height: 1; cursor: pointer; transition: background-color 0.2s ease;
+}
+.ai-promo button:hover { background: #FEE2E2; }
+.ai-promo button:focus-visible { outline: 2px solid #DC2626; }
+/* 关闭后连外层容器一起隐藏，不留空隙 */
+[data-testid="stElementContainer"]:has(> * .ai-promo.closed), .ai-promo.closed { display: none; }
 .ai-promo b { padding: 0.1rem 0.7rem; border-radius: 999px; background: #DC2626; color: #FFFFFF; font-size: 0.8rem; font-weight: 600; }
 .ai-plan p { color: #71717A; font-size: 0.9rem; margin: 0 0 0.9rem; }
 .ai-plan ul, .ai-box ul { list-style: none; margin: 0; padding: 0; }
