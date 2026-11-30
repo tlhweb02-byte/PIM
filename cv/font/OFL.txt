@@ -1,8 +1,8 @@
 本目录字体均为 SIL Open Font License 1.1 授权的开源字体，已取子集并改内部名：
 ext-*, wide-*  Glow Sans SC (c) 2021 Project Welai  https://github.com/welai/glow-sans
-han-*, heavy   Noto Sans SC  Copyright 2014-2021 Adobe  https://github.com/notofonts/noto-cjk
+han-*          Noto Sans SC  Copyright 2014-2021 Adobe  https://github.com/notofonts/noto-cjk
 exp            Mona Sans  Copyright 2022 The Mona Sans Project Authors  https://github.com/github/mona-sans
-num            Inter  Copyright 2016 The Inter Project Authors  https://github.com/rsms/inter
+num, lat       Inter  Copyright 2016 The Inter Project Authors  https://github.com/rsms/inter
 osw            Oswald  Copyright 2016 The Oswald Project Authors  https://github.com/googlefonts/OswaldFont
 fira           Fira Code  Copyright 2014-2020 The Fira Code Project Authors  https://github.com/tonsky/FiraCode
 
