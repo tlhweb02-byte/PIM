@@ -1,0 +1,180 @@
+// 龙辉作品集（/cv）：滚动出现、视差、贴纸拖拽、数字滚动、看大图等交互，不依赖第三方库
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  // 进入视口：出现动画
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("in"); io.unobserve(e.target);
+    $$("em[data-count]", e.target).forEach(count);
+  }), { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+  // 长图很高，按比例的阈值可能达不到，单独用 0
+  const io0 = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io0.unobserve(e.target); } }), { rootMargin: "0px 0px -15% 0px" });
+  $$(".rv,.wipe,.clip,.arrow,.sig").forEach((el) => io.observe(el));
+  $$(".cols-row").forEach((el) => io0.observe(el));
+
+  // 数字从 0 滚到目标值
+  function count(el) {
+    if (el.done) return; el.done = 1;
+    const to = parseFloat(el.dataset.count), dec = (el.dataset.count.split(".")[1] || "").length;
+    if (calm || !to) return;
+    const t0 = performance.now(), dur = 1500;
+    const step = (t) => { const k = clamp((t - t0) / dur, 0, 1); el.textContent = (to * (1 - Math.pow(1 - k, 4))).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
+    el.textContent = (0).toFixed(dec); requestAnimationFrame(step);
+  }
+
+  // 滚动视差：只更新视口附近的元素
+  const items = [];
+  const near = new IntersectionObserver((es) => es.forEach((e) => { e.target._near = e.isIntersecting; }), { rootMargin: "30% 0px" });
+  $$("[data-drift],[data-zoom],[data-spin],[data-lap],[data-mouse]").forEach((el) => {
+    const host = el.closest("section") || el;
+    if (!host._w) { host._w = 1; near.observe(host); }
+    items.push({ el, host, drift: +el.dataset.drift || 0, zoom: "zoom" in el.dataset, spin: "spin" in el.dataset, lap: "lap" in el.dataset, m: +el.dataset.mouse || 0 });
+  });
+  let mx = 0, my = 0, cx = 0, cy = 0, W = innerWidth, H = innerHeight;
+  addEventListener("resize", () => { W = innerWidth; H = innerHeight; });
+  if (fine) addEventListener("pointermove", (e) => { mx = e.clientX / W - .5; my = e.clientY / H - .5; }, { passive: true });
+
+  const bar = $("#bar"), dock = $("#dock"), links = $$("a", dock), pill = $(".pillbg", dock);
+  const marks = links.map((a) => $(a.hash));
+  let cur = -1;
+  function frame() {
+    cx += (mx - cx) * .07; cy += (my - cy) * .07;
+    const de = document.documentElement, y = scrollY;
+    bar.style.scale = `${clamp(y / (de.scrollHeight - H), 0, 1)} 1`;
+    // 当前章节（品牌封面是 sticky，用所在章节的位置判断）
+    let n = 0;
+    marks.forEach((m, i) => { const r = (m.classList.contains("brand") ? m.parentElement : m).getBoundingClientRect(); if (r.top < H * .45) n = i; });
+    if (n !== cur) {
+      cur = n; links.forEach((a, i) => a.classList.toggle("on", i === n));
+      const a = links[n]; pill.style.left = a.offsetLeft + "px"; pill.style.width = a.offsetWidth + "px";
+      dock.scrollTo({ left: a.offsetLeft - dock.clientWidth / 2 + a.offsetWidth / 2, behavior: "smooth" });
+    }
+    if (!calm) {
+      const rect = new Map();
+      for (const o of items) {
+        if (!o.host._near) continue;
+        let r = rect.get(o.host); if (!r) rect.set(o.host, r = o.host.getBoundingClientRect());
+        const p = clamp((r.top + r.height / 2 - H / 2) / (H / 2 + r.height / 2), -1, 1); // -1 已滚过 … 1 还没到
+        const small = W <= 820;
+        let tx = 0, ty = 0, s = 1, rx = 0, ry = 0, rz = 0;
+        if (o.drift) ty += p * o.drift * Math.min(r.height, H * 1.6) * (small ? .5 : 1);
+        if (o.m) { tx += cx * o.m * 2; ty += cy * o.m * 2; }
+        if (o.zoom) s = 1.1 - .08 * (1 - Math.abs(p));
+        if (o.spin) { rz = -p * 60; ry = cx * 34; rx = -cy * 28; s = 1 - Math.abs(p) * .22; }
+        if (o.lap) { const k = small ? 0 : clamp(p, 0, 1); tx = k * 420; s = 1 - k * .12; rx = k * 14; }
+        o.el.style.transform = `perspective(1400px) translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+      }
+      // 卡通头像看向鼠标
+      const memo = $("#memo");
+      if (y < H) memo.style.transform = `perspective(700px) rotateY(${cx * 36}deg) rotateX(${-cy * 28}deg) rotateZ(${cx * 8}deg)`;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // 导航：跳到品牌章节时定位到章节顶部（sticky 元素自身的位置不可靠）
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#"]'); if (!a) return;
+    const t = $(a.hash); if (!t) return;
+    e.preventDefault();
+    const el = t.classList.contains("brand") ? t.parentElement : t;
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: calm ? "auto" : "smooth" });
+    history.replaceState(null, "", a.hash);
+  });
+  // 往下滚时收起导航，往上滚时出现
+  let last = scrollY, acc = 0;
+  if (W <= 820 && scrollY < 60) dock.classList.add("hide"); // 手机首屏放不下，滚动后再出现
+  addEventListener("scroll", () => {
+    const d = scrollY - last; last = scrollY; acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
+    if (W <= 820) { if (acc > 80 || scrollY < 60) dock.classList.add("hide"); else if (acc < -30) dock.classList.remove("hide"); }
+    else dock.classList.remove("hide");
+  }, { passive: true });
+
+  // 封面贴纸：可以拖着玩，松手弹回
+  $$(".chip").forEach((c) => {
+    let sx, sy, on = 0, a;
+    c.addEventListener("pointerdown", (e) => { on = 1; sx = e.clientX; sy = e.clientY; c.setPointerCapture(e.pointerId); a && a.cancel(); e.preventDefault(); });
+    c.addEventListener("pointermove", (e) => { if (on) c.style.translate = `${e.clientX - sx}px ${e.clientY - sy}px`; });
+    const up = () => {
+      if (!on) return; on = 0; const from = c.style.translate || "0px 0px"; c.style.translate = "";
+      a = c.animate([{ translate: from }, { translate: "0px 0px" }], { duration: 900, easing: "cubic-bezier(.18,1.6,.4,1)" });
+    };
+    c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+  });
+
+  // 卡片跟随鼠标倾斜
+  if (fine && !calm) $$(".tilt").forEach((t) => {
+    t.addEventListener("pointermove", (e) => {
+      const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      t.style.transform = `perspective(900px) rotateY(${x * 16}deg) rotateX(${-y * 16}deg) scale(1.03)`;
+    });
+    t.addEventListener("pointerleave", () => { t.animate([{ transform: t.style.transform }, { transform: "none" }], { duration: 500, easing: "ease-out" }); t.style.transform = ""; });
+  });
+  // 光斑跟随鼠标
+  $$("[data-glow]").forEach((g) => g.addEventListener("pointermove", (e) => {
+    const r = g.getBoundingClientRect(); g.style.setProperty("--mx", e.clientX - r.left + "px"); g.style.setProperty("--my", e.clientY - r.top + "px");
+  }));
+
+  // 主题切换
+  const pick = (i) => { $$(".tabs button").forEach((b, k) => b.setAttribute("aria-selected", k === i)); $$(".acc figure").forEach((f, k) => f.classList.toggle("on", k === i)); };
+  $$(".tabs button,.acc figure").forEach((b) => ["click", ...(fine ? ["pointerenter"] : [])].forEach((ev) => b.addEventListener(ev, () => pick(+b.dataset.th))));
+
+  // 自动化步骤轮播高亮
+  const au = $$(".shotx"); let ai = 0;
+  if (au.length) { au[0].classList.add("on"); if (!calm) setInterval(() => { if (document.hidden) return; au[ai].classList.remove("on"); ai = (ai + 1) % au.length; au[ai].classList.add("on"); }, 1400); }
+
+  // 新版会员页：悬停说明，手机画面滚到对应位置；没人操作时随滚动走
+  const scr = $$(".scr"), hots = $$(".hot"), newp = $(".newp"); let held = 0;
+  const move = (i, k) => { const im = $("img", scr[i]), d = Math.max(0, im.offsetHeight - scr[i].clientHeight); im.style.transform = `translateY(${-d * k}px)`; };
+  hots.forEach((h) => ["pointerenter", "focus", "click"].forEach((ev) => h.addEventListener(ev, () => { held = Date.now(); hots.forEach((x) => x.classList.toggle("on", x === h)); move(+h.dataset.hot, +h.dataset.at); })));
+  addEventListener("scroll", () => {
+    if (!newp || Date.now() - held < 2500) return;
+    const r = newp.getBoundingClientRect(); if (r.bottom < 0 || r.top > H) return;
+    const k = clamp((H * .4 - r.top) / (r.height - H * .5), 0, 1); move(0, k); move(1, k);
+  }, { passive: true });
+
+  // 培训卡片：自动滚动，可拖动
+  const rail = $("[data-rail]");
+  if (rail) {
+    let on = 0, sx = 0, sl = 0, moved = 0, hov = 0, pos = 0;
+    rail.addEventListener("pointerenter", () => hov = 1); rail.addEventListener("pointerleave", () => hov = 0);
+    rail.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") { hov = 1; return; } on = 1; moved = 0; sx = e.clientX; sl = rail.scrollLeft; });
+    addEventListener("pointermove", (e) => { if (!on) return; if (Math.abs(e.clientX - sx) > 5) { moved = 1; rail.classList.add("drag"); } rail.scrollLeft = sl - (e.clientX - sx); });
+    addEventListener("pointerup", () => { on = 0; rail.classList.remove("drag"); });
+    rail.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = 0; } }, true);
+    let seen = 0; new IntersectionObserver((es) => seen = es[0].isIntersecting).observe(rail);
+    const run = () => { if (seen && !on) { const half = rail.scrollWidth / 2; if (hov || calm) pos = rail.scrollLeft; else { pos += .7; if (pos >= half) pos -= half; rail.scrollLeft = pos; } } requestAnimationFrame(run); };
+    requestAnimationFrame(run);
+  }
+
+  // 复制
+  const toast = $("#toast"); let tt;
+  const say = (s) => { toast.textContent = s; toast.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove("on"), 1800); };
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-copy]"); if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.copy); say("已复制 " + b.dataset.copy); } catch { say(b.dataset.copy); }
+  });
+
+  // 看大图
+  const lb = $("#lb"), box = $(".lbs", lb), big = $("img", lb), cnt = $(".cnt", lb); let group = [], gi = 0;
+  const show = (i) => {
+    gi = (i + group.length) % group.length; const im = $("img", group[gi]);
+    box.classList.toggle("long", im.naturalHeight / im.naturalWidth > 1.9 || im.height / im.width > 1.9);
+    big.src = im.src; big.alt = im.alt; box.scrollTop = 0; big.style.animation = "none"; big.offsetWidth; big.style.animation = "";
+    cnt.textContent = group.length > 1 ? `${gi + 1} / ${group.length}` : "";
+    $(".pv", lb).hidden = $(".nx", lb).hidden = group.length < 2;
+  };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-lb]"); if (!b) return;
+    group = $$(`[data-lb="${b.dataset.lb}"]`).filter((x) => !x.closest('[aria-hidden="true"]'));
+    let i = group.indexOf(b); if (i < 0) i = group.findIndex((x) => $("img", x).src === $("img", b).src);
+    lb.showModal(); document.documentElement.style.overflow = "hidden"; show(i);
+  });
+  lb.addEventListener("close", () => { document.documentElement.style.overflow = ""; big.removeAttribute("src"); });
+  lb.addEventListener("click", (e) => { if (e.target === box || e.target.closest(".x")) lb.close(); else if (e.target.closest(".pv")) show(gi - 1); else if (e.target.closest(".nx")) show(gi + 1); });
+  lb.addEventListener("keydown", (e) => { if (group.length < 2) return; if (e.key === "ArrowLeft") show(gi - 1); if (e.key === "ArrowRight") show(gi + 1); });
+})();

@@ -110,6 +110,12 @@
   - 全部在访客浏览器里检测，不经过本站服务器（数据源：`/cdn-cgi/trace`、ipip.net、ipquery.io、ipwho.is、ipleak.net、官方状态页；国内站点另用网易、字节、爱奇艺 CDN）。远程返回的内容只用 `textContent` 写入。换数据源或加网站前先在浏览器里确认允许跨域，并同步更新页面底部的说明。
   - 网站 Logo 在 `static/logos/`（各站 favicon，48px PNG，文件名就是脚本里的 key），国旗在 `static/flags/`（flagcdn，公有领域，按两位国家代码）。`static/` 通过 `/app/static/` **公开访问，不要放别的文件**。国旗在脚本里用 emoji 表示、显示时换成图片（Windows 的 Chrome 不显示国旗 emoji），导出报告时去掉。加网站时补一个 Logo，没有也不会报错。
 - `/figma`（Figma 插件下载，`modules/mod_figma.py`）：不需要登录，目前只写「敬请期待」，导航排在素材生成后面（用户要求）。
+- `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，不在导航里，也不套用网站的深色开关。文件在 `cv/`（`index.html`、`cv.css`、`cv.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里）。
+  - 内容来自 Figma「2026年度作品集」，文案逐字照搬。标题和手写签名是从 Figma 导出的 SVG 轮廓（原字体没有网页授权，不要换成字体文件），图片按图层导出成 WebP；只取画板里看得见的部分（图层里有超出画板的旧内容）。
+  - 尺寸按 1920 画板等比缩放：CSS 变量 `--u` 等于画板上的 1px；820px 以下是手机布局。没有第三方脚本。
+  - 改 `cv.css` / `cv.js` 后要改 `index.html` 里的 `?v=`（浏览器缓存 7 天）；替换同名图片要换文件名。只改这里的文件不需要重启 pim。
+  - 页面上有电话、微信、邮箱和「在职 - 寻找机会」，所以设了 `noindex`（不让搜索引擎收录）。Figma 令牌不入库。
+  - 测试：`test_cv`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「更多」和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
 - **深色 / 浅色开关**（用户要求）：按钮在导航最右侧，默认浅色，选择存在浏览器 `rako_theme`。`assets/nav.js` 写进入口页 `<head>`，给 `<html>` 加 `data-theme`，并接管 `matchMedia("(prefers-color-scheme: …)")`，让 Streamlit 的 System 主题实时跟着换，不刷新页面（升级 Streamlit 后要看一下是否仍生效）。
