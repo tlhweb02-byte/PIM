@@ -27,7 +27,7 @@ class BrandTests(unittest.TestCase):
   def test_installed_version_fully_replaced(self):
     self.assertEqual(bf.apply(self.dir, ASSETS), [])  # 当前安装的 Streamlit 每一处都能替换上
     page = self.page()
-    self.assertIn("<title>作图自动化中台</title>", page)
+    self.assertIn("<title>Rako 工作台</title>", page)
     self.assertNotIn("<title>Streamlit</title>", page)
     self.assertIn("Copyright (c) Streamlit", page)  # 许可证要求保留的版权声明
     self.assertIn('<div id="root"></div>', page)

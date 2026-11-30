@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TITLE = "作图自动化中台"
+TITLE = "Rako 工作台"
 MARK = "<!-- pim-brand -->"
 
 

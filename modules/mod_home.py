@@ -22,7 +22,7 @@ def render_ui(pages):
     st.html(ASSETS / "home.css")
 
     with st.container(key="home-sec-0"):
-        st.title("作图自动化中台", anchor=False)
+        st.title("Rako 工作台", anchor=False)
         st.write("设计与运营的自动化工具。")
         st.page_link(pages["表格转化"], label="开始使用", icon=":material/arrow_forward:")
 

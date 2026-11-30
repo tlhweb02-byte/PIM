@@ -282,7 +282,7 @@ def login_forms():
 def render_login():
   _, col, _ = st.columns([1, 1.3, 1])
   with col:
-    st.title("作图自动化中台", anchor=False)
+    st.title("Rako 工作台", anchor=False)
     st.caption("登录后使用；新用户需要邀请码注册。")
     login_forms()
 

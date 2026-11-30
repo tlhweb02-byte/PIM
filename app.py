@@ -6,7 +6,7 @@ from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fo
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 
-st.set_page_config(page_title="作图自动化中台", page_icon="assets/logo.svg", layout="wide")
+st.set_page_config(page_title="Rako 工作台", page_icon="assets/logo.svg", layout="wide")
 st.logo("assets/logo-wide.svg", size="large")
 st.html(Path(__file__).parent / "assets" / "motion.css")
 

@@ -53,7 +53,7 @@ class PageTests(unittest.TestCase):
         )
         app = AppTest.from_string(script).run(timeout=30)
         self.assertEqual(len(app.exception), 0)
-        self.assertEqual(app.title[0].value, "作图自动化中台")
+        self.assertEqual(app.title[0].value, "Rako 工作台")
         # 首页每个章节都有标题，并带粒子脚本
         self.assertEqual([h.value for h in app.header], ["表格转化", "图片压缩", "智能扩图", "素材生成", "品牌字体", "数据统计"])
 
