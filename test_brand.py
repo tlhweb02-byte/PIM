@@ -32,6 +32,8 @@ class BrandTests(unittest.TestCase):
     self.assertIn("Copyright (c) Streamlit", page)  # 许可证要求保留的版权声明
     self.assertIn('<div id="root"></div>', page)
     self.assertIn("__pimZhDialog", page)
+    self.assertIn("__rakoTheme", page)  # 深色 / 浅色开关
+    self.assertLess(page.index("__rakoTheme"), page.index('<div id="root">'))
     self.assertIn("__pimNav", page)  # 导航毛玻璃的滚动监听
     self.assertEqual((self.dir / "favicon.png").read_bytes(), (ASSETS / "favicon.png").read_bytes())
 

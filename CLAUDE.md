@@ -111,6 +111,8 @@
   - 网站 Logo 在 `static/logos/`（各站 favicon，48px PNG，文件名就是脚本里的 key），国旗在 `static/flags/`（flagcdn，公有领域，按两位国家代码）。`static/` 通过 `/app/static/` **公开访问，不要放别的文件**。国旗在脚本里用 emoji 表示、显示时换成图片（Windows 的 Chrome 不显示国旗 emoji），导出报告时去掉。加网站时补一个 Logo，没有也不会报错。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「更多」和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
+- **深色 / 浅色开关**（用户要求）：按钮在导航最右侧，默认浅色，选择存在浏览器 `rako_theme`。`assets/nav.js` 写进入口页 `<head>`，给 `<html>` 加 `data-theme`，并接管 `matchMedia("(prefers-color-scheme: …)")`，让 Streamlit 的 System 主题实时跟着换，不刷新页面（升级 Streamlit 后要看一下是否仍生效）。
+  - 自写样式一律用 `motion.css` 里的颜色变量，**不要写死颜色**；Streamlit 自带控件的颜色在 `.streamlit/config.toml` 的 `[theme.light]` / `[theme.dark]`，不要在 `[theme]` 里加回 `base` 和颜色。
 - 「图片生成」页面已经下架，不在导航里（`modules/baozun_expand/generate_app.py` 还保留着）。
 
 - **页面上不出现 Streamlit 字样**（用户要求）：`tools/brand_frontend.py` 在 `pim.service` 启动前（`/etc/systemd/system/pim.service.d/brand.conf` 的 `ExecStartPre`）改写 Streamlit 的 `static/index.html` 和 `favicon.png`：标题、图标、语言、隐藏右上角运行状态、写入 `assets/zh-dialog.js`（「Page not found」、断线、报错框换成中文）。升级后会自动重做；升级后跑 `test_brand`，并看一下英文原文是否变了。源码里的 Apache 2.0 版权声明按许可证保留。

@@ -1,3 +1,47 @@
+/* 全站颜色：浅色 / 深色两套，html 的 data-theme 由 assets/nav.js 设置；Streamlit 自带控件的颜色在 .streamlit/config.toml。
+   各页样式只用变量，不要写死颜色。注意：样式文件里（包括注释）不能出现尖括号标签，否则 st.html 会丢掉整段样式。solid 是实心按钮（深色下变白），panel 是黑色大卡片（深色下仍是深底白字） */
+:root {
+  --page: #FFFFFF; --ink: #111111; --text-2: #52525B; --muted: #71717A; --faint: #A1A1AA;
+  --surface: #FFFFFF; --soft: #F5F5F5; --soft-2: #EFEFEF; --soft-3: #E4E4E7; --line: #E4E4E7; --line-2: #D4D4D8;
+  --solid: #111111; --on-solid: #FFFFFF; --solid-hover: #3F3F46; --panel: #111111;
+  --ok: #15803D; --warn: #B45309; --bad: #DC2626; --ok-soft: #E8F5EC; --bad-soft: #FEF2F2; --bad-soft-2: #FEE2E2;
+  --glass: rgba(255, 255, 255, 0.6); --glass-2: rgba(255, 255, 255, 0.72); --glass-solid: rgba(255, 255, 255, 0.92); --hairline: rgba(24, 24, 27, 0.08);
+}
+html[data-theme="dark"] {
+  --page: #0B0B0C; --ink: #F4F4F5; --text-2: #C4C4CC; --muted: #A1A1AA; --faint: #8A8A94;
+  --surface: #0B0B0C; --soft: #19191C; --soft-2: #212125; --soft-3: #2E2E33; --line: #2E2E33; --line-2: #45454D;
+  --solid: #F4F4F5; --on-solid: #111111; --solid-hover: #D4D4D8; --panel: #26262B;
+  --ok: #4ADE80; --warn: #FBBF24; --bad: #F87171; --ok-soft: #12291B; --bad-soft: #2A1416; --bad-soft-2: #43191D;
+  --glass: rgba(11, 11, 12, 0.6); --glass-2: rgba(25, 25, 28, 0.72); --glass-solid: rgba(11, 11, 12, 0.94); --hairline: rgba(255, 255, 255, 0.1);
+}
+/* 黑色大卡片里的元素在两种模式下都用浅色那套 */
+.st-key-vpn-switch, .st-key-ai-contact, .ai-plan.hot, .cl-top {
+  --surface: #FFFFFF; --ink: #111111; --text-2: #3F3F46; --muted: #71717A; --line: #E4E4E7; --line-2: #D4D4D8;
+  --solid: #111111; --on-solid: #FFFFFF; --solid-hover: #3F3F46;
+}
+/* Logo 是黑色图片：深色下反白，hue-rotate 保住「.im」的蓝灰色 */
+html[data-theme="dark"] :is([data-testid="stHeaderLogo"], [data-testid="stSidebarLogo"], img.stLogo) { filter: invert(1) hue-rotate(180deg); }
+/* 主按钮在深色下是白底，Streamlit 不会自动换成深色文字 */
+html[data-theme="dark"] :is([data-testid^="stBaseButton-primary"], [data-testid^="stBaseLinkButton-primary"]):not(:disabled) { color: var(--on-solid); }
+html[data-theme="dark"] :is([data-testid^="stBaseButton-primary"], [data-testid^="stBaseLinkButton-primary"]):not(:disabled) :is(p, span) { color: inherit; }
+/* 复选框勾上后是白底，勾改成深色 */
+html[data-theme="dark"] [data-testid="stCheckbox"] label[data-selected] polyline { stroke: var(--on-solid); }
+/* 网站图标有不少是黑色透明底，深色下垫白底 */
+html[data-theme="dark"] .cl-root .cl-logo { background: #FFFFFF; box-shadow: 0 0 0 2px #FFFFFF; }
+
+/* 深色 / 浅色开关（assets/nav.js 加在 body 上），导航右侧留出位置 */
+.rako-theme {
+  position: fixed; top: calc((3.75rem - 2.25rem) / 2); right: 0.75rem; z-index: 999991; width: 2.25rem; height: 2.25rem; padding: 0;
+  display: grid; place-items: center; border: none; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer;
+  transition: background-color 0.25s ease;
+}
+.rako-theme:hover { background: var(--hairline); }
+.rako-theme:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.rako-theme svg { width: 1.15rem; height: 1.15rem; grid-area: 1 / 1; transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+html:not([data-theme="dark"]) .rako-theme .sun, html[data-theme="dark"] .rako-theme .moon { opacity: 0; transform: rotate(-90deg) scale(0.4); }
+[data-testid="stToolbar"] { padding-right: 3rem; }
+@media (prefers-reduced-motion: reduce) { .rako-theme, .rako-theme svg { transition: none; } }
+
 /* 顶部栏：Logo 在左，导航在右 */
 header div:has(> div > div > [data-testid="stTopNavLinkContainer"]) { justify-content: flex-end; }
 /* 账号 / 登录排在「更多」菜单右边（导航组件用行内 order 排序，需 !important） */
@@ -8,12 +52,12 @@ header .rc-overflow-item:has(a[href$="/account"]) { order: 999 !important; }
 [data-testid="stApp"] [data-testid="stHeader"] { background: transparent; }
 [data-testid="stHeader"]::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
-  background: rgba(255, 255, 255, 0.92); border-bottom: 1px solid rgba(24, 24, 27, 0.08);
+  background: var(--glass-solid); border-bottom: 1px solid var(--hairline);
   transition: opacity 0.35s ease;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   [data-testid="stHeader"]::before {
-    background: rgba(255, 255, 255, 0.6);
+    background: var(--glass);
     -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
   }
 }
@@ -21,13 +65,13 @@ html[data-scrolled] [data-testid="stHeader"]::before { opacity: 1; }
 /* 「更多」下拉菜单：挂在页面最外层，直接加毛玻璃；底色比导航实一点，盖在深色卡片上文字也看得清 */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   body [data-testid="stTopNavPopoverBody"] {
-    background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(24, 24, 27, 0.08);
+    background: var(--glass-2); border: 1px solid var(--hairline);
     -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
   [data-testid="stHeader"]::before, body [data-testid="stTopNavPopoverBody"] {
-    background: #FFFFFF; -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: var(--page); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
 }
 @media (prefers-reduced-motion: reduce) { [data-testid="stHeader"]::before { transition: none; } }

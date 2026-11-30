@@ -13,15 +13,24 @@ toolbarMode = "minimal"
 showErrorDetails = "none"
 showErrorLinks = false
 
+# 浅色 / 深色两套，由 assets/nav.js 的开关切换；自写样式的颜色变量在 assets/motion.css
 [theme]
-base = "light"
 font = "-apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif"
+showWidgetBorder = true
+baseRadius = "8px"
+headingFontSizes = ["1.75rem", "1.25rem", "1rem"]
+headingFontWeights = [600, 600, 600]
+
+[theme.light]
 primaryColor = "#18181B"
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F4F4F5"
 textColor = "#18181B"
 borderColor = "#E4E4E7"
-showWidgetBorder = true
-baseRadius = "8px"
-headingFontSizes = ["1.75rem", "1.25rem", "1rem"]
-headingFontWeights = [600, 600, 600]
+
+[theme.dark]
+primaryColor = "#F4F4F5"
+backgroundColor = "#0B0B0C"
+secondaryBackgroundColor = "#19191C"
+textColor = "#F4F4F5"
+borderColor = "#2E2E33"

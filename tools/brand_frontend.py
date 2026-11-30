@@ -19,7 +19,8 @@ def brand(page: str, js: str, title: str = TITLE):
   """返回 (新页面, 没替换上的项目)"""
   missed = []
   js = "\n".join(line for line in js.splitlines() if not line.lstrip().startswith("//"))  # 注释不发给访客
-  head = (f"{MARK}\n    <style>[data-testid=\"stStatusWidget\"]{{display:none !important}}</style>\n"
+  head = (f"{MARK}\n    <style>[data-testid=\"stStatusWidget\"]{{display:none !important}}"
+          f"html[data-theme=\"dark\"],html[data-theme=\"dark\"] body{{background:#0B0B0C;color-scheme:dark}}</style>\n"  # 深色下加载时不闪白
           f"    <script>{js}</script>\n  </head>")
   for old, new in (
       ('<html lang="en">', '<html lang="zh-CN">'),

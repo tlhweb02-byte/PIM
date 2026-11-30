@@ -12,7 +12,7 @@
     "M 510.5 695.0 C 532.3 696.7 559.7 696.1 573.7 716.0 C 575.4 719.5 575.6 723.3 576.5 727.0 C 571.1 756.3 547.0 784.4 517.5 791.0 C 499.1 793.2 481.8 782.6 470.5 769.0 C 459.5 757.4 449.1 743.4 447.5 727.0 C 450.9 697.3 487.8 697.2 510.5 695.0 Z",
   ];
   const SECTION_SELECTOR = '[class*="st-key-home-sec-"]';
-  const INK = "24, 24, 27";
+  let INK = "24, 24, 27"; // 粒子颜色，随深色 / 浅色切换
 
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isMobile = matchMedia("(max-width: 768px), (pointer: coarse)").matches;
@@ -182,13 +182,19 @@
   const sprite = document.createElement("canvas"); // 带光晕的粒子贴图
   sprite.width = sprite.height = 64;
   const sg = sprite.getContext("2d");
-  const grad = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, `rgba(${INK},1)`);
-  grad.addColorStop(0.22, `rgba(${INK},0.9)`);
-  grad.addColorStop(0.45, `rgba(${INK},0.18)`);
-  grad.addColorStop(1, `rgba(${INK},0)`);
-  sg.fillStyle = grad;
-  sg.fillRect(0, 0, 64, 64);
+  function paintSprite() {
+    INK = document.documentElement.dataset.theme === "dark" ? "244, 244, 245" : "24, 24, 27";
+    const grad = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, `rgba(${INK},1)`);
+    grad.addColorStop(0.22, `rgba(${INK},0.9)`);
+    grad.addColorStop(0.45, `rgba(${INK},0.18)`);
+    grad.addColorStop(1, `rgba(${INK},0)`);
+    sg.clearRect(0, 0, 64, 64);
+    sg.fillStyle = grad;
+    sg.fillRect(0, 0, 64, 64);
+  }
+  paintSprite();
+  addEventListener("rako-theme", paintSprite);
 
   let W = 0, Hh = 0, DPR = 1;
   function resize() {
@@ -252,6 +258,7 @@
   function destroy() {
     cancelAnimationFrame(raf);
     removeEventListener("resize", resize);
+    removeEventListener("rako-theme", paintSprite);
     removeEventListener("pointermove", onMove);
     document.removeEventListener("pointerleave", onLeave);
     canvas.remove(); dots.remove();
