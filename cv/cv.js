@@ -84,7 +84,8 @@
   const stop = () => { trip++; lock = -1; veil.classList.remove("on"); };
   // 用户自己滚动时，中断正在进行的平缓滚动，不跟用户抢
   ["wheel", "touchstart"].forEach((ev) => addEventListener(ev, () => { if (lock >= 0 && !veil.classList.contains("on")) stop(); }, { passive: true }));
-  const topOf = (el) => Math.min(el.getBoundingClientRect().top + scrollY, document.documentElement.scrollHeight - H);
+  // 品牌章节往上叠了一个圆角的高度，落点要跳过这一段
+  const topOf = (el) => Math.min(el.getBoundingClientRect().top + scrollY + (el.classList.contains("chapter") ? -parseFloat(getComputedStyle(el).marginTop) : 0), document.documentElement.scrollHeight - H);
   const jump = (y) => scrollTo({ top: y, behavior: "instant" });
   async function travel(t, hash) {
     const el = t.classList.contains("brand") ? t.parentElement : t; // sticky 元素自身的位置不可靠
