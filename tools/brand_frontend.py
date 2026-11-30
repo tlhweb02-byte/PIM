@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TITLE = "Rako 工作台"
 MARK = "<!-- pim-brand -->"
+SCRIPTS = ("zh-dialog.js", "nav.js")  # 写进入口页的全站脚本
 
 
 def brand(page: str, js: str, title: str = TITLE):
@@ -39,7 +40,8 @@ def apply(static: Path, assets: Path):
   current = index.read_text(encoding="utf-8")
   if MARK not in current:  # 首次运行，或 Streamlit 升级后换成了新文件
     backup.write_text(current, encoding="utf-8")
-  page, missed = brand(backup.read_text(encoding="utf-8"), (assets / "zh-dialog.js").read_text(encoding="utf-8"))
+  js = "\n".join((assets / name).read_text(encoding="utf-8") for name in SCRIPTS)
+  page, missed = brand(backup.read_text(encoding="utf-8"), js)
   if page != current:
     index.write_text(page, encoding="utf-8")
   icon, icon_backup = static / "favicon.png", static / "favicon.png.orig-streamlit"

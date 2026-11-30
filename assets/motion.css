@@ -3,6 +3,26 @@ header div:has(> div > div > [data-testid="stTopNavLinkContainer"]) { justify-co
 /* 账号 / 登录排在「更多」菜单右边（导航组件用行内 order 排序，需 !important） */
 header .rc-overflow-item:has(a[href$="/account"]) { order: 999 !important; }
 
+/* 导航：在页顶时透明，往下滚动后过渡成毛玻璃（data-scrolled 由 assets/nav.js 设置）。
+   毛玻璃放在 ::before 上：直接给 header 加 backdrop-filter 会改变里面固定定位元素的参照，也不好做渐变 */
+[data-testid="stApp"] [data-testid="stHeader"] { background: transparent; }
+[data-testid="stHeader"]::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+  background: rgba(255, 255, 255, 0.92); border-bottom: 1px solid rgba(24, 24, 27, 0.08);
+  transition: opacity 0.35s ease;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  [data-testid="stHeader"]::before {
+    background: rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  }
+}
+html[data-scrolled] [data-testid="stHeader"]::before { opacity: 1; }
+@media (prefers-reduced-transparency: reduce) {
+  [data-testid="stHeader"]::before { background: #FFFFFF; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) { [data-testid="stHeader"]::before { transition: none; } }
+
 /* 动效：页面内容淡入上浮、依次出现；控件悬停轻微上浮。系统开启"减少动态效果"时全部关闭。 */
 :root {
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
