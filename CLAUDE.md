@@ -40,7 +40,7 @@
 
 ## 网站账号（`modules/auth.py`）
 
-- 整站都要登录才能用。未登录时，任何网址都只显示登录 / 注册页，原网址保持不变，登录后直接进入要访问的页面。
+- 除 `/vpn` 外，整站都要登录才能用（`/vpn` 只凭口令，见「其他页面」）。未登录时，其他网址都只显示登录 / 注册页，原网址保持不变，登录后直接进入要访问的页面。
 - 注册需要邀请码，配置在 `secrets.toml` 的 `INVITE_CODE`。清空就关闭注册；改完要重启服务。
 - 账号存在 `data/users.db`（SQLite，权限 600，已加入 `.gitignore`）。密码用 scrypt 加盐哈希，登录令牌只存 SHA-256 摘要。
 - 「30 天内免登录」默认勾选：Cookie `pim_session` 有效 30 天；不勾选时关闭浏览器即失效，服务端最多保留 12 小时。Cookie 通过 `st.html(..., unsafe_allow_javascript=True)` 写入，用 `st.context.cookies` 读取。
@@ -92,6 +92,9 @@
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
   - **不要改成服务器代调**：flower.yt 全站在 Cloudflare 人机验证之后（服务器请求 403），`cf_clearance` 与浏览器指纹、IP 绑定；订阅接口也拒绝机房 IP（2026-11-29 实测）。
   - 页面左侧竖排导航切换三部分：01 订阅开关 / 02 订阅链接 / 03 合租分摊，选中项写进网址 `?tab=switch|links|split`。`[vpn]` 里设了 `password` 时要先输口令。
+  - **`/vpn` 不需要网站账号，凭口令进入**（用户要求）。只有配置了 `password` 才对未登录的人开放（`is_public()`）；清空口令后未登录的人会看到登录页，不要改成直接放行。
+  - 输对口令后 30 天内免重输：Cookie `pim_vpn` 存“到期时间 + HMAC 签名”，密钥在 `data/vpn_cookie.key`（不入库，权限 600）。改口令或删掉密钥文件，所有人都要重输。
+  - 口令是唯一一道门，所以同一 IP 连续输错 5 次锁 10 分钟（按 nginx 的 `X-Real-IP`，只存内存，重启即清空），不要去掉。
   - 03 合租分摊（`modules/vpn_split.py`）由用户提供的「合租分摊计算器.html」移植，与原网页 JS 对照 301 组随机数据结果一致。数据存 `data/vpn_split.json`（不入库），页面上点「保存并计算」写入；表格控件的 key 带 `rev`，每次保存后换新，避免 data_editor 的旧编辑记录叠加到新数据上。
   - 测试：`test_vpn`、`test_vpn_split`（离线，页面测试把合租数据换成临时文件）。
   - 复制框是自己用 `execCommand("copy")` 写的：这是当初网站只有 HTTP、浏览器没有 `navigator.clipboard` 时的方案。现已配 HTTPS，`navigator.clipboard` 可用，但这个自写复制框仍正常工作，保留。

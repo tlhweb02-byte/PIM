@@ -11,7 +11,7 @@
 
     [vpn]
     portal = "https://flower.yt/clientarea.php?action=productdetails&id=..."   # 产品详情页
-    password = "访问口令"          # 可选；设置后打开页面需先输入
+    password = "访问口令"          # 设置后凭口令进入，不需要网站账号；不设则只有登录网站的人能看
     account = "FlowerCloud 登录账号"        # 可选；与下一项一起显示在开关按钮旁，供复制
     account_password = "FlowerCloud 登录密码"
 
@@ -23,10 +23,15 @@
 """
 import base64
 import datetime as dt
+import hashlib
 import hmac
 import html
 import io
 import json
+import os
+import secrets as pysecrets
+import threading
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urlsplit, urlunsplit
 
@@ -43,6 +48,14 @@ except ImportError:  # 未安装时不显示二维码，其余功能照常
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 SWITCH_MINUTES = 10  # 订阅更新开关打开后的有效时间（FlowerCloud 页面说明）
 REMARK = "FlowerCloud"
+
+COOKIE = "pim_vpn"
+UNLOCK_DAYS = 30  # 输对口令后，同一浏览器多少天内不用再输
+KEY_PATH = Path(__file__).resolve().parent.parent / "data" / "vpn_cookie.key"  # Cookie 签名密钥，不入库
+MAX_FAILS, LOCK_SECONDS = 5, 600  # 同一 IP 连续输错 5 次锁 10 分钟
+
+_fails = {}  # IP -> [失败次数, 第一次失败时间]，只存内存
+_lock = threading.Lock()
 
 
 # ---------------------------------------------------------------------------
@@ -71,6 +84,84 @@ def load_config(secrets=None):
             "url": url,
         })
     return portal, password, links
+
+
+def is_public():
+    """未登录网站也能打开 /vpn：必须配置了口令。"""
+    return bool(load_config()[1])
+
+
+# ---------------------------------------------------------------------------
+# 口令：30 天免重输（签名 Cookie）与输错锁定
+# ---------------------------------------------------------------------------
+def _cookie_key():
+    """读取签名密钥，第一次使用时生成（权限 600）。"""
+    with _lock:
+        try:
+            return KEY_PATH.read_bytes()
+        except FileNotFoundError:
+            KEY_PATH.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            key = pysecrets.token_bytes(32)
+            with os.fdopen(os.open(KEY_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+                f.write(key)
+            return key
+
+
+def _sign(expires, password):
+    # 口令参与签名：改了口令，以前发出去的 Cookie 全部失效
+    msg = f"vpn|{expires}|{hashlib.sha256(password.encode()).hexdigest()}"
+    return hmac.new(_cookie_key(), msg.encode(), hashlib.sha256).hexdigest()
+
+
+def make_token(password, now=None):
+    expires = int((time.time() if now is None else now) + UNLOCK_DAYS * 86400)
+    return f"{expires}.{_sign(expires, password)}"
+
+
+def check_token(token, password, now=None):
+    try:
+        expires, sig = token.split(".")
+        expires = int(expires)
+        ok = hmac.compare_digest(sig.encode(), _sign(expires, password).encode())
+    except (AttributeError, ValueError):
+        return False
+    return ok and expires > (time.time() if now is None else now)
+
+
+def cookie_string(token):
+    return f"{COOKIE}={token}; path=/; max-age={UNLOCK_DAYS * 86400}; SameSite=Lax; Secure"
+
+
+def _client_ip():
+    # X-Real-IP 由 nginx 用真实来源地址覆盖，访问者伪造不了
+    try:
+        return st.context.headers.get("X-Real-IP") or "unknown"
+    except Exception:
+        return "unknown"
+
+
+def _saved_token():
+    try:
+        token = st.context.cookies.get(COOKIE)
+    except Exception:
+        return None
+    return token if isinstance(token, str) else None
+
+
+def try_password(pw, password, ip, now=None):
+    """返回空字符串表示口令正确，否则返回提示文字。"""
+    now = time.time() if now is None else now
+    with _lock:
+        for k in [k for k, (_, first) in _fails.items() if now - first > LOCK_SECONDS]:
+            del _fails[k]
+        count, first = _fails.get(ip, (0, now))
+        if count >= MAX_FAILS:
+            return f"口令错误次数过多，请 {LOCK_SECONDS // 60} 分钟后再试"
+        if hmac.compare_digest(pw.encode(), password.encode()):
+            _fails.pop(ip, None)
+            return ""
+        _fails[ip] = [count + 1, first]
+    return "口令不正确"
 
 
 def switch_url(portal):
@@ -200,16 +291,25 @@ def qr_png(text):
 # 页面
 # ---------------------------------------------------------------------------
 def _unlocked(password):
+    token = st.session_state.pop("vpn_cookie_op", None)
+    if token:  # 刚输对口令：把令牌写进浏览器（只含数字、小写十六进制和点，可以直接拼进脚本）
+        st.html(f"<script>document.cookie = '{cookie_string(token)}';</script>", unsafe_allow_javascript=True)
     if not password or st.session_state.get("vpn_unlocked"):
+        return True
+    if check_token(_saved_token(), password):
+        st.session_state.vpn_unlocked = True
         return True
     with st.container(key="vpn-lock"):
         with st.form("vpn-login", border=False):
             pw = st.text_input("访问口令", type="password", placeholder="输入口令")
             if st.form_submit_button("进入", type="primary"):
-                if hmac.compare_digest(pw.encode(), password.encode()):
+                err = try_password(pw, password, _client_ip())
+                if not err:
                     st.session_state.vpn_unlocked = True
+                    st.session_state.vpn_cookie_op = make_token(password)
                     st.rerun()
-                st.error("口令不正确")
+                st.error(err)
+            st.caption(f"输入一次后，这个浏览器 {UNLOCK_DAYS} 天内不用再输。")
     return False
 
 

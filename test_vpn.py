@@ -102,6 +102,10 @@ class PageTests(unittest.TestCase):
         patcher = mock.patch.object(vpn_split, "DATA", self.data)
         patcher.start()
         self.addCleanup(patcher.stop)
+        key = mock.patch.object(mod_vpn, "KEY_PATH", Path(tmp.name) / "vpn_cookie.key")
+        key.start()
+        self.addCleanup(key.stop)
+        mod_vpn._fails.clear()
 
     def _patches(self, secrets, account=("", "")):
         # 两个读取函数都打桩，避免读到服务器上真实的 secrets.toml
@@ -201,6 +205,52 @@ class PageTests(unittest.TestCase):
         at.button[0].click()
         at = self._run(secrets, at=at)
         self.assertEqual(self._urls(at), 4)
+        self.assertIn("pim_vpn=", self._html(at))  # 写入 30 天 Cookie
+
+    def test_wrong_password_then_lock(self):
+        secrets = {"vpn": dict(SECRETS["vpn"], password="pw")}
+        at = self._run(secrets, tab="links")
+        for _ in range(mod_vpn.MAX_FAILS):
+            at.text_input[0].input("bad")
+            at.button[0].click()
+            at = self._run(secrets, at=at)
+            self.assertEqual(at.error[0].value, "口令不正确")
+        at.text_input[0].input("pw")  # 锁定后口令正确也进不去
+        at.button[0].click()
+        at = self._run(secrets, at=at)
+        self.assertIn("次数过多", at.error[0].value)
+        self.assertEqual(self._urls(at), 0)
+
+    def test_saved_cookie_skips_password(self):
+        secrets = {"vpn": dict(SECRETS["vpn"], password="pw")}
+        with mock.patch.object(mod_vpn, "_saved_token", return_value=mod_vpn.make_token("pw")):
+            self.assertEqual(self._urls(self._run(secrets, tab="links")), 4)
+        with mock.patch.object(mod_vpn, "_saved_token", return_value=mod_vpn.make_token("old")):
+            self.assertEqual(self._urls(self._run(secrets, tab="links")), 0)  # 口令改过，旧 Cookie 失效
+
+    def test_token(self):
+        t = mod_vpn.make_token("pw", now=1000)
+        self.assertTrue(mod_vpn.check_token(t, "pw", now=1000 + 30 * 86400 - 1))
+        self.assertFalse(mod_vpn.check_token(t, "pw", now=1000 + 30 * 86400))  # 过期
+        self.assertFalse(mod_vpn.check_token(t, "pw2", now=1000))
+        exp, sig = t.split(".")
+        self.assertFalse(mod_vpn.check_token(f"{int(exp) + 999}.{sig}", "pw", now=1000))  # 篡改有效期
+        for bad in (None, "", "abc", "1.2.3", "x.y", "1.é"):
+            self.assertFalse(mod_vpn.check_token(bad, "pw", now=0))
+        self.assertEqual(mod_vpn.KEY_PATH.stat().st_mode & 0o777, 0o600)
+
+    def test_lock_is_per_ip_and_expires(self):
+        for _ in range(mod_vpn.MAX_FAILS):
+            mod_vpn.try_password("bad", "pw", "1.1.1.1", now=100)
+        self.assertIn("次数过多", mod_vpn.try_password("pw", "pw", "1.1.1.1", now=101))
+        self.assertEqual(mod_vpn.try_password("pw", "pw", "2.2.2.2", now=101), "")
+        self.assertEqual(mod_vpn.try_password("pw", "pw", "1.1.1.1", now=101 + mod_vpn.LOCK_SECONDS), "")
+
+    def test_public_only_with_password(self):
+        for pw, want in (("pw", True), ("", False)):
+            cfg = mod_vpn.load_config({"vpn": dict(SECRETS["vpn"], password=pw)})
+            with mock.patch.object(mod_vpn, "load_config", return_value=cfg):
+                self.assertEqual(mod_vpn.is_public(), want)
 
     def test_unconfigured(self):
         at = self._run({})

@@ -14,10 +14,14 @@ st.html(Path(__file__).parent / "assets" / "motion.css")
 auth.sync_cookie()
 user = auth.current_user()
 
-# 未登录：任何网址都只显示登录 / 注册页；保留原网址，登录后直接进入要访问的页面
+# 未登录：除 /vpn 外，任何网址都只显示登录 / 注册页；保留原网址，登录后直接进入要访问的页面
+# /vpn 不需要网站账号，只凭口令进入；没有配置口令时仍然要登录，避免内容公开
 PAGE_PATHS = ["home", "excel", "compress", "expand", "dam", "fonts", "stats", "account", "pc", "vpn"]
 if not user:
-  st.navigation([st.Page(auth.render_login, title="登录", icon=":material/login:", url_path=p, default=(p == "home"))
+  public = {"vpn"} if mod_vpn.is_public() else set()
+  st.navigation([st.Page(mod_vpn.render_ui, title="VPN 订阅", icon=":material/vpn_key:", url_path=p) if p in public
+                 else st.Page(auth.render_login, title="登录", icon=":material/login:", url_path=p,
+                              default=(p == "home"))
                  for p in PAGE_PATHS], position="hidden").run()
   st.stop()
 
