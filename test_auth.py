@@ -39,7 +39,7 @@ class AuthTests(unittest.TestCase):
     with self.assertRaisesRegex(ValueError, "用户名为"):
       auth.register("t", "secret1", "secret1", CODE)
     with self.assertRaisesRegex(ValueError, "用户名为"):
-      auth.register("tom cat", "secret1", "secret1", CODE)
+      auth.register("tom@cat", "secret1", "secret1", CODE)
     with self.assertRaisesRegex(ValueError, "至少 6 位"):
       auth.register("tom", "123", "123", CODE)
     with self.assertRaisesRegex(ValueError, "不一致"):
@@ -47,6 +47,17 @@ class AuthTests(unittest.TestCase):
     auth.register("Tom", "secret1", "secret1", CODE)
     with self.assertRaisesRegex(ValueError, "已被注册"):
       auth.register("tom", "secret1", "secret1", CODE)  # 用户名不区分大小写
+
+  def test_username_with_spaces(self):
+    u = auth.register("  MR \u3000 WANG ", "secret1", "secret1", CODE)
+    self.assertEqual(u["username"], "MR WANG")
+    for name in ("MR WANG", "mr  wang", " MR WANG "):
+      self.assertEqual(auth.login(name, "secret1")["id"], u["id"])
+    with self.assertRaisesRegex(ValueError, "已被注册"):
+      auth.register("Mr  Wang", "secret1", "secret1", CODE)
+    for bad in ("   ", "a", "a" * 21, "MR WANG" * 3, "a@b.c", "a\nb;"):
+      with self.assertRaisesRegex(ValueError, "用户名为"):
+        auth.register(bad, "secret1", "secret1", CODE)
 
   def test_registration_closed_without_code(self):
     with mock.patch.object(auth, "invite_code", return_value=""):

@@ -45,6 +45,7 @@
   - 用量按访客 Cookie（`pim_trial`）记在 `data/trials.db`（不入库）。防刷：同一 IP 每项 30 天最多 5 次；智能扩图、素材生成花宝尊额度，全站 24 小时各最多 30 次（`IP_LIMIT` / `DAILY_LIMIT`）。失败会退还访客，但仍计入这两个上限。
   - 访客每次只出 1 张；看不到「最近生成」（里面是所有人的图）、宝尊验证码框和内部报错。上传有文件数、解压大小、像素限制（服务器内存小）。这些限制不要去掉。
   - 宝尊预热（`get_dam_api()`）只在有人登录时由 `app.py` 触发；访客打开素材生成页时才会用到。
+- 用户名 2～20 位，中文、字母、数字、下划线，中间可以有空格（用户要求）；注册和登录都先经 `normalize_username` 去首尾空格、合并连续空格。
 - 注册需要邀请码，配置在 `secrets.toml` 的 `INVITE_CODE`。清空就关闭注册；改完要重启服务。
 - 账号存在 `data/users.db`（SQLite，权限 600，已加入 `.gitignore`）。密码用 scrypt 加盐哈希，登录令牌只存 SHA-256 摘要。
 - 「30 天内免登录」默认勾选：Cookie `pim_session` 有效 30 天；不勾选时关闭浏览器即失效，服务端最多保留 12 小时。Cookie 通过 `st.html(..., unsafe_allow_javascript=True)` 写入，用 `st.context.cookies` 读取。

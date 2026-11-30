@@ -21,7 +21,7 @@ DB_PATH = Path(__file__).resolve().parent.parent / "data" / "users.db"
 COOKIE = "pim_session"
 SESSION_DAYS = 30  # 勾选「30 天内免登录」时的有效期
 SHORT_SESSION_HOURS = 12  # 不勾选时：关闭浏览器即失效，服务端最多保留 12 小时
-USERNAME_RE = re.compile(r"[A-Za-z0-9_一-龥]{2,20}")
+USERNAME_RE = re.compile(r"(?=.{2,20}$)[A-Za-z0-9_一-龥]+(?: [A-Za-z0-9_一-龥]+)*")  # 中间可以有单个空格
 MIN_PASSWORD, MAX_PASSWORD = 6, 128
 MAX_FAILS, LOCK_SECONDS = 5, 600  # 同一用户名连续输错 5 次锁 10 分钟
 
@@ -92,6 +92,11 @@ def check_new_password(password: str, confirm: str = None) -> str:
   return ""
 
 
+def normalize_username(username: str) -> str:
+  """去掉首尾空格，连续空格（含全角空格）合并成一个；注册和登录都先规范化"""
+  return " ".join((username or "").split())
+
+
 def register(username: str, password: str, confirm: str, code: str) -> dict:
   """注册成功返回用户；失败抛 ValueError（提示文字）"""
   expected = invite_code()
@@ -99,9 +104,9 @@ def register(username: str, password: str, confirm: str, code: str) -> dict:
     raise ValueError("暂未开放注册")
   if not hmac.compare_digest((code or "").strip().encode(), expected.encode()):
     raise ValueError("邀请码不正确")
-  username = (username or "").strip()
+  username = normalize_username(username)
   if not USERNAME_RE.fullmatch(username):
-    raise ValueError("用户名为 2～20 位中文、字母、数字或下划线")
+    raise ValueError("用户名为 2～20 位中文、字母、数字、下划线或空格")
   err = check_new_password(password, confirm)
   if err:
     raise ValueError(err)
@@ -132,7 +137,7 @@ def _record_fail(key: str):
 
 def login(username: str, password: str) -> dict:
   """校验用户名密码，成功返回用户；失败抛 ValueError"""
-  username = (username or "").strip()
+  username = normalize_username(username)
   key = username.lower()
   if not username or not password:
     raise ValueError("请输入用户名和密码")
@@ -259,7 +264,7 @@ def login_forms():
           st.rerun()
   with tab_reg:
     with st.form("auth-register", border=False):
-      username = st.text_input("用户名", max_chars=20, help="2～20 位中文、字母、数字或下划线", key="reg_username")
+      username = st.text_input("用户名", max_chars=20, help="2～20 位中文、字母、数字、下划线或空格", key="reg_username")
       password = st.text_input("密码", type="password", max_chars=MAX_PASSWORD, help=f"至少 {MIN_PASSWORD} 位",
                                key="reg_password")
       confirm = st.text_input("确认密码", type="password", max_chars=MAX_PASSWORD, key="reg_confirm")
