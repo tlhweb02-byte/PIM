@@ -127,9 +127,11 @@
   if (W <= 820 && scrollY < 60) dock.classList.add("hide"); // 手机首屏放不下，滚动后再出现
   addEventListener("scroll", () => {
     const d = scrollY - last; last = scrollY; acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
-    if (W <= 820) { if (acc > 80 || scrollY < 60) dock.classList.add("hide"); else if (acc < -30) dock.classList.remove("hide"); }
-    else dock.classList.remove("hide");
+    if (W > 820 && (scrollY < 60 || lock >= 0)) { dock.classList.remove("hide"); acc = 0; return; } // 桌面：页面顶部和跳转途中一直显示
+    if (acc > 80 || scrollY < 60) dock.classList.add("hide"); else if (acc < -30) dock.classList.remove("hide");
   }, { passive: true });
+  // 桌面：鼠标移到窗口底部时也出现
+  if (fine) addEventListener("pointermove", (e) => { if (W > 820 && e.clientY > H - 80) { acc = 0; dock.classList.remove("hide"); } }, { passive: true });
 
   // 封面贴纸：可以拖着玩，松手弹回
   $$(".chip").forEach((c) => {
@@ -171,6 +173,8 @@
   addEventListener("scroll", () => {
     if (!newp || Date.now() - held < 2500) return;
     const r = newp.getBoundingClientRect(); if (r.bottom < 0 || r.top > H) return;
+    // 手机上两台样机分开放，各按自己的位置滚
+    if (W <= 820) return scr.forEach((s, i) => { const b = s.getBoundingClientRect(); move(i, clamp((H * .55 - b.top) / (b.height + H * .1), 0, 1)); });
     const k = clamp((H * .4 - r.top) / (r.height - H * .5), 0, 1); move(0, k); move(1, k);
   }, { passive: true });
 
@@ -187,6 +191,23 @@
     const run = () => { if (seen && !on) { const half = rail.scrollWidth / 2; if (hov || calm) pos = rail.scrollLeft; else { pos += .7; if (pos >= half) pos -= half; rail.scrollLeft = pos; } } requestAnimationFrame(run); };
     requestAnimationFrame(run);
   }
+
+  // 手机横滑区：圆点和「1 / 5」页码（桌面用样式隐藏）
+  $$(".cols-row,.olds,.steps,.pil-row").forEach((row) => {
+    const kids = [...row.children], tip = document.createElement("p");
+    tip.className = "swipe"; tip.setAttribute("aria-hidden", "true");
+    tip.innerHTML = kids.map(() => "<i></i>").join("") + "<b></b>"; row.after(tip);
+    const dots = $$("i", tip), no = $("b", tip); let at = -1;
+    const sync = () => {
+      const max = row.scrollWidth - row.clientWidth, x = row.scrollLeft;
+      let n = 0, best = 1e9;
+      if (max > 0 && x >= max - 2) n = kids.length - 1; // 滑到头就算最后一张
+      else kids.forEach((k, i) => { const d = Math.abs(k.offsetLeft - kids[0].offsetLeft - x); if (d < best) { best = d; n = i; } });
+      if (n === at) return; at = n;
+      dots.forEach((d, i) => d.classList.toggle("on", i === n)); no.textContent = `${n + 1} / ${kids.length}`;
+    };
+    row.addEventListener("scroll", sync, { passive: true }); sync();
+  });
 
   // 复制
   const toast = $("#toast"); let tt;
