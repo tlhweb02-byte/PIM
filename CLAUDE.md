@@ -92,7 +92,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、AI 服务 `/ai`、素材生成、智能扩图、图片压缩、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`、Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`）。`/vpn` 凭口令。
+- 顶部导航：首页、AI 服务 `/ai`、素材生成、智能扩图、图片压缩、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`、Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
@@ -108,6 +108,7 @@
 - 检测类页面：`/Claude`（小写 `/claude` 是隐藏的同一页）、`/gpt`（ChatGPT 检测）、`/split`（分流测试），不需要登录，收在「更多」，`/ai` 顶部也有入口（`mod_ai.CHECKS`）。功能参考 aiip.si 的同类页面，代码、文案、样式自己写，**不照搬原文，不调用它的 `/api`**。
   - 入口 `modules/mod_claude.py` / `mod_gpt.py` / `mod_split.py`，公共部分 `modules/netcheck.py`。脚本：`assets/netlib.js`（公共函数）拼 `netcheck.js`（Claude、ChatGPT 共用，差异在 CFG）或 `split.js`（网站清单 `GROUPS`）；样式 `netcheck.css`。
   - 全部在访客浏览器里检测，不经过本站服务器（数据源：`/cdn-cgi/trace`、ipip.net、ipquery.io、ipwho.is、ipleak.net、官方状态页；国内站点另用网易、字节、爱奇艺 CDN）。远程返回的内容只用 `textContent` 写入。换数据源或加网站前先在浏览器里确认允许跨域，并同步更新页面底部的说明。
+- 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「更多」和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 「图片生成」页面已经下架，不在导航里（`modules/baozun_expand/generate_app.py` 还保留着）。
 
 - **页面上不出现 Streamlit 字样**（用户要求）：`tools/brand_frontend.py` 在 `pim.service` 启动前（`/etc/systemd/system/pim.service.d/brand.conf` 的 `ExecStartPre`）改写 Streamlit 的 `static/index.html` 和 `favicon.png`：标题、图标、语言、隐藏右上角运行状态、写入 `assets/zh-dialog.js`（「Page not found」、断线、报错框换成中文）。升级后会自动重做；升级后跑 `test_brand`，并看一下英文原文是否变了。源码里的 Apache 2.0 版权声明按许可证保留。

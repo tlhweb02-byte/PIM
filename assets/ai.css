@@ -77,7 +77,7 @@
 .st-key-ai-contact .vpn-copy-btn.done { background: #16A34A; }
 
 /* 自助检测入口 */
-.ai-checks { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ai-checks { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ai-checks a, .ai-checks a:visited { border: 1.5px solid #E4E4E7; border-radius: 18px; padding: 1rem 1.25rem; color: #111111 !important; text-decoration: none !important; transition: background-color 0.2s ease; }
 .ai-checks a:hover { background: #F5F5F5; }
 .ai-checks span { display: block; margin-top: 0.2rem; color: #71717A; font-size: 0.88rem; }

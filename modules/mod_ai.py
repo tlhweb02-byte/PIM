@@ -39,11 +39,15 @@ PLANS = [
 # 活动价提示；真的涨价或活动结束时，改 PLANS / EXTRAS 的价格和这里
 PROMO = ("活动价", "随时涨价，涨价不另行通知。需要的话请尽早联系。")
 
-# 自助检测入口：(名称, 网址, 说明)
+# 第三方的模型指纹检测网站，只做跳转（新标签页打开）；app.py 的导航也用它
+FINGERPRINT_URL = "https://lab.awaara.cn/zh/model-fingerprint/#lab"
+
+# 自助检测入口：(名称, 网址, 说明)；http 开头的是站外网址，新标签页打开
 CHECKS = [
     ("Claude 检测", "/Claude", "出口 IP、泄露和设备环境"),
     ("ChatGPT 检测", "/gpt", "出口 IP、泄露和设备环境"),
     ("分流测试", "/split", "逐个网站核对出口"),
+    ("模型指纹检测 ↗", FINGERPRINT_URL, "核对中转站模型真假，第三方网站"),
 ]
 
 # (名称, 价格, 说明)
@@ -88,6 +92,10 @@ def _esc(text):
     return html.escape(text)
 
 
+def _target(url):
+    return 'target="_blank" rel="noopener noreferrer"' if url.startswith("http") else 'target="_self"'
+
+
 def _plan_html(name, price, desc, items, hot):
     lis = "".join(f"<li>{_esc(i)}</li>" for i in items)
     tag = '<span class="ai-tag">推荐</span>' if hot else ""
@@ -125,7 +133,7 @@ def render_ui():
         st.title("AI 服务", anchor=False)
         st.write("Claude、ChatGPT、Claude Code 远程配置，从环境到开通一次讲清，配好当场验收。")
     st.html('<div class="ai-checks">' + "".join(
-        f'<a href="{u}" target="_self"><b>{_esc(n)}</b><span>{_esc(d)}</span></a>' for n, u, d in CHECKS) + "</div>")
+        f'<a href="{_esc(u)}" {_target(u)}><b>{_esc(n)}</b><span>{_esc(d)}</span></a>' for n, u, d in CHECKS) + "</div>")
 
     _section("01", "套餐")
     st.html(_promo_html(), unsafe_allow_javascript=True)

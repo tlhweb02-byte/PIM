@@ -49,6 +49,8 @@ claude = st.Page(mod_claude.render_ui, title="Claude 检测", icon=":material/ne
 claude_lower = st.Page(mod_claude.render_ui, title="Claude 检测", icon=":material/network_check:", url_path="claude", visibility="hidden")
 gpt = st.Page(mod_gpt.render_ui, title="ChatGPT 检测", icon=":material/network_check:", url_path="gpt")
 split = st.Page(mod_split.render_ui, title="分流测试", icon=":material/alt_route:", url_path="split")
+# 站外网址，点了在新标签页打开（地址直接写在这里会和 mod_ai 重复，统一用它的常量）
+fingerprint = st.Page(mod_ai.FINGERPRINT_URL, title="模型指纹检测", icon=":material/fingerprint:")
 
 
 def home():
@@ -59,5 +61,5 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
 main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, dam, expand, compress, account]
-more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn, claude, claude_lower, gpt, split]  # 收进「更多」下拉菜单
+more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn, claude, claude_lower, gpt, split, fingerprint]  # 收进「更多」下拉菜单
 st.navigation({"": main, "更多": more}, position="top").run()
