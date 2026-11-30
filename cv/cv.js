@@ -3,6 +3,7 @@
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
+  const lb = $("#lb");
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   // 进入视口：出现动画
@@ -229,12 +230,39 @@
     }, 2600);
   }
 
+  // 手机长图：当前卡片里的长图自己往下滚，到底停一下再切到下一张；手指碰到就停
+  if (!calm) $$(".pil-row").forEach((row) => {
+    const pils = [...row.children], pos = pils.map(() => 0); let seen = false, hold = 0, rest = 0, at = 0, last = 0;
+    const home = (k) => clamp(k.offsetLeft - pils[0].offsetLeft, 0, row.scrollWidth - row.clientWidth);
+    new IntersectionObserver((es) => { seen = es[0].isIntersecting; if (seen) { last = 0; requestAnimationFrame(run); } }, { threshold: .35 }).observe(row);
+    row.addEventListener("touchstart", () => hold = Infinity, { passive: true });
+    ["touchend", "touchcancel"].forEach((ev) => row.addEventListener(ev, () => hold = performance.now() + 2500, { passive: true }));
+    let busy = false;
+    function run(now) {
+      if (!seen) { busy = false; return; }
+      if (busy && last === now) return; busy = true; // 同一帧只走一次
+      const dt = last ? Math.min(50, now - last) : 0; last = now;
+      if (W <= 820 && now > hold && !lb.open) {
+        let n = 0, best = 1e9; pils.forEach((k, i) => { const d = Math.abs(home(k) - row.scrollLeft); if (d < best) { best = d; n = i; } });
+        if (n !== at) { pos[at] = 0; $("img", pils[at]).style.translate = ""; at = n; rest = now + 900; }
+        const im = $("img", pils[n]), max = Math.max(0, im.offsetHeight - pils[n].clientHeight);
+        if (best < 6 && now > rest) {
+          if (pos[n] < max) {
+            pos[n] = Math.min(max, pos[n] + dt * Math.max(.07, max / 16000)); // 每秒 70px，特别长的 16 秒滚完
+            im.style.translate = `0 ${-pos[n].toFixed(1)}px`;
+            if (pos[n] >= max) rest = now + 1200;
+          } else { rest = now + 2500; if (pils.length > 1) row.scrollTo({ left: home(pils[(n + 1) % pils.length]), behavior: "smooth" }); }
+        }
+      }
+      requestAnimationFrame(run);
+    }
+  });
+
   // 3D 徽标：快滚到时才加载
-  const gem = $(".gem");
-  if (gem) {
-    const go = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; go.disconnect(); import("/cv/ugg3d.js?v=8ac312").then((m) => m.mount(gem, calm)).catch(() => {}); }, { rootMargin: "100% 0px" });
+  $$(".gem").forEach((gem) => {
+    const go = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; go.disconnect(); import("/cv/ugg3d.js?v=786793").then((m) => m.mount(gem, calm)).catch(() => {}); }, { rootMargin: "100% 0px" });
     go.observe(gem);
-  }
+  });
 
   // 复制
   const toast = $("#toast"); let tt;
@@ -245,7 +273,7 @@
   });
 
   // 看大图
-  const lb = $("#lb"), box = $(".lbs", lb), big = $("img", lb), cnt = $(".cnt", lb); let group = [], gi = 0;
+  const box = $(".lbs", lb), big = $("img", lb), cnt = $(".cnt", lb); let group = [], gi = 0;
   const show = (i) => {
     gi = (i + group.length) % group.length; const im = $("img", group[gi]);
     box.classList.toggle("long", im.naturalHeight / im.naturalWidth > 1.9 || im.height / im.width > 1.9);

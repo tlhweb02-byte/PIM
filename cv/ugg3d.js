@@ -1,42 +1,24 @@
-// UGG 太阳花 3D 徽标：WebGL2 逐像素光线步进，可拖动旋转。不依赖第三方库；不支持时保留原图
-const LOGO = "/cv/svg/logo_ugg.svg?v=fe023a";
+// UGG 太阳花、Arena 圆盘两个 3D 徽标：WebGL2 逐像素光线步进，可拖动旋转。不依赖第三方库；不支持时保留原图
 
 const VS = `#version 300 es
 in vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}`;
 
-const FS = `#version 300 es
+const HEAD = `#version 300 es
 precision highp float;precision highp sampler2D;
 in vec2 v;out vec4 o;
-uniform mat3 M;uniform float px;uniform sampler2D T;
-const float H=.125,LZ=.185;   // 花盘半厚、字面高度
+uniform mat3 M;uniform float px,tm;uniform sampler2D T;
 const vec3 EYE=vec3(0.,0.,6.);
-// 太阳花平面：16 片花瓣 + 圆盘，交界处圆滑过渡
-float star(vec2 p){
-  float r=length(p),s=.39269908;
-  float a=mod(atan(p.y,p.x)+s*.5,s)-s*.5;
-  vec2 q=vec2(cos(a),abs(sin(a)))*r;
-  float w=.074+.018*smoothstep(.4,1.,q.x);
-  vec2 b=abs(q-vec2(.5,0.))-vec2(.5-.012,w-.012);
-  float ray=length(max(b,0.))+min(max(b.x,b.y),0.)-.012;
-  float hub=r-.5,k=.035,h=max(k-abs(ray-hub),0.)/k;
-  return min(ray,hub)-h*h*k*.25;
-}
 // 沿厚度方向挤出，边缘倒圆
 float ext(float d,float z,float h,float r){vec2 w=vec2(d,abs(z)-h)+r;return min(max(w.x,w.y),0.)+length(max(w,0.))-r;}
-// 字样距离场（贴图覆盖 1.12×.56 的范围）
+`;
+const LOGOF = `// 字样距离场（贴图覆盖 LD 大小的范围）
 float logo(vec2 p){
-  vec2 b=abs(p)-vec2(.56,.28);
+  vec2 b=abs(p)-LD*.5;
   float out_=length(max(b,0.));
-  return texture(T,clamp(p/vec2(1.12,.56)+.5,.004,.996)).r+out_;
+  return texture(T,clamp(p/LD+.5,.004,.996)).r+out_;
 }
-vec2 map(vec3 p){
-  float g=ext(star(p.xy),p.z,H,.02);
-  vec2 q=p.z<0.?vec2(-p.x,p.y):p.xy;         // 背面也有字，左右翻过来才读得顺
-  float zc=abs(p.z)-(LZ+H)*.5+.01;
-  float l=max(abs(q.x)-.6,abs(q.y)-.32)>.08?1.:ext(logo(q),zc,(LZ-H)*.5+.02,.012);
-  return l<g?vec2(l,1.):vec2(g,0.);
-}
-vec3 nrm(vec3 p,float e){vec2 k=vec2(1.,-1.);
+`;
+const TOOLS = `vec3 nrm(vec3 p,float e){vec2 k=vec2(1.,-1.);
   return normalize(k.xyy*map(p+k.xyy*e).x+k.yyx*map(p+k.yyx*e).x+k.yxy*map(p+k.yxy*e).x+k.xxx*map(p+k.xxx*e).x);}
 float shadow(vec3 p,vec3 l){float t=.02,s=1.;for(int i=0;i<14;i++){float d=map(p+l*t).x;s=min(s,7.*d/t);t+=clamp(d,.012,.09);if(s<.01||t>.9)break;}return clamp(s,0.,1.);}
 float ao(vec3 p,vec3 n){float a=0.,s=1.;for(int i=1;i<5;i++){float h=.035*float(i);a+=(h-map(p+n*h).x)*s;s*=.7;}return clamp(1.-2.6*a,0.,1.);}
@@ -52,7 +34,52 @@ vec3 env(vec3 d,float b){
 }
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-vec3 shade(vec3 p,vec3 rd,float id,float e){
+`;
+const MAIN = `void main(){
+  mat3 I=transpose(M);
+  vec3 ro=I*EYE,rd=I*normalize(vec3(v*1.32,-6.));
+  // 先和包围盒求交，盒外的像素直接跳过
+  vec3 iv=1./rd,t0=(B0-ro)*iv,t1=(B1-ro)*iv,mn=min(t0,t1),mx=max(t0,t1);
+  float t=max(max(mn.x,mn.y),mn.z),te=min(min(mx.x,mx.y),mx.z);
+  o=vec4(0.);if(t>te)return;
+  float e=px*6.,best=1e3,bt=t,id=0.,hit=0.;
+  for(int i=0;i<88;i++){
+    vec2 m=map(ro+rd*t);
+    if(m.x<best){best=m.x;bt=t;id=m.y;}
+    if(m.x<e*.08){hit=1.;break;}
+    t+=m.x*.75;if(t>te)break;
+  }
+  float cov=hit>.5?1.:clamp(1.-best/e,0.,1.);   // 轮廓抗锯齿：离表面不到一个像素的按距离渐隐
+  if(cov<.004)return;
+  vec3 c=shade(ro+rd*bt,rd,id,max(e*.45,.0016));
+  c=mix(c,1.-exp(-(c-.6)/.4)*.4,step(.6,c));      // 只压高光，中间调不动，金色不发白
+  c=pow(clamp(c,0.,1.),vec3(1./2.2));
+  o=vec4(clamp(c,0.,1.)*cov,cov);
+}`;
+
+const UGG = `
+const vec2 LD=vec2(1.12,.56);
+const float H=.125,LZ=.185;   // 花盘半厚、字面高度
+const vec3 B1=vec3(1.03,1.03,LZ+.03),B0=-B1;
+// 太阳花平面：16 片花瓣 + 圆盘，交界处圆滑过渡
+float star(vec2 p){
+  float r=length(p),s=.39269908;
+  float a=mod(atan(p.y,p.x)+s*.5,s)-s*.5;
+  vec2 q=vec2(cos(a),abs(sin(a)))*r;
+  float w=.074+.018*smoothstep(.4,1.,q.x);
+  vec2 b=abs(q-vec2(.5,0.))-vec2(.5-.012,w-.012);
+  float ray=length(max(b,0.))+min(max(b.x,b.y),0.)-.012;
+  float hub=r-.5,k=.035,h=max(k-abs(ray-hub),0.)/k;
+  return min(ray,hub)-h*h*k*.25;
+}
+${LOGOF}vec2 map(vec3 p){
+  float g=ext(star(p.xy),p.z,H,.02);
+  vec2 q=p.z<0.?vec2(-p.x,p.y):p.xy;         // 背面也有字，左右翻过来才读得顺
+  float zc=abs(p.z)-(LZ+H)*.5+.01;
+  float l=max(abs(q.x)-.6,abs(q.y)-.32)>.08?1.:ext(logo(q),zc,(LZ-H)*.5+.02,.012);
+  return l<g?vec2(l,1.):vec2(g,0.);
+}
+${TOOLS}vec3 shade(vec3 p,vec3 rd,float id,float e){
   vec3 n=nrm(p,id>.5?max(e,.007):e),flat_=n;
   float face=smoothstep(.9,.99,abs(n.z));
   if(id<.5){                                   // 拉丝：沿一个方向的细纹，只在正反面
@@ -83,27 +110,71 @@ vec3 shade(vec3 p,vec3 rd,float id,float e){
   c+=pow(max(dot(w,h),0.),50.)*sh*.22;
   return c;
 }
-void main(){
-  mat3 I=transpose(M);
-  vec3 ro=I*EYE,rd=I*normalize(vec3(v*1.32,-6.));
-  // 先和包围盒求交，盒外的像素直接跳过
-  vec3 bb=vec3(1.03,1.03,LZ+.03),iv=1./rd,t0=(-bb-ro)*iv,t1=(bb-ro)*iv,mn=min(t0,t1),mx=max(t0,t1);
-  float t=max(max(mn.x,mn.y),mn.z),te=min(min(mx.x,mx.y),mx.z);
-  o=vec4(0.);if(t>te)return;
-  float e=px*6.,best=1e3,bt=t,id=0.,hit=0.;
-  for(int i=0;i<88;i++){
-    vec2 m=map(ro+rd*t);
-    if(m.x<best){best=m.x;bt=t;id=m.y;}
-    if(m.x<e*.08){hit=1.;break;}
-    t+=m.x*.75;if(t>te)break;
+`;
+
+const ARENA = `
+const vec2 LD=vec2(1.12,.84);
+const vec3 B0=vec3(-1.03,-1.03,-.2),B1=vec3(1.03,1.03,.5);
+const vec2 C1=vec2(-.12,.1);
+${LOGOF}float disc(vec3 p,float r,float h,float b){return ext(length(p.xy)-r,p.z,h,b);}
+// 会员章：圆角宝石轮廓加对勾
+float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,d=b-a;return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.));}
+float mark(vec2 p){
+  p.x=abs(p.x);
+  float d=min(min(seg(p,vec2(0.,.125),vec2(.105,.125)),seg(p,vec2(.105,.125),vec2(.16,.015))),seg(p,vec2(.16,.015),vec2(0.,-.15)));
+  return d;
+}
+float tick(vec2 p){return min(seg(p,vec2(-.06,.03),vec2(0.,-.04)),seg(p,vec2(0.,-.04),vec2(.075,.045)));}
+vec3 sm(vec3 p){return p-vec3(.5,-.48,.30+.03*sin(tm*1.3));}   // 小圆章，轻轻浮动
+vec2 map(vec3 p){
+  vec3 a=p-vec3(C1,0.);
+  vec2 r=vec2(disc(a,.82,.15,.05),0.);
+  vec2 q=a.z<0.?vec2(-a.x,a.y):a.xy;
+  float l=max(abs(q.x)-.6,abs(q.y)-.46)>.08?1.:ext(logo(q),abs(a.z)-.155,.032,.012);
+  if(l<r.x)r=vec2(l,1.);
+  vec3 s=sm(p);
+  float d=disc(s,.36,.065,.03);
+  d=max(d,-ext(abs(length(s.xy)-.31)-.006,s.z-.065,.006,.002));   // 边上一圈细凹槽
+  if(d<r.x)r=vec2(d,2.);
+  if(length(s)<.36){vec2 z=s.xy/1.22;float m=ext(min(mark(z),tick(z))*1.22-.017,s.z-.066,.018,.012);if(m<r.x)r=vec2(m,3.);}
+  return r;
+}
+${TOOLS}
+vec3 shade(vec3 p,vec3 rd,float id,float e){
+  vec3 n=nrm(p,id>.5&&id<1.5?max(e,.007):max(e,.004));
+  vec3 w=M*n,V=-(M*rd),L=normalize(vec3(-.5,.8,.75)),wp=M*p;
+  float face=smoothstep(.9,.99,abs(n.z));
+  vec3 R=reflect(-V,w);R=normalize(R+wp*vec3(.42,.42,0.)*face);   // 近处灯箱：正面的反光随位置弯曲
+  float nv=clamp(dot(w,V),0.,1.),nl=clamp(dot(w,L),0.,1.),fr=pow(1.-nv,5.);
+  float s=shadow(p+n*.008,transpose(M)*L),a=ao(p,n);
+  vec3 h=normalize(L+V);
+  if(id<.5){                                    // 深蓝钢琴漆：底色、边缘泛蓝、清漆反光
+    vec3 b=mix(vec3(.0003,.0025,.026),vec3(.001,.010,.085),smoothstep(-.9,.9,wp.y-wp.x*.5));
+    vec3 col=b*(.3+nl*s*.9+.3*a)+vec3(.01,.05,.24)*(1.-nv)*(1.-nv)*a*.42;
+    col+=max(env(R,.08)-.6*face,0.)*vec3(.6,.8,1.2)*(.018+.5*fr)*mix(.35,1.,a);
+    col+=vec3(.55,.7,1.)*pow(max(dot(w,h),0.),120.)*s*.6*(1.-face);
+    return col;
   }
-  float cov=hit>.5?1.:clamp(1.-best/e,0.,1.);   // 轮廓抗锯齿：离表面不到一个像素的按距离渐隐
-  if(cov<.004)return;
-  vec3 c=shade(ro+rd*bt,rd,id,max(e*.45,.0016));
-  c=mix(c,1.-exp(-(c-.6)/.4)*.4,step(.6,c));      // 只压高光，中间调不动，金色不发白
-  c=pow(clamp(c,0.,1.),vec3(1./2.2));
-  o=vec4(clamp(c,0.,1.)*cov,cov);
-}`;
+  if(id>2.5){                                   // 香槟金金属
+    vec3 F0=mix(vec3(.62,.40,.16),vec3(.95,.72,.38),smoothstep(-.12,.14,sm(p).y));
+    return F0*(env(R,.2)*.62*a+nl*s*.3)+vec3(1.,.85,.6)*pow(max(dot(w,h),0.),60.)*s*.6;
+  }
+  vec3 k=id<1.5?vec3(.93,.94,.96):vec3(.95,.94,.925);
+  vec3 col=k*(nl*s*.62+mix(vec3(.40,.39,.40),vec3(.62,.64,.68),w.y*.5+.5)*a);
+  if(id>1.5){                                   // 陶瓷：釉面反光，边缘一点珠光
+    col*=mix(vec3(.80,.79,.80),vec3(1.),smoothstep(-.42,.36,dot(sm(p).xy,vec2(-.5,.8))+.06));
+    col+=env(R,.1)*(.07+.6*fr)*a;
+    col+=(vec3(.02,.035,.06)*sin(nv*9.+wp.x*3.)+vec3(.05,.03,.01)*sin(nv*9.+2.+wp.y*3.))*(1.-face)*.6;
+  }else col+=env(R,.12)*(.03+.4*fr)*a;
+  return col+pow(max(dot(w,h),0.),70.)*s*.25*(1.-face*.8);
+}
+`;
+
+// 场景：着色器、字样（地址、画布宽高、字宽、贴图比例、要擦掉的小圆标）、初始姿态、回正的间隔角度
+const KINDS = {
+  ugg: { fs: UGG, src: "/cv/svg/logo_ugg.svg?v=fe023a", w: 132, h: 60, cx: 65, size: 1.04, tall: .5, erase: [126.9, 12.4, 6, 6.4], pose: [.62, 0, .2], turn: Math.PI },
+  arena: { fs: ARENA, src: "/cv/svg/logo_arena.svg?v=b4568f", w: 203, h: 144, cx: 101.5, size: .92, tall: .75, pose: [.42, -.3, .1], turn: Math.PI * 2 },
+};
 
 // 一维距离变换（Felzenszwalb），按行列各做一遍得到二维
 function edt1(f, off, st, n, d, z, w) {
@@ -115,12 +186,12 @@ function edt1(f, off, st, n, d, z, w) {
   for (let q = 0, j = 0; q < n; q++) { while (z[j + 1] < q) j++; const r = w[j]; f[off + q * st] = d[r] + (q - r) * (q - r); }
 }
 // 把字样 SVG 转成距离场
-async function field() {
-  const im = new Image(); im.src = LOGO; await im.decode();
-  const W = 768, Hh = 384, c = document.createElement("canvas"); c.width = W; c.height = Hh;
-  const x = c.getContext("2d", { willReadFrequently: true }), k = W / 1.12 * 1.04 / 132; // 字宽 1.04
-  x.translate(W / 2, Hh / 2); x.scale(k, k); x.translate(-65, -30); x.drawImage(im, 0, 0, 132, 60);
-  x.clearRect(126.9, 12.4, 6, 6.4); // 立体字不带注册商标小圆标
+async function field(K) {
+  const im = new Image(); im.src = K.src; await im.decode();
+  const W = 768, Hh = W * K.tall, c = document.createElement("canvas"); c.width = W; c.height = Hh;
+  const x = c.getContext("2d", { willReadFrequently: true }), k = W / 1.12 * K.size / K.w;
+  x.translate(W / 2, Hh / 2); x.scale(k, k); x.translate(-K.cx, -K.h / 2); x.drawImage(im, 0, 0, K.w, K.h);
+  if (K.erase) x.clearRect(...K.erase); // 立体字不带注册商标小圆标
   const a = x.getImageData(0, 0, W, Hh).data, N = W * Hh, out = new Float32Array(N), inn = new Float32Array(N);
   for (let i = 0; i < N; i++) { const v = a[i * 4 + 3] / 255, d = .5 - v; out[i] = v >= 1 ? 0 : v <= 0 ? 1e10 : Math.max(0, d) ** 2; inn[i] = v <= 0 ? 0 : v >= 1 ? 1e10 : Math.max(0, -d) ** 2; }
   const m = Math.max(W, Hh), d = new Float64Array(m), z = new Float64Array(m + 1), w = new Uint16Array(m);
@@ -133,12 +204,13 @@ async function field() {
 }
 
 export async function mount(host, calm) {
+  const K = KINDS[host.dataset.gem];
   const cv = document.createElement("canvas");
   const gl = cv.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
   if (!gl) return;
-  const f = await field();
+  const f = await field(K);
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
-  const pr = gl.createProgram(), vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS);
+  const pr = gl.createProgram(), vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, HEAD + K.fs + MAIN);
   gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
   // 能后台编译的就等它编好，不卡住滚动
   const par = gl.getExtension("KHR_parallel_shader_compile");
@@ -150,7 +222,7 @@ export async function mount(host, calm) {
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.W, f.Hh, 0, gl.RED, gl.FLOAT, f.r);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  const uM = gl.getUniformLocation(pr, "M"), uP = gl.getUniformLocation(pr, "px");
+  const uM = gl.getUniformLocation(pr, "M"), uP = gl.getUniformLocation(pr, "px"), uT = gl.getUniformLocation(pr, "tm");
   cv.setAttribute("role", "img"); cv.setAttribute("aria-label", host.querySelector("img").alt); host.append(cv);
 
   let q = 1, dirty = true; // q：分辨率系数，帧率跟不上时自动降
@@ -174,25 +246,25 @@ export async function mount(host, calm) {
 
   function draw() {
     const sway = calm ? 0 : Math.sin(T * .7) * .26, nod = calm ? 0 : Math.sin(T * .9 + 1) * .07;
-    const Y = yaw + sway + hx * .9, X = .62 + pitch + nod - hy * .5, Z = .2 + (calm ? 0 : Math.sin(T * .45) * .05);
+    const Y = K.pose[1] + yaw + sway + hx * .9, X = K.pose[0] + pitch + nod - hy * .5, Z = K.pose[2] + (calm ? 0 : Math.sin(T * .45) * .05);
     const [a, b, c, d, e, g] = [Math.cos(X), Math.sin(X), Math.cos(Y), Math.sin(Y), Math.cos(Z), Math.sin(Z)];
     // M = Rx(-X) · Ry(Y) · Rz(Z)，按列存放
     gl.uniformMatrix3fv(uM, false, [c * e, a * g - b * d * e, -b * g - a * d * e, -c * g, a * e + b * d * g, -b * e + a * d * g, d, b * c, a * c]);
-    gl.uniform1f(uP, 2.64 / cv.width / 6); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1f(uT, calm ? 0 : T); gl.uniform1f(uP, 2.64 / cv.width / 6); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function tick(now) {
     raf = 0; const gap = now - last, dt = Math.min(.05, gap / 1000 || .016); last = now; T += dt;
     hx += (mx - hx) * .07; hy += (my - hy) * .07;
     if (!on) {
       yaw += vy * dt; pitch += vp * dt; vy *= Math.exp(-1.9 * dt); vp *= Math.exp(-4 * dt);
-      if (Math.abs(vy) < 1.6) { const to = Math.round(yaw / Math.PI) * Math.PI; yaw += (to - yaw) * (1 - Math.exp(-1.8 * dt)); }
+      if (Math.abs(vy) < 1.6) { const to = Math.round(yaw / K.turn) * K.turn; yaw += (to - yaw) * (1 - Math.exp(-1.8 * dt)); }
       pitch += -pitch * (1 - Math.exp(-2 * dt));
     }
     draw(); dirty = false;
     if (!host.classList.contains("gl")) { host.classList.add("gl"); host.style.transform = ""; }
     // 连续低于 25 帧才降分辨率（低电量模式锁 30 帧不算），最低保留约一半
     if (gap < 200) { slow += gap > 40 ? 1 : -.5; slow = Math.max(0, slow); if (slow > 24 && q > .6) { q *= .8; slow = 0; fit(); } }
-    const still = calm && !on && Math.abs(vy) + Math.abs(vp) < .01 && Math.abs(pitch) < .002 && Math.abs(yaw - Math.round(yaw / Math.PI) * Math.PI) < .002;
+    const still = calm && !on && Math.abs(vy) + Math.abs(vp) < .01 && Math.abs(pitch) < .002 && Math.abs(yaw - Math.round(yaw / K.turn) * K.turn) < .002;
     if (seen && !still) wake();
   }
   function wake() { if (!raf && seen && !gl.isContextLost()) { raf = requestAnimationFrame(tick); } }
