@@ -65,7 +65,7 @@
         if (o.drift) ty += p * o.drift * Math.min(r.height, H * 1.6) * (small ? .5 : 1);
         if (o.m) { tx += cx * o.m * 2; ty += cy * o.m * 2; }
         if (o.zoom) s = 1.1 - .08 * (1 - Math.abs(p));
-        if (o.spin) { rz = -p * 60; ry = cx * 34; rx = -cy * 28; s = 1 - Math.abs(p) * .22; }
+        if (o.spin && !o.el.classList.contains("gl")) { rz = -p * 60; ry = cx * 34; rx = -cy * 28; s = 1 - Math.abs(p) * .22; }
         if (o.lap) { const k = small ? 0 : clamp(p, 0, 1); tx = k * 420; s = 1 - k * .12; rx = k * 14; }
         o.el.style.transform = `perspective(1400px) translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${s.toFixed(4)})`;
       }
@@ -209,6 +209,32 @@
     };
     row.addEventListener("scroll", sync, { passive: true }); sync();
   });
+
+  // 手机：组件步骤自动往后滚，滚到头回到第一张；手指碰到就停，松手 4 秒后继续
+  const steps = $(".steps");
+  if (steps && !calm) {
+    let seen = false, hold = 0;
+    new IntersectionObserver((es) => seen = es[0].isIntersecting, { threshold: .5 }).observe(steps);
+    const pause = (ms) => { hold = Date.now() + ms; };
+    steps.addEventListener("pointerdown", () => pause(60000));
+    ["pointerup", "pointercancel"].forEach((ev) => addEventListener(ev, () => { if (hold > Date.now()) pause(4000); }));
+    steps.addEventListener("touchmove", () => pause(60000), { passive: true });
+    ["touchend", "touchcancel"].forEach((ev) => steps.addEventListener(ev, () => pause(4000), { passive: true }));
+    setInterval(() => {
+      const max = steps.scrollWidth - steps.clientWidth;
+      if (document.hidden || !seen || max < 8 || Date.now() < hold) return;
+      const x = steps.scrollLeft, mid = (k) => clamp(k.offsetLeft - steps.offsetLeft + k.offsetWidth / 2 - steps.clientWidth / 2, 0, max);
+      const next = [...steps.children].map(mid).find((v) => v > x + 8);
+      steps.scrollTo({ left: x >= max - 8 || next === undefined ? 0 : next, behavior: "smooth" });
+    }, 2600);
+  }
+
+  // 3D 徽标：快滚到时才加载
+  const gem = $(".gem");
+  if (gem) {
+    const go = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; go.disconnect(); import("/cv/ugg3d.js?v=8ac312").then((m) => m.mount(gem, calm)).catch(() => {}); }, { rootMargin: "100% 0px" });
+    go.observe(gem);
+  }
 
   // 复制
   const toast = $("#toast"); let tt;
