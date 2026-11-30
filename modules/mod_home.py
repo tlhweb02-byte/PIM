@@ -6,8 +6,9 @@ import streamlit as st
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 # (标题, 一句话说明)；顺序与粒子形态一一对应（与顶部导航顺序不同）：
-# 网格 / 球体 / 圆环 / 图片 / 字形 / 柱状图（assets/particles.js 的 SHAPES）
+# 对话气泡 / 网格 / 球体 / 圆环 / 图片 / 字形 / 柱状图（assets/particles.js 的 SHAPES）
 SECTIONS = [
+    ("AI 服务", "Claude、ChatGPT 远程配置，配好当场验收。"),
     ("表格转化", "上传运营 Excel，自动生成标准清单。"),
     ("图片压缩", "批量压缩图片与 ZIP，保留目录结构。"),
     ("智能扩图", "AI 扩展图片背景，一次生成多张。"),

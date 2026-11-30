@@ -15,19 +15,19 @@ PHONE = "17673859827"  # 电话与微信同号
 
 # (名称, 价格, 一句话说明, 包含内容, 是否推荐)
 PLANS = [
-    ("体检诊断", "49.5", "你来动手，我们帮你找问题", [
+    ("体检诊断", "49", "你来动手，我们帮你找问题", [
         "把报错截图和现象发过来",
         "整理问题清单，逐条给出改法",
         "图文答复，24 小时内回复，不远程",
     ], False),
-    ("标准部署", "199.5", "远程配好 1 台电脑", [
+    ("标准部署", "199", "远程配好 1 台电脑", [
         "Claude、ChatGPT 的代理分流规则",
         "IPv6、DNS、WebRTC 检查与处理",
         "时区、语言等系统设置",
         "Claude Code 代理与常用配置",
         "配完当场一起试用验收",
     ], True),
-    ("进阶 / 团队", "449.5", "多台设备或软路由", [
+    ("进阶 / 团队", "449", "多台设备或软路由", [
         "最多 3 台设备，逐台验收",
         "也可改为 1 台软路由统一分流",
         "含 Claude Code 与 ChatGPT 配置",
@@ -35,6 +35,9 @@ PLANS = [
         "7 天内免费复检 1 次",
     ], False),
 ]
+
+# 活动价提示；真的涨价或活动结束时，改 PLANS / EXTRAS 的价格和这里
+PROMO = ("活动价", "随时涨价，涨价不另行通知。需要的话请尽早联系。")
 
 # (名称, 价格, 说明)
 EXTRAS = [
@@ -82,7 +85,7 @@ def _plan_html(name, price, desc, items, hot):
     lis = "".join(f"<li>{_esc(i)}</li>" for i in items)
     tag = '<span class="ai-tag">推荐</span>' if hot else ""
     return (f'<article class="ai-plan{" hot" if hot else ""}"><div class="ai-plan-head"><b>{_esc(name)}</b>{tag}</div>'
-            f'<div class="ai-price"><small>¥</small>{price}</div><p>{_esc(desc)}</p><ul>{lis}</ul></article>')
+            f'<div class="ai-price"><small>¥</small>{price}<em>{_esc(PROMO[0])}</em></div><p>{_esc(desc)}</p><ul>{lis}</ul></article>')
 
 
 def _section(num, title):
@@ -97,6 +100,7 @@ def render_ui():
         st.write("Claude、ChatGPT、Claude Code 远程配置，从环境到开通一次讲清，配好当场验收。")
 
     _section("01", "套餐")
+    st.html(f'<div class="ai-promo"><b>{_esc(PROMO[0])}</b><span>{_esc(PROMO[1])}</span></div>')
     st.html('<div class="ai-plans">' + "".join(_plan_html(*p) for p in PLANS) + "</div>")
     st.html('<div class="ai-extras">' + "".join(
         f"<div><b>{_esc(n)}</b><strong>{_esc(p)}</strong><p>{_esc(d)}</p></div>" for n, p, d in EXTRAS) + "</div>")

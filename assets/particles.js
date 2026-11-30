@@ -58,6 +58,36 @@
       [x * 0.82, y * 0.82, 0.3 * Math.cos(x * 1.4) - 0.2 + rand(-0.04, 0.04)]);
   }
 
+  function chat() { // AI 服务：对话气泡（描边）+ “AI” 字样 + 右上角星光
+    const W = 460, H = 360;
+    return sampleMask(W, H, (g) => {
+      g.lineWidth = 13;
+      g.lineJoin = "round";
+      const l = 30, t = 70, r = 390, b = 290, k = 46;
+      g.beginPath();
+      g.moveTo(l + k, t);
+      g.arcTo(r, t, r, b, k); g.arcTo(r, b, l, b, k);
+      g.lineTo(170, b); g.lineTo(105, 342); g.lineTo(105, b);
+      g.arcTo(l, b, l, t, k); g.arcTo(l, t, r, t, k);
+      g.closePath(); g.stroke();
+      g.font = 'bold 150px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText("AI", (l + r) / 2, (t + b) / 2 + 8);
+      // 星光先挖空周围的描边，再画四角星
+      const star = (x, y, R) => {
+        g.beginPath(); g.moveTo(x, y - R);
+        g.quadraticCurveTo(x, y, x + R, y); g.quadraticCurveTo(x, y, x, y + R);
+        g.quadraticCurveTo(x, y, x - R, y); g.quadraticCurveTo(x, y, x, y - R);
+        g.closePath(); g.fill();
+      };
+      g.globalCompositeOperation = "destination-out";
+      g.beginPath(); g.arc(388, 72, 62, 0, Math.PI * 2); g.fill();
+      g.globalCompositeOperation = "source-over";
+      star(388, 72, 58);
+    }).map(([x, y]) => [x * 0.95, y * 0.95, rand(-0.06, 0.06)]);
+  }
+
   function grid() { // 表格转化：表格框线（横线 + 竖线），按线长分配粒子
     const rows = 9, cols = 6, nh = Math.round(N * 0.7), pts = [];
     for (let i = 0; i < N; i++) {
@@ -119,9 +149,9 @@
   }
 
   // 顺序与首页章节一致（modules/mod_home.py 的 SECTIONS，前面多一个首屏浣熊 Logo）
-  const SHAPES = [raccoon(), grid(), sphere(), ring(), photo(), glyphs(), bars()];
+  const SHAPES = [raccoon(), chat(), grid(), sphere(), ring(), photo(), glyphs(), bars()];
   // 每个章节的视角 [绕 X, 绕 Y]
-  const VIEWS = [[0.12, -0.2], [0.5, 0.3], [0.25, 0.0], [0.15, 0.45], [0.18, 0.35], [0.1, -0.3], [0.2, -0.45]];
+  const VIEWS = [[0.12, -0.2], [0.12, -0.28], [0.5, 0.3], [0.25, 0.0], [0.15, 0.45], [0.18, 0.35], [0.1, -0.3], [0.2, -0.45]];
 
   const P = Array.from({ length: N }, (_, i) => {
     const s = SHAPES[0][i];

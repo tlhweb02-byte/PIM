@@ -47,12 +47,12 @@ ai = st.Page(mod_ai.render_ui, title="AI 服务", icon=":material/support_agent:
 
 
 def home():
-  mod_home.render_ui({p.title: p for p in (excel, compress, expand, dam, fonts, stats)})
+  mod_home.render_ui({p.title: p for p in (ai, excel, compress, expand, dam, fonts, stats)})
 
 
 account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
-main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), dam, expand, compress, account]
-more = [excel, fonts, stats, *([pc] if is_owner or not user else []), ai, vpn]  # 收进「更多」下拉菜单
+main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, dam, expand, compress, account]
+more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
 st.navigation({"": main, "更多": more}, position="top").run()
