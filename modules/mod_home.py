@@ -1,4 +1,4 @@
-"""首页：分屏滚动介绍各工具，背景为随滚动变化的 Nike 粒子画布（assets/particles.js）。"""
+"""首页：分屏滚动介绍各工具，背景为随滚动变化的粒子画布（首屏为浣熊 Logo）（assets/particles.js）。"""
 from pathlib import Path
 
 import streamlit as st
