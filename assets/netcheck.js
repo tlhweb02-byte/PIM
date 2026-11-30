@@ -22,6 +22,9 @@
     ["设备环境", [["tz", "时区"], ["lang", "语言"], ["ua", "系统 / 浏览器"], ["cookie", "Cookie"], ["gpu", "WebGL 渲染器"], ["canvas", "Canvas 指纹"], ["webgl", "WebGL 指纹"]]],
   ];
   const LABELS = {};
+  // 哪些行的标签前面放 Logo
+  const LOGOS = { dom: "ipip.net", cf: "cloudflare.com", app: CFG.hosts[0], status: CFG.hosts[0] };
+  CFG.hosts.forEach((h, i) => { LOGOS["n" + i] = { "api.anthropic.com": "anthropic.com", "auth.openai.com": "openai.com", "api.openai.com": "openai.com", "sora.chatgpt.com": "sora.com" }[h] || logoKey(h); });
   const rows = {}, steps = {};
 
   const btnAgain = button("重新检测", () => run(), "cl-btn main");
@@ -40,7 +43,7 @@
   const verdict = el("p", "cl-verdict", "");
   verdict.setAttribute("role", "status");
   root.append(add(el("div", "cl-top"),
-    add(el("div"), el("small", "", `访问 ${APP} 的出口 IP`), ipText, where),
+    add(el("div"), add(el("small"), logo(CFG.hosts[0]), `访问 ${APP} 的出口 IP`), ipText, where),
     add(el("div", "cl-score"), el("small", "", "可信分"), score),
     add(el("div", "cl-track"), bar), verdict));
 
@@ -57,7 +60,7 @@
     items.forEach(([k, label]) => {
       LABELS[k] = label;
       rows[k] = { node: el("dd", "wait", "…"), text: "…", cls: "wait" };
-      dl.append(add(el("div", "cl-row"), el("dt", "", label), rows[k].node));
+      dl.append(add(el("div", "cl-row"), add(el("dt"), LOGOS[k] ? logo(LOGOS[k]) : "", label), rows[k].node));
     });
     grid.append(add(el("section", "cl-card"), el("h4", "", title), dl));
   });
@@ -75,7 +78,7 @@
   const show = (s) => (hide ? mask(s) : String(s));
   function set(k, text, cls = "", isIp = false) {
     rows[k].text = text; rows[k].cls = cls; rows[k].isIp = isIp;
-    rows[k].node.textContent = isIp ? show(text) : text;
+    put(rows[k].node, isIp ? show(text) : text);
     rows[k].node.className = cls;
   }
   const STATE = { ok: "正常", warn: "注意", bad: "异常", wait: "检测中" };
@@ -100,21 +103,26 @@
   function paintAll() {
     btnHide.textContent = hide ? "显示 IP" : "隐藏 IP";
     btnHide.setAttribute("aria-pressed", String(hide));
-    Object.values(rows).forEach((r) => { r.node.textContent = r.isIp ? show(r.text) : r.text; });
+    Object.values(rows).forEach((r) => { put(r.node, r.isIp ? show(r.text) : r.text); });
     if (data.ip) ipText.textContent = show(data.ip);
     paintHist();
   }
   const readHist = () => { try { const v = JSON.parse(store.get(HIST_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  function histText(h) {
+    const dd = el("dd");
+    put(dd, `${flag(h.cc)}${show(h.ip)} ${h.loc || ""}`);
+    return dd;
+  }
   function paintHist() {
     const list = readHist();
     histList.replaceChildren(...(list.length ? list.map((h) => add(el("div", "cl-row"),
       el("dt", "", new Date(h.t).toLocaleString("zh-CN", { hour12: false })),
-      el("dd", "", `${show(h.ip)} ${h.loc || ""}`)))
+      histText(h)))
       : [add(el("div", "cl-row"), el("dt", "", "还没有记录"))]));
   }
-  function saveHist(ip, loc) {
+  function saveHist(ip, cc, loc) {
     const list = readHist().filter((h) => h && h.ip !== ip);
-    list.unshift({ t: Date.now(), ip, loc });
+    list.unshift({ t: Date.now(), ip, cc, loc });
     store.set(HIST_KEY, JSON.stringify(list.slice(0, 10)));
     paintHist();
   }
@@ -124,14 +132,15 @@
     const d = (await json("https://myip.ipip.net/json")).data;
     const loc = d.location || [];
     const special = ["香港", "澳门", "台湾"].some((n) => (loc[1] || "").includes(n));
-    return { ip: d.ip, cn: loc[0] === "中国" && !special, text: loc.filter(Boolean).join(" ") };
+    const info = await lookup(d.ip);
+    return { ip: d.ip, cc: info && info.cc, cn: loc[0] === "中国" && !special, text: loc.filter(Boolean).join(" ") };
   }
   // ---------- 各项检测 ----------
   function checkSplit(c, f, d) {
-    set("cf", f ? `${f.ip} ${countryName(f.loc)}` : "获取失败", f ? "" : "warn", true);
-    set("dom", d ? `${d.ip} ${d.text}` : "获取失败", d ? "" : "warn", true);
+    set("cf", f ? `${flag(f.loc)}${f.ip} ${countryName(f.loc)}` : "获取失败", f ? "" : "warn", true);
+    set("dom", d ? `${flag(d.cc)}${d.ip} ${d.text}` : "获取失败", d ? "" : "warn", true);
     if (!c) { set("app", "无法连接", "bad"); set("splitTxt", `连不上 ${APP}，无法判断`, "bad"); return step("split", "bad"); }
-    set("app", `${c.ip} ${countryName(c.loc)}`, "", true);
+    set("app", `${flag(c.loc)}${c.ip} ${countryName(c.loc)}`, "", true);
     if (c.loc === "CN") { set("splitTxt", `${APP} 没有走代理`, "bad"); return step("split", "bad", "未走代理"); }
     if (!d) { set("splitTxt", "国内出口获取失败，无法判断", "warn"); return step("split", "warn"); }
     if (d.cn) { set("splitTxt", `国内直连，${APP} 走代理，分流生效`, "ok"); return step("split", "ok"); }
@@ -143,21 +152,21 @@
     if (!c) {
       ["country", "city", "type", "asn", "isp", "region"].forEach((k) => set(k, "—", "wait"));
       ipText.textContent = `连不上 ${APP}`;
-      where.textContent = "请检查代理或规则";
+      put(where, "请检查代理或规则");
       return step("ip", "bad", "无法连接");
     }
     const cc = (info && info.cc) || c.loc, blocked = BLOCKED.includes(c.loc);
     data.ip = c.ip;
     ipText.textContent = show(c.ip);
-    where.textContent = [countryName(cc), info && info.city].filter(Boolean).join(" · ");
-    set("country", countryName(cc, info && info.country));
+    put(where, [placeName(cc), info && info.city].filter(Boolean).join(" · "));
+    set("country", placeName(cc, info && info.country));
     set("city", (info && info.city) || "未知");
     set("asn", (info && info.asn) || "未知");
     set("isp", (info && info.isp) || "未知");
     const r = info && info.risk;
     set("type", !r ? "未知" : r.is_datacenter ? "机房" : r.is_mobile ? "移动网络" : "非机房（住宅或企业宽带）", r ? (r.is_datacenter ? "warn" : "ok") : "wait");
     set("region", blocked ? "不支持" : "不在已知不支持地区", blocked ? "bad" : "ok");
-    saveHist(c.ip, countryName(cc));
+    saveHist(c.ip, cc, countryName(cc));
     step("ip", blocked ? "bad" : info ? "ok" : "warn", blocked ? "地区不支持" : "");
   }
 
@@ -240,7 +249,7 @@
     else {
       const infos = await Promise.all(dns.map(lookup));
       if (!alive()) return;
-      set("dnsIp", dns.map((ip, i) => `${ip} ${infos[i] ? countryName(infos[i].cc) : ""}`.trim()).join("、"), "", true);
+      set("dnsIp", dns.map((ip, i) => `${infos[i] ? flag(infos[i].cc) : ""}${ip} ${infos[i] ? countryName(infos[i].cc) : ""}`.trim()).join("、"), "", true);
       const cn = infos.some((i) => i && i.cc === "CN");
       if (cn && exitCc && exitCc !== "CN") { set("dns", "出现国内 DNS", "warn"); dnsState = "warn"; }
       else set("dns", cn ? "国内 DNS" : "没有国内 DNS", "ok");
@@ -323,7 +332,7 @@
       `出口 IP：${data.ip ? show(data.ip) : `连不上 ${APP}`}`, `可信分：${data.score == null ? "—" : data.score}`, `结论：${verdict.textContent}`];
     CARDS.forEach(([title, items]) => {
       out.push("", `【${title}】`);
-      items.forEach(([k]) => out.push(`${LABELS[k]}：${rows[k].isIp ? show(rows[k].text) : rows[k].text}`));
+      items.forEach(([k]) => out.push(`${LABELS[k]}：${noFlag(rows[k].isIp ? show(rows[k].text) : rows[k].text)}`));
     });
     return out.concat("", "https://rako.im/" + CFG.path);
   }
@@ -367,7 +376,7 @@
     Object.keys(ipCache).forEach((k) => delete ipCache[k]);
     Object.keys(rows).forEach((k) => set(k, "…", "wait"));
     Object.keys(steps).forEach((k) => step(k, "wait"));
-    ipText.textContent = "检测中"; where.textContent = " "; score.textContent = "—";
+    ipText.textContent = "检测中"; put(where, " "); score.textContent = "—";
     paintAll();
 
     checkStatus(alive);

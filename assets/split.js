@@ -15,21 +15,22 @@
   };
   const firstIp = (s) => (String(s).match(IP_RE) || [])[0];
   const cf = (host) => async () => (await trace(host)).ip;
-  const site = (host, name) => [name || host.replace(/^www\./, ""), cf(host)];
+  const site = (host, name, key) => [name || logoKey(host), cf(host), key || logoKey(host)];
   const GROUPS = [
     ["国内", [
-      ["IPIP", async () => (await json("https://myip.ipip.net/json")).data.ip],
-      ["网易", header("https://necaptcha.nosdn.127.net/ip", "cdn-user-ip")],
-      ["字节跳动", header("https://perfops.byte-test.com/500b-bench.jpg", "x-request-ip")],
-      ["爱奇艺", async () => firstIp((await json("https://data.video.iqiyi.com/v.f4v")).t)],
-      site("www.cloudflare-cn.com", "Cloudflare 中国"), site("www.qualcomm.cn", "高通中国"), site("www.visa.cn", "Visa 中国"),
+      ["IPIP", async () => (await json("https://myip.ipip.net/json")).data.ip, "ipip.net"],
+      ["网易", header("https://necaptcha.nosdn.127.net/ip", "cdn-user-ip"), "netease"],
+      ["字节跳动", header("https://perfops.byte-test.com/500b-bench.jpg", "x-request-ip"), "bytedance"],
+      ["爱奇艺", async () => firstIp((await json("https://data.video.iqiyi.com/v.f4v")).t), "iqiyi"],
+      site("www.cloudflare-cn.com", "Cloudflare 中国", "cloudflare.com"), site("www.qualcomm.cn", "高通中国", "qualcomm"), site("www.visa.cn", "Visa 中国", "visa"),
     ]],
     ["AI", ["claude.ai", "www.anthropic.com", "chatgpt.com", "openai.com", "sora.com", "grok.com", "x.ai", "www.perplexity.ai", "www.midjourney.com", "mistral.ai", "poe.com", "openrouter.ai", "character.ai"].map((h) => site(h))],
-    ["社交", [site("gateway.discord.gg", "Discord"), ...["x.com", "medium.com", "signal.org", "www.linkedin.com", "www.pixiv.net", "www.patreon.com"].map((h) => site(h))]],
+    ["社交", [site("gateway.discord.gg", "Discord", "discord.com"), ...["x.com", "medium.com", "signal.org", "www.linkedin.com", "www.pixiv.net", "www.patreon.com"].map((h) => site(h))]],
     ["加密货币", ["www.coinbase.com", "www.okx.com", "crypto.com"].map((h) => site(h))],
     ["办公与工具", [...["zoom.us", "wise.com", "www.notion.so", "www.shopify.com", "www.producthunt.com", "www.canva.com", "www.deepl.com", "www.udemy.com"].map((h) => site(h)),
-      ["Amazon AWS", async () => firstIp(await get("https://checkip.amazonaws.com/"))]]],
-    ["开发与静态资源", [...["www.cloudflare.com", "cdnjs.cloudflare.com", "registry.npmjs.org", "unpkg.com", "nodejs.org", "gitlab.com", "stackoverflow.com", "kali.download"].map((h) => site(h))]],
+      ["Amazon AWS", async () => firstIp(await get("https://checkip.amazonaws.com/")), "aws"]]],
+    ["开发与静态资源", [...["www.cloudflare.com", "unpkg.com", "nodejs.org", "gitlab.com", "stackoverflow.com", "kali.download"].map((h) => site(h)),
+      site("cdnjs.cloudflare.com", "cdnjs", "cdnjs"), site("registry.npmjs.org", "npm", "npmjs.org")]],
     ["流媒体", [site("www.crunchyroll.com")]],
   ];
 
@@ -45,10 +46,10 @@
   root.append(add(el("div", "cl-bar"), btnAgain, btnHide, btnCopy), alertBox, sum);
   GROUPS.forEach(([group, sites]) => {
     const card = add(el("section", "cl-card"), el("h4", "", group));
-    sites.forEach(([name, fn]) => {
+    sites.forEach(([name, fn, key]) => {
       const r = { group, name, fn, cells: [0, 1, 2, 3].map(() => el("span")) };
       list.push(r);
-      card.append(add(el("div", "cl-site"), el("span", "", name), ...r.cells));
+      card.append(add(el("div", "cl-site"), add(el("span"), logo(key), name), ...r.cells));
     });
     root.append(card);
   });
@@ -58,15 +59,20 @@
   root.append(help);
 
   const kind = (r) => (r.state !== "ok" ? "" : !r.info ? "未知" : r.info.cc === "CN" ? "国内" : "国际");
-  const place = (i) => (i ? [countryName(i.cc, i.country), i.city].filter(Boolean).join(" ") : "");
+  const place = (i) => (i ? [placeName(i.cc, i.country), i.city].filter(Boolean).join(" ") : "");
   const isp = (i) => (i && i.isp) || "";
+  function sumText(i) {
+    const n = el("span");
+    put(n, [place(i), isp(i)].filter(Boolean).join(" · "));
+    return n;
+  }
   function paint() {
     btnHide.textContent = hide ? "显示 IP" : "隐藏 IP";
     btnHide.setAttribute("aria-pressed", String(hide));
     list.forEach((r) => {
       const [ip, loc, op, st] = r.cells, ok = r.state === "ok";
       ip.textContent = ok ? show(r.ip) : r.state === "bad" ? "—" : "…";
-      loc.textContent = ok ? place(r.info) : "";
+      put(loc, ok ? place(r.info) : "");
       op.textContent = ok ? isp(r.info) : "";
       st.textContent = ok ? kind(r) : r.state === "bad" ? "连不上" : "检测中";
       st.className = r.state === "bad" ? "bad" : !ok ? "wait" : kind(r) === "国内" ? "ok" : "";
@@ -74,7 +80,7 @@
     const by = new Map();
     list.filter((r) => r.state === "ok").forEach((r) => by.set(r.ip, [...(by.get(r.ip) || []), r]));
     sum.replaceChildren(...[...by].sort((a, b) => b[1].length - a[1].length).map(([ip, rs]) =>
-      add(el("div"), el("span", "", `${kind(rs[0])} · ${rs.length} 个网站`), el("b", "", show(ip)), el("span", "", [place(rs[0].info), isp(rs[0].info)].filter(Boolean).join(" · ")))));
+      add(el("div"), el("span", "", `${kind(rs[0])} · ${rs.length} 个网站`), el("b", "", show(ip)), sumText(rs[0].info))));
     sum.hidden = !by.size;
     judge();
   }
@@ -104,7 +110,7 @@
     const out = ["分流测试 · Rako 工作台", new Date().toLocaleString("zh-CN", { hour12: false }), alertBox.textContent];
     GROUPS.forEach(([g]) => {
       out.push("", `【${g}】`);
-      list.filter((r) => r.group === g).forEach((r) => out.push(`${r.name}：${r.state === "ok" ? [show(r.ip), place(r.info), kind(r)].filter(Boolean).join(" ") : "连不上"}`));
+      list.filter((r) => r.group === g).forEach((r) => out.push(`${r.name}：${r.state === "ok" ? [show(r.ip), noFlag(place(r.info)), kind(r)].filter(Boolean).join(" ") : "连不上"}`));
     });
     return out.concat("", "https://rako.im/split").join("\n");
   }

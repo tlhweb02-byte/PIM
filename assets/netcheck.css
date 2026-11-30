@@ -54,6 +54,11 @@
 .cl-root.cl-root .cl-help { display: block; border-radius: 18px; background: #F5F5F5; padding: 1.1rem 1.25rem; color: #111111 !important; text-decoration: none !important; font-weight: 600; }
 .cl-root.cl-root .cl-help:hover { background: #E4E4E7; }
 
+/* 网站 Logo 和国旗 */
+.cl-root.cl-root .cl-logo { display: inline-block; width: 1.25rem; height: 1.25rem; margin: 0 0.5rem 0 0; border-radius: 4px; object-fit: contain; vertical-align: -0.25rem; }
+.cl-root.cl-root .cl-flag { display: inline-block; width: 1.25em; height: auto; max-height: 1em; margin: 0; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); object-fit: contain; vertical-align: -0.1em; }
+.cl-root.cl-root .cl-top .cl-logo { background: #FFFFFF; }
+
 /* 分流测试表格 */
 .cl-root.cl-root .cl-sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; }
 .cl-root.cl-root .cl-sum > div { background: #F5F5F5; border-radius: 18px; padding: 1rem; min-width: 0; }

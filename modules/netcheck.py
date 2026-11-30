@@ -11,6 +11,9 @@ import streamlit as st
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
+# 网站 Logo 和国旗放在 static/（Streamlit 静态文件，网址 /app/static/...），都在本站，不让访客的浏览器去别处取图
+LOGOS = sorted(p.stem for p in (ASSETS.parent / "static" / "logos").glob("*.png"))
+
 PRIVACY = "这些服务会看到你的 IP；本站不收集结果。结果仅供参考。"
 
 
@@ -23,7 +26,7 @@ def render(title, intro, script, config, notice):
         st.write(intro)
     js = "\n".join((ASSETS / name).read_text(encoding="utf-8") for name in ("netlib.js", script))
     st.html(f'<div id="{config["root"]}" class="cl-root"></div>'
-            f"<script>(() => {{\nconst CFG = {json.dumps(config, ensure_ascii=False)};\n{js}\n}})();</script>",
+            f"<script>(() => {{\nconst CFG = {json.dumps({**config, "logos": LOGOS}, ensure_ascii=False)};\n{js}\n}})();</script>",
             unsafe_allow_javascript=True)
     st.html(f'<p class="cl-note">{html.escape(notice)}</p>')
 

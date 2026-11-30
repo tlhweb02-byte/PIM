@@ -39,6 +39,33 @@ async function trace(host) {
   if (!out.ip) throw new Error("没有 IP");
   return out;
 }
+// 国旗：文字里用国旗 emoji 表示，显示时换成图片（Windows 的 Chrome 不显示国旗 emoji），导出时去掉
+const FLAG_RE = /[\u{1F1E6}-\u{1F1FF}]{2}/gu;
+const flag = (cc) => (/^[A-Z]{2}$/.test(cc || "") ? String.fromCodePoint(...[...cc].map((c) => 0x1F1E6 + c.charCodeAt(0) - 65)) + " " : "");
+const noFlag = (s) => String(s).replace(/[\u{1F1E6}-\u{1F1FF}]{2} ?/gu, "");
+function icon(src, cls) {
+  const i = el("img", cls);
+  i.alt = "";
+  i.addEventListener("error", () => i.remove());
+  i.src = src;
+  return i;
+}
+const LOGO_KEYS = new Set(CFG.logos);
+// 没有图标的网站返回空字符串，不发请求
+const logo = (key) => (LOGO_KEYS.has(key) ? icon(`/app/static/logos/${key}.png`, "cl-logo") : "");
+// 把文字写进节点，其中的国旗换成图片；内容没变就不重画，避免国旗反复加载（用过 put 的节点不要再直接改 textContent）
+function put(node, text) {
+  const s = String(text), kids = [];
+  if (node.dataset.text === s) return;
+  node.dataset.text = s;
+  let last = 0;
+  for (const m of s.matchAll(FLAG_RE)) {
+    const cc = [...m[0]].map((c) => String.fromCharCode(c.codePointAt(0) - 0x1F1E6 + 97)).join("");
+    kids.push(s.slice(last, m.index), icon(`/app/static/flags/${cc}.png`, "cl-flag"));
+    last = m.index + m[0].length;
+  }
+  node.replaceChildren(...kids, s.slice(last));
+}
 const ipCache = {};
 // 风险和归属信息：优先 ipquery.io（带风险），失败时用 ipwho.is（只有归属）
 function lookup(ip) {
@@ -52,6 +79,9 @@ function lookup(ip) {
   })());
 }
 const countryName = (cc, fallback) => { try { return new Intl.DisplayNames(["zh-CN"], { type: "region" }).of(cc); } catch (e) { return fallback || cc || "未知"; } };
+const placeName = (cc, fallback) => flag(cc) + countryName(cc, fallback);
+// 网址对应的 Logo 文件名
+const logoKey = (host) => host.replace(/^www\./, "");
 
 function flash(b, text) {
   const old = b.dataset.label || (b.dataset.label = b.textContent);

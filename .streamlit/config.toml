@@ -1,6 +1,8 @@
 [server]
 headless = true
 maxUploadSize = 10
+# static/ 里的网站 Logo、国旗通过 /app/static/ 访问（这个目录是公开的，不要放别的文件）
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
