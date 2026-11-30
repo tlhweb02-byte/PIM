@@ -104,6 +104,8 @@
   - 复制框是自己用 `execCommand("copy")` 写的：这是当初网站只有 HTTP、浏览器没有 `navigator.clipboard` 时的方案。现已配 HTTPS，`navigator.clipboard` 可用，但这个自写复制框仍正常工作，保留。
 - 「图片生成」页面已经下架，不在导航里（`modules/baozun_expand/generate_app.py` 还保留着）。
 
+- 网址不存在时 Streamlit 自带的「Page not found」弹窗由 `assets/zh-dialog.js` 换成中文（前端写死、没有配置项）。升级 Streamlit 后要看一下原文是否变了。
+
 ## 已知问题 / 待办
 
 - 生成的图片字节保存在每个页面会话的内存里，多人同时出大图时可能内存紧张。
