@@ -38,7 +38,6 @@ PLANS = [
 
 # (名称, 价格, 说明)
 EXTRAS = [
-    ("KYC 陪跑", "¥300", "用你本人的真实证件提交，我们协助排查未通过的原因。"),
     ("加急", "+¥50", "安排在当天处理。"),
     ("复检", "¥50", "换节点、重装系统或升级软件后重新调到可用。"),
 ]
@@ -56,17 +55,11 @@ ACCEPT = [
     "需要开通指导的，账号能登录、订阅已生效。",
 ]
 
-REFUND = [
-    ("配置或指导没达到验收标准", "全额退款"),
-    ("节点本身不可用，且你不想换节点", "全额退款"),
-    ("体检诊断后仍找不到问题", "全额退款"),
-    ("KYC 陪跑因环境问题没解决而未通过", "全额退款"),
-    ("环境没问题，但注册、KYC 或支付被平台拒绝", "退一半"),
-]
+REFUND = "没有达到验收标准、节点不可用，或注册、支付被平台拒绝时，按实际完成情况协商退款。"
 
 SCOPE = [
     ("包含", "分流规则、网络检查、系统设置、Claude Code 配置、开通步骤指导，并说明每一处改动。"),
-    ("不包含", "不提供节点或账号，不代注册、代充值、代做 KYC，也不保证账号长期不被封。"),
+    ("不包含", "不提供节点或账号，不代注册、代充值，不协助 KYC 认证，也不保证账号长期不被封。"),
     ("你要准备", "可用的节点和代理软件、远程工具、本人的邮箱和手机号，以及可用的付款方式。软路由需已刷好系统。"),
 ]
 
@@ -76,7 +69,6 @@ FAQ = [
     ("账号是谁的？", "是你本人的。信息由你自己填写，我们不经手账号和密码。"),
     ("会看到我的密码或对话吗？", "需要登录时由你自己输入，我们不查看也不保存，结束就断开远程。"),
     ("之后被封号怎么办？", "封号由平台决定，我们无法担保。环境有变化时可以买复检重新检查。"),
-    ("KYC 陪跑和开通指导有什么不同？", "开通指导只陪一次提交。KYC 陪跑会按被拒原因逐项排查，直到通过或确认是平台原因。"),
 ]
 
 NOTICE = "本站是独立的技术服务，与 Anthropic、OpenAI 没有隶属或合作关系。使用前请自行了解平台条款对所在地区的要求。"
@@ -102,7 +94,7 @@ def render_ui():
     with st.container(key="ai-hero"):
         st.html('<div class="ai-eyebrow">AI Service</div>')
         st.title("AI 服务", anchor=False)
-        st.write("Claude、ChatGPT、Claude Code 远程配置，从环境到开通一次讲清。配置没达到验收标准，全额退款。")
+        st.write("Claude、ChatGPT、Claude Code 远程配置，从环境到开通一次讲清，配好当场验收。")
 
     _section("01", "套餐")
     st.html('<div class="ai-plans">' + "".join(_plan_html(*p) for p in PLANS) + "</div>")
@@ -118,8 +110,7 @@ def render_ui():
     st.html('<div class="ai-two"><div class="ai-box"><h4>验收标准</h4><ul>'
             + "".join(f"<li>{_esc(a)}</li>" for a in ACCEPT)
             + '</ul></div><div class="ai-box"><h4>退款</h4>'
-            + "".join(f'<div class="ai-row"><span>{_esc(w)}</span><b>{_esc(r)}</b></div>' for w, r in REFUND)
-            + "</div></div>")
+            + f"<p>{_esc(REFUND)}</p></div></div>")
     st.html('<div class="ai-scope">' + "".join(
         f"<div><b>{_esc(t)}</b><p>{_esc(d)}</p></div>" for t, d in SCOPE) + "</div>")
 
