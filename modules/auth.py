@@ -240,41 +240,46 @@ def logout():
 
 
 # ---------------------------------------------------------------- 页面
+def login_forms():
+  """登录 / 注册表单（登录页和访客体验用完后的弹窗共用）"""
+  tab_login, tab_reg = st.tabs(["登录", "注册"])
+  with tab_login:
+    with st.form("auth-login", border=False):
+      username = st.text_input("用户名", max_chars=20)
+      password = st.text_input("密码", type="password", max_chars=MAX_PASSWORD)
+      remember = st.checkbox(f"{SESSION_DAYS} 天内免登录", value=True, key="login_remember",
+                             help="公用电脑上请取消勾选，关闭浏览器后需重新登录")
+      if st.form_submit_button("登录", type="primary", width="stretch"):
+        try:
+          user = login(username, password)
+        except ValueError as e:
+          st.error(str(e))
+        else:
+          _sign_in(user, remember)
+          st.rerun()
+  with tab_reg:
+    with st.form("auth-register", border=False):
+      username = st.text_input("用户名", max_chars=20, help="2～20 位中文、字母、数字或下划线", key="reg_username")
+      password = st.text_input("密码", type="password", max_chars=MAX_PASSWORD, help=f"至少 {MIN_PASSWORD} 位",
+                               key="reg_password")
+      confirm = st.text_input("确认密码", type="password", max_chars=MAX_PASSWORD, key="reg_confirm")
+      code = st.text_input("邀请码", key="reg_invite")
+      if st.form_submit_button("注册并登录", type="primary", width="stretch"):
+        try:
+          user = register(username, password, confirm, code)
+        except ValueError as e:
+          st.error(str(e))
+        else:
+          _sign_in(user)
+          st.rerun()
+
+
 def render_login():
   _, col, _ = st.columns([1, 1.3, 1])
   with col:
     st.title("作图自动化中台", anchor=False)
     st.caption("登录后使用；新用户需要邀请码注册。")
-    tab_login, tab_reg = st.tabs(["登录", "注册"])
-    with tab_login:
-      with st.form("auth-login", border=False):
-        username = st.text_input("用户名", max_chars=20)
-        password = st.text_input("密码", type="password", max_chars=MAX_PASSWORD)
-        remember = st.checkbox(f"{SESSION_DAYS} 天内免登录", value=True, key="login_remember",
-                               help="公用电脑上请取消勾选，关闭浏览器后需重新登录")
-        if st.form_submit_button("登录", type="primary", width="stretch"):
-          try:
-            user = login(username, password)
-          except ValueError as e:
-            st.error(str(e))
-          else:
-            _sign_in(user, remember)
-            st.rerun()
-    with tab_reg:
-      with st.form("auth-register", border=False):
-        username = st.text_input("用户名", max_chars=20, help="2～20 位中文、字母、数字或下划线", key="reg_username")
-        password = st.text_input("密码", type="password", max_chars=MAX_PASSWORD, help=f"至少 {MIN_PASSWORD} 位",
-                                 key="reg_password")
-        confirm = st.text_input("确认密码", type="password", max_chars=MAX_PASSWORD, key="reg_confirm")
-        code = st.text_input("邀请码", key="reg_invite")
-        if st.form_submit_button("注册并登录", type="primary", width="stretch"):
-          try:
-            user = register(username, password, confirm, code)
-          except ValueError as e:
-            st.error(str(e))
-          else:
-            _sign_in(user)
-            st.rerun()
+    login_forms()
 
 
 def render_account():

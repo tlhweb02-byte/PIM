@@ -14,6 +14,7 @@ import io
 
 from PIL import Image
 
+from modules import trial
 from modules.baozun_expand.app import get_api, prepare_image
 from modules.baozun_expand.baozun_api import LoginRequired
 
@@ -176,16 +177,22 @@ def render_ui():
   st.title("素材生成", anchor=False)
   state = st.session_state
   job = state.get("dam_job")
+  guest = trial.is_guest()
+  banner = trial.Banner("dam")
+  locked = banner.reason
   dam = get_dam_api()
 
   try:
     models, default_model = dam.models()
   except LoginRequired:
+    if guest:  # 验证码关系到宝尊账号，不对访客开放
+      st.warning("素材生成暂时不可用，请稍后再试")
+      return
     st.warning("需要邮箱验证码才能登录宝尊")
     _login_box(state)
     return
   except Exception as e:
-    st.error(f"连接 DAM 失败：{e}")
+    st.error("素材生成暂时不可用，请稍后再试" if guest else f"连接 DAM 失败：{e}")
     if st.button("重试"):
       st.rerun()
     return
@@ -201,7 +208,7 @@ def render_ui():
     try:
       caps = dam.capabilities(model)
     except Exception as e:
-      st.error(f"读取模型参数失败：{e}")
+      st.error("素材生成暂时不可用，请稍后再试" if guest else f"读取模型参数失败：{e}")
       return
     opts = size_options(caps)
     labels = [o["label"] for o in opts]
@@ -236,14 +243,19 @@ def render_ui():
     if len(fmts) > 1:
       fmt = st.segmented_control("格式", fmts, default=fmts[0], format_func=lambda f: FORMAT_LABELS.get(f, f),
                                  key=f"dam_fmt_{model}") or fmts[0]
-    n = st.slider("生成数量", min_value=1, max_value=MAX_N, value=1, key="dam_n", help="按张数扣 DAM 额度")
+    if guest:
+      n = 1
+      st.caption("免费体验生成 1 张")
+    else:
+      n = st.slider("生成数量", min_value=1, max_value=MAX_N, value=1, key="dam_n", help="按张数扣 DAM 额度")
     max_refs = min(int(caps.get("maxSourceImages") or 0), MAX_REFS_UI)
 
   with col_left:
     prompt = st.text_area("描述", key="dam_prompt", height=220, max_chars=MAX_PROMPT,
                           placeholder="描述你想生成的图片，例如：白底商品主图、促销海报…")
     error = validate(prompt) or size_error
-    start = st.button(f"生成 {n} 张", type="primary", width="stretch", disabled=bool(error) or bool(job))
+    start = st.button(f"生成 {n} 张", type="primary", width="stretch",
+                      disabled=bool(error) or bool(job) or bool(locked))
     st.caption("直接出图，不走 DAM 智能体反问；平台强制技能（如商品锁定）由 DAM 自动附加，"
                "上传商品原图作参考图效果更好。")
     # 参考图放在左栏生成按钮下方
@@ -252,6 +264,10 @@ def render_ui():
       files = st.file_uploader(f"参考图（可选，最多 {max_refs} 张）", type=REF_TYPES,
                                accept_multiple_files=True, key="dam_refs",
                                help="例如商品原图：平台的「商品锁定」技能会以它为主体，只生成周围场景")
+      files_error = trial.check_files([(f.name, f.getvalue()) for f in files[:max_refs]]) if guest and files else ""
+      if files_error:
+        st.error(files_error)
+        files, start = [], False
       for f in (files or [])[:max_refs]:
         refs.append(prepare_reference(f.getvalue(), f.name))
       if files and len(files) > max_refs:
@@ -261,8 +277,13 @@ def render_ui():
     else:
       st.caption("当前模型不支持参考图")
 
+  trial_id = None
+  if start and guest:
+    trial_id = trial.claim("dam")
+    banner.refresh()
+    start = bool(trial_id)
   if start:
-    job = {"prompt": prompt.strip(), "model_name": names.get(model, model),
+    job = {"trial": trial_id, "prompt": prompt.strip(), "model_name": names.get(model, model),
            "payload": build_payload(prompt, model, caps, size_opt, quality, fmt, n),
            "refs": refs, "target": target, "conversation": None, "message": None}
     state["dam_job"] = job
@@ -276,12 +297,20 @@ def render_ui():
       state.pop("dam_job", None)
       status.update(label=f"生成完成 · {len(results)} 张", state="complete", expanded=False)
     except LoginRequired:
-      status.update(label="需要邮箱验证码才能登录宝尊", state="running")
+      if guest:
+        _guest_failed(state, job, status, banner)
+      else:
+        status.update(label="需要邮箱验证码才能登录宝尊", state="running")
     except Exception as e:
-      state.pop("dam_job", None)
-      status.update(label=f"生成失败：{e}", state="error")
+      if guest:
+        print(f"[素材生成] 访客体验失败：{e}")
+        _guest_failed(state, job, status, banner)
+      else:
+        state.pop("dam_job", None)
+        status.update(label=f"生成失败：{e}", state="error")
 
-  _login_box(state)
+  if not guest:
+    _login_box(state)
 
   result = state.get("dam_results")
   if result:
@@ -291,7 +320,16 @@ def render_ui():
       col.image(img["bytes"], caption=img["size"], width="stretch")
       col.download_button("下载", img["bytes"], file_name=img["name"], width="stretch", key=f"dl_{img['name']}")
 
-  _recent_section(state)
+  if not guest:  # 历史里是所有人的图，不对访客开放
+    _recent_section(state)
+
+
+def _guest_failed(state, job, status, banner):
+  """访客体验失败：退还次数，不显示内部报错"""
+  state.pop("dam_job", None)
+  trial.refund(job.get("trial"))
+  banner.refresh()
+  status.update(label="生成失败，本次体验未扣除，请稍后重试", state="error")
 
 
 def _recent_section(state):

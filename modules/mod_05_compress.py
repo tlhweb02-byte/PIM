@@ -3,7 +3,7 @@ import io
 import os
 import zipfile
 from PIL import Image
-from modules import mod_stats
+from modules import mod_stats, trial
 
 try:
     import tinify
@@ -134,6 +134,9 @@ def compress_files(files, target_kb):
 
 def render_ui():
     st.title("图片压缩", anchor=False)
+    guest = trial.is_guest()
+    banner = trial.Banner("compress")
+    locked = banner.reason
 
     files = st.file_uploader(
         "图片或 ZIP",
@@ -143,18 +146,45 @@ def render_ui():
     )
     target_kb = st.slider("目标大小 (KB)", min_value=100, max_value=2000, value=500, step=50)
 
-    if not files or not st.button("压缩", type="primary"):
+    if not files or not st.button("压缩", type="primary", disabled=bool(locked)):
+        # 访客只有一次机会：结果留在会话里，点别的控件或登录后还能下载
+        if st.session_state.get("trial_compress"):
+            _render_result(*st.session_state["trial_compress"])
         return
 
-    with st.spinner("压缩中..."):
-        zip_bytes, logs, count, saved = compress_files(
-            [(f.name, f.getvalue()) for f in files], target_kb
-        )
+    inputs = [(f.name, f.getvalue()) for f in files]
+    trial_id = None
+    if guest:
+        error = trial.check_files(inputs)
+        if error:
+            st.error(error)
+            return
+        trial_id = trial.claim("compress")
+        banner.refresh()
+        if not trial_id:
+            return
+    try:
+        with st.spinner("压缩中..."):
+            zip_bytes, logs, count, saved = compress_files(inputs, target_kb)
+    except Exception:
+        if not guest:
+            raise
+        trial.refund(trial_id)
+        banner.refresh()
+        st.error("压缩失败，本次体验未扣除，请检查文件后重试")
+        return
     try:
         mod_stats.record_image_compression(count=count, saved_bytes=saved)
     except Exception as e:
         print(f"Record image compression error: {e}")
 
+    st.session_state.pop("trial_compress", None)
+    if guest:
+        st.session_state["trial_compress"] = (zip_bytes, logs, count)
+    _render_result(zip_bytes, logs, count)
+
+
+def _render_result(zip_bytes, logs, count):
     st.download_button(
         f"下载 {count} 张图片 (.zip)",
         data=zip_bytes,

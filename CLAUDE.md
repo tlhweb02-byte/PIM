@@ -17,7 +17,7 @@
 2. **改之前备份**，命名为 `原文件名.bak-简短说明`（例如 `dam_api.py.bak-net`）。`.gitignore` 已经忽略 `*.bak-*`。
 3. **改完跑测试**，全部通过才算完成：
    ```bash
-   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth
+   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial
    ```
    `test_pages`、`test_expand` 等会连真实接口，比较慢，按需运行。
 4. **改完要手动重启**才会生效：`systemctl restart pim`。
@@ -40,7 +40,11 @@
 
 ## 网站账号（`modules/auth.py`）
 
-- 除 `/vpn` 外，整站都要登录才能用（`/vpn` 只凭口令，见「其他页面」）。未登录时，其他网址都只显示登录 / 注册页，原网址保持不变，登录后直接进入要访问的页面。
+- **不登录也能浏览网站**（用户要求，不能一进网站就让人登录）。访客可看首页；表格转化、图片压缩、智能扩图、素材生成各免费体验一次，用完后提示用邀请码注册登录（`modules/trial.py`）。
+  - 品牌字体、数据统计、账号、`/pc` 仍要登录：显示登录 / 注册页，原网址不变，登录后直接进入。`/vpn` 只凭口令，见「其他页面」。
+  - 用量按访客 Cookie（`pim_trial`）记在 `data/trials.db`（不入库）。防刷：同一 IP 每项 30 天最多 5 次；智能扩图、素材生成花宝尊额度，全站 24 小时各最多 30 次（`IP_LIMIT` / `DAILY_LIMIT`）。失败会退还访客，但仍计入这两个上限。
+  - 访客每次只出 1 张；看不到「最近生成」（里面是所有人的图）、宝尊验证码框和内部报错。上传有文件数、解压大小、像素限制（服务器内存小）。这些限制不要去掉。
+  - 宝尊预热（`get_dam_api()`）只在有人登录时由 `app.py` 触发；访客打开素材生成页时才会用到。
 - 注册需要邀请码，配置在 `secrets.toml` 的 `INVITE_CODE`。清空就关闭注册；改完要重启服务。
 - 账号存在 `data/users.db`（SQLite，权限 600，已加入 `.gitignore`）。密码用 scrypt 加盐哈希，登录令牌只存 SHA-256 摘要。
 - 「30 天内免登录」默认勾选：Cookie `pim_session` 有效 30 天；不勾选时关闭浏览器即失效，服务端最多保留 12 小时。Cookie 通过 `st.html(..., unsafe_allow_javascript=True)` 写入，用 `st.context.cookies` 读取。

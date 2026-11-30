@@ -52,7 +52,7 @@ def get_download_filename(converted_at=None):
     return f"{converted_at.month}月{converted_at.day}日线框提取.xlsx"
 
 try:
-    from modules import mod_stats
+    from modules import mod_stats, trial
 except ImportError:
     import mod_stats
 
@@ -388,12 +388,27 @@ def process_excel(uploaded_file):
 def render_ui():
     st.title("表格转化", anchor=False)
     st.caption(f"v{MODULE_VERSION}")
+    banner = trial.Banner("excel")
 
     uploaded_file = st.file_uploader(
         "运营 Excel", type=["xlsx", "xls"], label_visibility="collapsed"
     )
     if uploaded_file is None:
         return
+
+    # 访客：上传即转换，按文件占用一次体验；同一个文件之后的页面重跑不重复计次
+    state = st.session_state
+    trial_id = None
+    if trial.is_guest() and state.get("trial_excel") != uploaded_file.file_id:
+        error = trial.check_files([(uploaded_file.name, uploaded_file.getvalue())])
+        if error:
+            st.error(error)
+            return
+        trial_id = trial.claim("excel")
+        banner.refresh()
+        if not trial_id:
+            return
+        state["trial_excel"] = uploaded_file.file_id
 
     try:
         with st.spinner("转换中..."):
@@ -403,6 +418,10 @@ def render_ui():
         except Exception as e:
             print(f"Record excel cleaning error: {e}")
     except Exception as e:
+        if trial_id:
+            trial.refund(trial_id)
+            state.pop("trial_excel", None)
+            banner.refresh()
         st.error(f"转换失败：{e}")
         return
 

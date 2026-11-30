@@ -9,6 +9,8 @@ import time
 import streamlit as st
 from PIL import Image, ImageOps
 
+from modules import trial
+
 from .baozun_api import BaozunExpandAPI, LoginRequired
 
 RATIOS = {"原比例": None, "1:1": (1, 1), "3:4": (3, 4), "4:3": (4, 3), "9:16": (9, 16), "16:9": (16, 9), "自定义": "custom"}
@@ -154,6 +156,9 @@ def render_ui():
   st.title("智能扩图", anchor=False)
   state = st.session_state
   job = state.get("exp_job")
+  guest = trial.is_guest()
+  banner = trial.Banner("expand")
+  locked = banner.reason
 
   col_left, col_right = st.columns(2)
   with col_right:
@@ -168,13 +173,21 @@ def render_ui():
     else:
       pad = st.slider("扩展幅度", min_value=10, max_value=100, value=40, step=5, format="%d%%") / 100
     anchor = st.segmented_control("原图位置", ANCHORS, default="居中", key="exp_anchor") or "居中"
-    gen_num = st.slider("生成数量", min_value=1, max_value=4, value=1)
+    if guest:
+      gen_num = 1
+      st.caption("免费体验生成 1 张")
+    else:
+      gen_num = st.slider("生成数量", min_value=1, max_value=4, value=1)
 
   with col_left:
     uploaded = st.file_uploader(
         "图片", type=["jpg", "jpeg", "png", "webp"], label_visibility="collapsed"
     )
     canvas = image = None
+    files_error = trial.check_files([(uploaded.name, uploaded.getvalue())]) if guest and uploaded else ""
+    if files_error:
+      st.error(files_error)
+      uploaded = None
     if uploaded:
       data, filename, ow, oh = prepare_image(uploaded.getvalue(), uploaded.name)
       image = Image.open(io.BytesIO(data))
@@ -188,10 +201,16 @@ def render_ui():
   no_expand = canvas and canvas["bg_w"] == image.width and canvas["bg_h"] == image.height
   with col_right:
     start = st.button("生成", type="primary", width="stretch",
-                      disabled=not uploaded or bool(job) or bool(no_expand))
+                      disabled=not uploaded or bool(job) or bool(no_expand) or bool(locked))
 
+  trial_id = None
+  if start and guest:
+    trial_id = trial.claim("expand")
+    banner.refresh()
+    start = bool(trial_id)
   if start:
     job = {
+        "trial": trial_id,
         "file": data, "filename": filename, "record": None,
         "params": {**canvas, "orig_w": ow, "orig_h": oh, "generated_num": int(gen_num)},
     }
@@ -209,15 +228,22 @@ def render_ui():
       state.pop("exp_job", None)
       status.update(label=f"扩图完成 · {state['exp_timing']}", state="complete", expanded=False)
     except LoginRequired:
-      status.update(label="需要邮箱验证码才能登录宝尊", state="running")
+      if guest:
+        _guest_failed(state, job, status, banner)
+      else:
+        status.update(label="需要邮箱验证码才能登录宝尊", state="running")
     except Exception as e:
+      if guest:
+        print(f"[扩图] 访客体验失败：{e}")
+        _guest_failed(state, job, status, banner)
       state.pop("exp_job", None)
       done = format_timing(job.get("timing", {}))
-      status.update(label=f"扩图失败：{e}" + (f"（{done}）" if done else ""), state="error")
+      if not guest:
+        status.update(label=f"扩图失败：{e}" + (f"（{done}）" if done else ""), state="error")
 
   # ---- 人工验证码（自动读取邮箱超时时）----
   api = get_api()
-  if api.pending:
+  if api.pending and not guest:
     code = st.text_input("邮箱验证码", max_chars=6, key="exp_otp")
     if st.button("继续", type="primary", key="exp_otp_submit"):
       code = (code or "").strip()
@@ -240,3 +266,11 @@ def render_ui():
     for col, url in zip(st.columns(len(urls)), urls):
       col.image(url, width="stretch")
       col.link_button("下载", url, width="stretch")
+
+
+def _guest_failed(state, job, status, banner):
+  """访客体验失败：退还次数，不显示内部报错"""
+  state.pop("exp_job", None)
+  trial.refund(job.get("trial"))
+  banner.refresh()
+  status.update(label="扩图失败，本次体验未扣除，请稍后重试", state="error")

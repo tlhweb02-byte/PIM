@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn
+from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 
@@ -14,19 +14,19 @@ st.html(Path(__file__).parent / "assets" / "motion.css")
 auth.sync_cookie()
 user = auth.current_user()
 
-# 未登录：除 /vpn 外，任何网址都只显示登录 / 注册页；保留原网址，登录后直接进入要访问的页面
+# 未登录的访客可以浏览首页、每项工具免费体验一次（modules/trial.py）；
+# 品牌字体、数据统计、账号、/pc 仍要登录：保留原网址，登录后直接进入
 # /vpn 不需要网站账号，只凭口令进入；没有配置口令时仍然要登录，避免内容公开
-PAGE_PATHS = ["home", "excel", "compress", "expand", "dam", "fonts", "stats", "account", "pc", "vpn"]
-if not user:
-  public = {"vpn"} if mod_vpn.is_public() else set()
-  st.navigation([st.Page(mod_vpn.render_ui, title="VPN 订阅", icon=":material/vpn_key:", url_path=p) if p in public
-                 else st.Page(auth.render_login, title="登录", icon=":material/login:", url_path=p,
-                              default=(p == "home"))
-                 for p in PAGE_PATHS], position="hidden").run()
-  st.stop()
+if user:
+  # 有人登录网站后就在后台预热宝尊 DAM（换凭据、保持连接），不等到打开素材生成页才现场登录
+  mod_baozun_dam.get_dam_api()
+else:
+  trial.sync_cookie()
 
-# 有人登录网站后就在后台预热宝尊 DAM（换凭据、保持连接），不等到打开素材生成页才现场登录
-mod_baozun_dam.get_dam_api()
+
+def members_only(render):
+  return render if user else auth.render_login
+
 
 # 每个页面有独立网址，可直接访问，例如 /compress
 tools = [
@@ -34,8 +34,8 @@ tools = [
     st.Page(mod_05_compress.render_ui, title="图片压缩", icon=":material/compress:", url_path="compress"),
     st.Page(mod_baozun_expand.render_ui, title="智能扩图", icon=":material/open_in_full:", url_path="expand"),
     st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/photo_library:", url_path="dam"),
-    st.Page(mod_fonts.render_ui, title="品牌字体", icon=":material/font_download:", url_path="fonts"),
-    st.Page(mod_stats.render_ui, title="数据统计", icon=":material/bar_chart:", url_path="stats"),
+    st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/font_download:", url_path="fonts"),
+    st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats"),
 ]
 
 
@@ -44,10 +44,12 @@ def home():
 
 
 # 设备开关只能直接访问 /pc，不在顶部导航显示
-pc = st.Page(mod_pc.render_ui, title="电脑远程开关机", icon=":material/power_settings_new:", url_path="pc", visibility="hidden")
+pc = st.Page(members_only(mod_pc.render_ui), title="电脑远程开关机", icon=":material/power_settings_new:", url_path="pc", visibility="hidden")
 # VPN 订阅同样只能直接访问 /vpn
-vpn = st.Page(mod_vpn.render_ui, title="VPN 订阅", icon=":material/vpn_key:", url_path="vpn", visibility="hidden")
-account = st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
+vpn_render = mod_vpn.render_ui if mod_vpn.is_public() else members_only(mod_vpn.render_ui)
+vpn = st.Page(vpn_render, title="VPN 订阅", icon=":material/vpn_key:", url_path="vpn", visibility="hidden")
+account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
+           if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
 pages = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), *tools, account, pc, vpn]
 st.navigation(pages, position="top").run()

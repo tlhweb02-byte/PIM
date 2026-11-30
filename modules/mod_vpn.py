@@ -38,7 +38,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit, urlunsplit
 import pandas as pd
 import streamlit as st
 
-from modules import vpn_split
+from modules import trial, vpn_split
 
 try:
     import qrcode
@@ -130,14 +130,6 @@ def check_token(token, password, now=None):
 
 def cookie_string(token):
     return f"{COOKIE}={token}; path=/; max-age={UNLOCK_DAYS * 86400}; SameSite=Lax; Secure"
-
-
-def _client_ip():
-    # X-Real-IP 由 nginx 用真实来源地址覆盖，访问者伪造不了
-    try:
-        return st.context.headers.get("X-Real-IP") or "unknown"
-    except Exception:
-        return "unknown"
 
 
 def _saved_token():
@@ -303,7 +295,7 @@ def _unlocked(password):
         with st.form("vpn-login", border=False):
             pw = st.text_input("访问口令", type="password", placeholder="输入口令")
             if st.form_submit_button("进入", type="primary"):
-                err = try_password(pw, password, _client_ip())
+                err = try_password(pw, password, trial.client_ip())
                 if not err:
                     st.session_state.vpn_unlocked = True
                     st.session_state.vpn_cookie_op = make_token(password)
