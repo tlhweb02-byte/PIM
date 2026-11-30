@@ -40,7 +40,7 @@
 
   const bar = $("#bar"), dock = $("#dock"), links = $$("a", dock), pill = $(".pillbg", dock);
   const marks = links.map((a) => $(a.hash));
-  let cur = -1;
+  let cur = -1, lock = -1; // lock：跳转途中，导航直接停在目标章节
   function frame() {
     cx += (mx - cx) * .07; cy += (my - cy) * .07;
     const de = document.documentElement, y = scrollY;
@@ -48,6 +48,7 @@
     // 当前章节（品牌封面是 sticky，用所在章节的位置判断）
     let n = 0;
     marks.forEach((m, i) => { const r = (m.classList.contains("brand") ? m.parentElement : m).getBoundingClientRect(); if (r.top < H * .45) n = i; });
+    if (lock >= 0) n = lock;
     if (n !== cur) {
       cur = n; links.forEach((a, i) => a.classList.toggle("on", i === n));
       const a = links[n]; pill.style.left = a.offsetLeft + "px"; pill.style.width = a.offsetWidth + "px";
@@ -76,14 +77,50 @@
   }
   requestAnimationFrame(frame);
 
-  // 导航：跳到品牌章节时定位到章节顶部（sticky 元素自身的位置不可靠）
+  // 导航跳转：近处平缓滚动；隔得远就盖上章节名再淡出到目标页，中间内容不会一闪而过。
+  // 系统开了「减少动态效果」时一律用淡入淡出（只变透明度），也不瞬间跳
+  const veil = $("#veil"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let trip = 0; // 每次跳转加 1，连续点击时只认最后一次
+  const stop = () => { trip++; lock = -1; veil.classList.remove("on"); };
+  // 用户自己滚动时，中断正在进行的平缓滚动，不跟用户抢
+  ["wheel", "touchstart"].forEach((ev) => addEventListener(ev, () => { if (lock >= 0 && !veil.classList.contains("on")) stop(); }, { passive: true }));
+  const topOf = (el) => Math.min(el.getBoundingClientRect().top + scrollY, document.documentElement.scrollHeight - H);
+  const jump = (y) => scrollTo({ top: y, behavior: "instant" });
+  async function travel(t, hash) {
+    const el = t.classList.contains("brand") ? t.parentElement : t; // sticky 元素自身的位置不可靠
+    const me = ++trip, from = scrollY, dist = topOf(el) - from;
+    history.replaceState(null, "", hash);
+    lock = marks.indexOf(t);
+    if (!calm && Math.abs(dist) <= H * 1.6 && !veil.classList.contains("on")) {
+      const t0 = performance.now(), dur = 900 + 300 * Math.abs(dist) / H;
+      const step = (now) => {
+        if (me !== trip) return;
+        const k = clamp((now - t0) / dur, 0, 1), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2;
+        jump(from + dist * e);
+        if (k < 1) requestAnimationFrame(step); else lock = -1;
+      };
+      requestAnimationFrame(step); return;
+    }
+    $("b", veil).textContent = t.dataset.title || "";
+    veil.classList.add("on");
+    veil.offsetWidth; // 让淡入立即开始
+    // 等遮罩真正盖满再跳（卡顿时淡入会变慢，不能只数时间），最多等 4 秒
+    await Promise.race([Promise.all(veil.getAnimations().map((x) => x.finished.catch(() => {}))), wait(4000)]);
+    if (me !== trip) return;
+    await wait(120); if (me !== trip) return;
+    jump(topOf(el));
+    // 等目标页首图加载好再揭开，最多等 1.2 秒
+    const im = $("img", t);
+    if (im) { im.loading = "eager"; await Promise.race([im.decode().catch(() => {}), wait(1200)]); }
+    await wait(260); if (me !== trip) return;
+    jump(topOf(el));
+    veil.classList.remove("on");
+    await wait(700); if (me === trip) lock = -1;
+  }
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]'); if (!a) return;
     const t = $(a.hash); if (!t) return;
-    e.preventDefault();
-    const el = t.classList.contains("brand") ? t.parentElement : t;
-    scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: calm ? "auto" : "smooth" });
-    history.replaceState(null, "", a.hash);
+    e.preventDefault(); travel(t, a.hash);
   });
   // 往下滚时收起导航，往上滚时出现
   let last = scrollY, acc = 0;
