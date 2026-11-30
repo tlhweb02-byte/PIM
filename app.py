@@ -9,9 +9,6 @@ from modules.baozun_dam import app as mod_baozun_dam
 st.set_page_config(page_title="作图自动化中台", page_icon="assets/logo.svg", layout="wide")
 st.logo("assets/logo-wide.svg", size="large")
 st.html(Path(__file__).parent / "assets" / "motion.css")
-# Streamlit 自带的「Page not found」弹窗换成中文
-st.html(f"<script>{(Path(__file__).parent / 'assets' / 'zh-dialog.js').read_text(encoding='utf-8')}</script>",
-        unsafe_allow_javascript=True)
 
 # 登录 / 退出时把令牌写进浏览器 Cookie
 auth.sync_cookie()

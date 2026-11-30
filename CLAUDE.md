@@ -104,7 +104,8 @@
   - 复制框是自己用 `execCommand("copy")` 写的：这是当初网站只有 HTTP、浏览器没有 `navigator.clipboard` 时的方案。现已配 HTTPS，`navigator.clipboard` 可用，但这个自写复制框仍正常工作，保留。
 - 「图片生成」页面已经下架，不在导航里（`modules/baozun_expand/generate_app.py` 还保留着）。
 
-- 网址不存在时 Streamlit 自带的「Page not found」弹窗由 `assets/zh-dialog.js` 换成中文（前端写死、没有配置项）。升级 Streamlit 后要看一下原文是否变了。
+- **页面上不出现 Streamlit 字样**（用户要求）：`tools/brand_frontend.py` 在 `pim.service` 启动前（`/etc/systemd/system/pim.service.d/brand.conf` 的 `ExecStartPre`）改写 Streamlit 的 `static/index.html` 和 `favicon.png`：标题、图标、语言、隐藏右上角运行状态、写入 `assets/zh-dialog.js`（「Page not found」、断线、报错框换成中文）。升级后会自动重做；升级后跑 `test_brand`，并看一下英文原文是否变了。源码里的 Apache 2.0 版权声明按许可证保留。
+- 页面报错不给访客看细节（`showErrorDetails = "none"`），排查看 `journalctl -u pim`。
 
 ## 已知问题 / 待办
 

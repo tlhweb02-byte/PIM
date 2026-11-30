@@ -7,6 +7,9 @@ gatherUsageStats = false
 
 [client]
 toolbarMode = "minimal"
+# 页面出错时不给访客看代码和路径，完整报错在 journalctl -u pim
+showErrorDetails = "none"
+showErrorLinks = false
 
 [theme]
 base = "light"
