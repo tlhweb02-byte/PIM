@@ -8,7 +8,7 @@
 
 - 服务器：香港 VPS（RAKsmart），Ubuntu 22.04，2 核、1.9G 内存。SSH 端口 27508，用户 `root`。
 - 代码目录：`/opt/pim`，属主 `tlhweb`。服务以 `tlhweb` 用户运行，git 命令也要用这个用户：`sudo -u tlhweb git ...`。
-- 服务：systemd `pim.service` → `streamlit run app.py`，只监听 `127.0.0.1:8501`；nginx 在 80 端口反向代理到它，只有 HTTP，没有 HTTPS。
+- 服务：systemd `pim.service` → `streamlit run app.py`，只监听 `127.0.0.1:8501`；nginx 反向代理到它，已配 HTTPS（见下文「HTTPS / 证书」一节）。
 - Python 虚拟环境：`/opt/pim/.venv`。
 
 ## 改代码的规矩
@@ -77,6 +77,14 @@
 - 路由器端（`xiaomi-be6500pro`）：Tailscale 发布了宝尊的 3 个 `/32` 路由（已在 Tailscale 后台批准），防火墙放行规则由 `/data/tailscale/fw_ts.sh` 在开机时加载。
 - **根治办法是换成带 CN2 GIA 或大陆优化线路的香港服务器**，到上海约 30ms，基本不丢包。
 
+## HTTPS / 证书（服务器系统层，不在代码仓库里）
+
+- 域名 `rako.im`（含 `www.rako.im`）已解析到本机公网 IP `107.149.102.74`（A 记录），未套 CDN，直连 nginx。
+- 证书用 **Let's Encrypt**，由 **certbot（nginx 插件）** 签发和部署：`certbot --nginx -d rako.im -d www.rako.im`。证书路径 `/etc/letsencrypt/live/rako.im/`。
+- nginx 配置 `/etc/nginx/sites-available/pim`：443 块由 certbot 写入（含 Streamlit 的 websocket 代理头，`X-Forwarded-Proto $scheme` 让 Streamlit 识别为 https、走 wss）；80 块对 `rako.im`/`www.rako.im` 返回 301 跳转到 https，其它 Host（含裸 IP 访问）返回 404。
+- **自动续期**：`certbot.timer`（systemd）每天检查，临近到期自动续并 reload nginx，无需手动干预。手动验证续期：`certbot renew --dry-run`。
+- 改 nginx 配置前先备份（已有 `pim.bak-https-*`）；`nginx -t` 通过再 `systemctl reload nginx`（reload 不断连接，比 restart 温和）。
+
 ## 其他页面
 
 - 顶部导航：首页、表格转化、图片压缩、智能扩图、素材生成、品牌字体、数据统计、账号页（显示用户名）。`/pc`（电脑远程开关机）是隐藏页面，只能直接输入网址访问。
@@ -86,12 +94,11 @@
   - 页面左侧竖排导航切换三部分：01 订阅开关 / 02 订阅链接 / 03 合租分摊，选中项写进网址 `?tab=switch|links|split`。`[vpn]` 里设了 `password` 时要先输口令。
   - 03 合租分摊（`modules/vpn_split.py`）由用户提供的「合租分摊计算器.html」移植，与原网页 JS 对照 301 组随机数据结果一致。数据存 `data/vpn_split.json`（不入库），页面上点「保存并计算」写入；表格控件的 key 带 `rev`，每次保存后换新，避免 data_editor 的旧编辑记录叠加到新数据上。
   - 测试：`test_vpn`、`test_vpn_split`（离线，页面测试把合租数据换成临时文件）。
-  - 网站只有 HTTP，浏览器没有 `navigator.clipboard`，Streamlit 代码框的复制按钮不显示，所以复制框是自己用 `execCommand("copy")` 写的。
+  - 复制框是自己用 `execCommand("copy")` 写的：这是当初网站只有 HTTP、浏览器没有 `navigator.clipboard` 时的方案。现已配 HTTPS，`navigator.clipboard` 可用，但这个自写复制框仍正常工作，保留。
 - 「图片生成」页面已经下架，不在导航里（`modules/baozun_expand/generate_app.py` 还保留着）。
 
 ## 已知问题 / 待办
 
-- 网站只有 HTTP，登录时密码是明文传输。有域名后应该配 HTTPS。
 - 生成的图片字节保存在每个页面会话的内存里，多人同时出大图时可能内存紧张。
 - 参考图在每次页面重跑时都会重新压缩，上传多张时页面会变慢。
 - `curl_cffi` 没有安装，Scrapling 的 Chrome TLS 伪装没有生效，宝尊会话实际使用的是普通 `requests`。
