@@ -43,7 +43,7 @@ vpn_render = mod_vpn.render_ui if mod_vpn.is_public() else members_only(mod_vpn.
 vpn = st.Page(vpn_render, title="VPN 订阅", icon=":material/vpn_key:", url_path="vpn")
 
 # AI 服务是对外的介绍页，不需要登录
-ai = st.Page(mod_ai.render_ui, title="AI 服务", icon=":material/support_agent:", url_path="ai")
+ai = st.Page(mod_ai.render_ui, title="AI 服务", icon=":material/auto_awesome:", url_path="ai")
 # 检测类页面全部在访客浏览器里完成，不需要登录；网址区分大小写，小写 /claude 也能打开同一页
 claude = st.Page(mod_claude.render_ui, title="Claude 检测", icon=":material/network_check:", url_path="Claude")
 claude_lower = st.Page(mod_claude.render_ui, title="Claude 检测", icon=":material/network_check:", url_path="claude", visibility="hidden")
