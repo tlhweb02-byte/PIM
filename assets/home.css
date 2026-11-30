@@ -10,8 +10,10 @@
   justify-content: center;
   gap: 0.75rem;
 }
-.st-key-home-sec-0 h1 { font-size: clamp(2.6rem, 5vw, 4.25rem) !important; letter-spacing: -0.035em; line-height: 1.05; }
+.st-key-home-sec-1 h1 { font-size: clamp(2.6rem, 5vw, 4.25rem) !important; letter-spacing: -0.035em; line-height: 1.05; }
 [class*="st-key-home-sec-"] h2 { font-size: clamp(1.9rem, 3.2vw, 2.75rem) !important; letter-spacing: -0.03em; }
+/* 第一屏（AI 服务）标题与网站标题同样大 */
+.st-key-home-sec-0 h2 { font-size: clamp(2.6rem, 5vw, 4.25rem) !important; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
 [class*="st-key-home-sec-"] p { font-size: 1.05rem; color: #52525B; }
 [class*="st-key-home-sec-"] [data-testid="stPageLink"] a { padding-left: 0; }
 

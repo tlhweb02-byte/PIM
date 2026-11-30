@@ -47,7 +47,7 @@
     return pts;
   }
 
-  function raccoon() { // 首屏：浣熊 Logo
+  function raccoon() { // 网站标题屏（第二屏）：浣熊 Logo
     const W = 480, H = Math.round(W * 568 / 704);
     return sampleMask(W, H, (g) => {
       g.scale(W / 704, H / 568);
@@ -148,10 +148,10 @@
     return pts;
   }
 
-  // 顺序与首页章节一致（modules/mod_home.py 的 SECTIONS，前面多一个首屏浣熊 Logo）
-  const SHAPES = [raccoon(), chat(), grid(), sphere(), ring(), photo(), glyphs(), bars()];
+  // 顺序与首页章节一致（modules/mod_home.py 的 SECTIONS，第二个是网站标题屏的浣熊 Logo）
+  const SHAPES = [chat(), raccoon(), grid(), sphere(), ring(), photo(), glyphs(), bars()];
   // 每个章节的视角 [绕 X, 绕 Y]
-  const VIEWS = [[0.12, -0.2], [0.12, -0.28], [0.5, 0.3], [0.25, 0.0], [0.15, 0.45], [0.18, 0.35], [0.1, -0.3], [0.2, -0.45]];
+  const VIEWS = [[0.12, -0.28], [0.12, -0.2], [0.5, 0.3], [0.25, 0.0], [0.15, 0.45], [0.18, 0.35], [0.1, -0.3], [0.2, -0.45]];
 
   const P = Array.from({ length: N }, (_, i) => {
     const s = SHAPES[0][i];
