@@ -1,12 +1,28 @@
 /* 龙辉作品集（/cv）。尺寸按 Figma 1920 画板：--u 等于画板上的 1px，随窗口等比缩放 */
-/* 标题和数字用的字体：Noto Sans SC Bold 子集（SIL OFL），只含页面上用到的字；改了标题文字要重新取子集 */
-@font-face{font-family:"LH Title";src:url(/cv/font/title.woff2?v=e029d6) format("woff2");font-weight:500 900;font-display:swap}
-:root{--u:min(100vw/1920,1px);--blue:#2c72fd;--or:#fdba38;--ink:#1c1c1e;--mut:rgba(60,60,67,.8);--str:#3c3c43;--bg:#fafbfd;--sky:linear-gradient(180deg,#ebeff6,#f9fbff);--ease:cubic-bezier(.2,.8,.2,1);--pad:calc(100*var(--u));--r:calc(48*var(--u));--num:"LH Title","PingFang SC","Microsoft YaHei",-apple-system,system-ui,"Segoe UI",Roboto,Arial,sans-serif;--blue2:#1f66f0;--gold:#a26500;
+/* 字体：按设计稿还原，开源字体（SIL OFL）取子集，授权见 font/OFL.txt。改了文字要重新取子集。
+   苹方、SF Pro 是苹果专有字体，不能放到网站上：苹果设备用本机的，其他设备用最接近的思源黑体 / Inter / Mona Sans */
+/*FONTFACE*/
+@font-face{font-family:"LH Ext";src:url(/cv/font/ext-600.woff2?v=61371a) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"LH Ext";src:url(/cv/font/ext-800.woff2?v=4e8650) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"LH Ext";src:url(/cv/font/ext-900.woff2?v=ba5cc7) format("woff2");font-weight:900;font-display:swap}
+@font-face{font-family:"LH Wide";src:url(/cv/font/wide-700.woff2?v=d3aa88) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"LH Wide";src:url(/cv/font/wide-900.woff2?v=149f5a) format("woff2");font-weight:900;font-display:swap}
+@font-face{font-family:"LH Exp";src:url(/cv/font/exp.woff2?v=303bc9) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"LH Num";src:url(/cv/font/num.woff2?v=ac3019) format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:"LH Oswald";src:url(/cv/font/osw.woff2?v=de160c) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"LH Fira";src:url(/cv/font/fira.woff2?v=468681) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"LH Han";src:url(/cv/font/han-400.woff2?v=f91cc7) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"LH Han";src:url(/cv/font/han-500.woff2?v=ffb7fa) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"LH Han";src:url(/cv/font/han-700.woff2?v=497f00) format("woff2");font-weight:600 800;font-display:swap}
+@font-face{font-family:"LH Han";src:url(/cv/font/heavy.woff2?v=c8c11c) format("woff2");font-weight:900;font-display:swap}
+@font-face{font-family:"LH Heavy";src:url(/cv/font/heavy.woff2?v=c8c11c) format("woff2");font-weight:900;font-display:swap}
+@font-face{font-family:"LH HeavyC";src:url(/cv/font/heavy.woff2?v=c8c11c) format("woff2");font-weight:900;font-display:swap;unicode-range:U+2E80-FFEF}
+:root{--u:min(100vw/1920,1px);--blue:#2c72fd;--or:#fdba38;--ink:#1c1c1e;--mut:rgba(60,60,67,.8);--str:#3c3c43;--bg:#fafbfd;--sky:linear-gradient(180deg,#ebeff6,#f9fbff);--ease:cubic-bezier(.2,.8,.2,1);--pad:calc(100*var(--u));--r:calc(48*var(--u));--han:"PingFang SC","LH Han","HarmonyOS Sans SC","MiSans","Microsoft YaHei",-apple-system,system-ui,sans-serif;--heavy:"LH Heavy",var(--han);--ext:"LH Ext",var(--han);--wide:"LH Wide",var(--han);--exp:"LH Exp",var(--han);--sf:-apple-system,BlinkMacSystemFont,"LH Num",var(--han);--num:var(--ext);--blue2:#1f66f0;--gold:#a26500;
 /* 字号共 8 级：标注 / 辅助 / 正文 / 小标题 / 卡片标题 / 页标题 / 数字 / 转场 */
 --fs-xs:clamp(12px,calc(19*var(--u)),18px);--fs-sm:clamp(13px,calc(24*var(--u)),20px);--fs-md:clamp(15px,calc(27*var(--u)),22px);--fs-lg:clamp(17px,calc(34*var(--u)),34px);--fs-xl:clamp(24px,calc(50*var(--u)),44px);--fs-2xl:clamp(28px,calc(62*var(--u)),62px);--fs-num:clamp(36px,calc(80*var(--u)),84px);--fs-veil:clamp(34px,5vw,84px);color-scheme:light}
 *{box-sizing:border-box;margin:0}
 html{-webkit-text-size-adjust:100%}
-body{font-family:"PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",-apple-system,system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow-x:clip;-webkit-font-smoothing:antialiased;line-height:1.5}
+body{font-family:var(--han);color:var(--ink);background:var(--bg);overflow-x:clip;-webkit-font-smoothing:antialiased;line-height:1.5}
 img{display:block;max-width:100%;height:auto}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
 a{color:inherit;text-decoration:none}ul,ol{list-style:none;padding:0}hr{border:0;border-top:1px solid rgba(60,60,67,.15)}
@@ -29,12 +45,10 @@ section[id]{scroll-margin-top:0}
 .arr{width:.9em;height:.9em;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .nums{display:flex;gap:calc(60*var(--u));flex-wrap:wrap}
 .num span{display:block;font-size:var(--fs-sm);color:var(--mut)}
-.num b{display:flex;align-items:baseline;gap:.08em;font-size:var(--fs-num);line-height:1.15;font-weight:900;letter-spacing:-.02em;color:var(--ac,var(--gold));font-family:var(--num);font-variant-numeric:tabular-nums}
+.num b{display:flex;align-items:baseline;gap:.08em;font-size:var(--fs-num);line-height:1.15;font-weight:900;letter-spacing:-.02em;color:var(--ac,var(--gold));font-family:var(--sf);font-variant-numeric:tabular-nums}
 .num em,em[data-count]{font-style:normal}.num small{font-size:.48em}
 .tri{width:.52em;height:.52em;fill:var(--or);align-self:center;margin-left:.15em}.tri.down{rotate:180deg}.tri.pre{margin:0 .1em 0 0}
 .js .tri{animation:nudge 1.8s ease-in-out infinite}@keyframes nudge{50%{translate:0 -14%}}.js .tri.down{animation-name:nudged}@keyframes nudged{50%{translate:0 14%}}
-/* 文字标题、数字统一用同一款粗体，和图片美术字的分量一致 */
-h2,h3,h4,.num b,.stats b,.part-no,.so b,.hot b,.olds b,.why b,.contact b,.tagh,.pills,.res-t b,.no,#veil b,.gt,.icard b{font-family:var(--num);font-weight:700}
 /* ---- 出现动画 ---- */
 .js .rv{opacity:0;translate:0 44px;transition:opacity .9s var(--ease) calc(var(--d,0)*.11s),translate .9s var(--ease) calc(var(--d,0)*.11s)}
 .js .rv.in{opacity:1;translate:0 0}
@@ -140,7 +154,7 @@ h2,h3,h4,.num b,.stats b,.part-no,.so b,.hot b,.olds b,.why b,.contact b,.tagh,.
 .brand h2{font-size:var(--fs-2xl);line-height:1.1;white-space:nowrap}
 .brand p{font-size:var(--fs-md);margin-top:1.1em}
 .stats{display:grid;grid-template-columns:repeat(2,max-content);gap:calc(26*var(--u)) calc(90*var(--u));width:max-content;min-width:calc(540*var(--u));padding:calc(28*var(--u)) 0;margin:calc(36*var(--u)) 0 calc(48*var(--u));border-block:1px solid color-mix(in srgb,currentColor 40%,transparent)}
-.stats span{display:block;font-size:var(--fs-xs);opacity:.92}.stats b{display:block;font-weight:800;font-size:var(--fs-xl);line-height:1.15;font-variant-numeric:tabular-nums}.stats small{font-size:.56em;font-weight:700;margin-left:.06em}
+.stats span{display:block;font-size:var(--fs-xs);opacity:.92}.stats b{display:block;font-weight:700;font-size:var(--fs-xl);line-height:1.15;font-variant-numeric:tabular-nums}.stats small{font-size:.56em;font-weight:700;margin-left:.06em}
 .brand .note{font-size:var(--fs-xs);opacity:.92;margin-top:.9em}.fans sup{font-size:.8em;line-height:1}
 /* ---- 版块衔接 ----
    同色系：首尾都落在同一个底色上，看不出接缝；
@@ -165,7 +179,7 @@ main>.chapter{margin-top:calc(-1*var(--r))}
 .pat{-webkit-mask:linear-gradient(transparent,#000 26% 74%,transparent);mask:linear-gradient(transparent,#000 26% 74%,transparent);position:absolute;inset:0;pointer-events:none;opacity:.55;max-width:none!important}.pat img{width:100%;height:100%;object-fit:cover}
 .part .pat{left:40%;right:-10%}.part.blue .pat{left:-10%}
 .part-no{position:absolute;left:0;top:calc(76*var(--u));padding:calc(24*var(--u)) calc(40*var(--u));font-weight:900;font-size:var(--fs-xl);line-height:1;color:#4a3200;display:flex;gap:.6em;align-items:center;background:linear-gradient(120deg,#ffdc99,#fdba38);border-radius:0 calc(20*var(--u)) calc(20*var(--u)) 0;font-stretch:expanded}
-.blue .part-no{color:#fff;background:linear-gradient(120deg,#5f88d8,#2f5fc4)}
+.blue .part-no{color:#fff;background:linear-gradient(120deg,#4a74c8,#2f5fc4)}
 .en{position:absolute;right:calc(100*var(--u));top:calc(100*var(--u));text-align:right;text-transform:uppercase;font-size:var(--fs-sm);font-stretch:expanded}
 .spin{position:absolute;left:50%;top:48%;width:calc(567*var(--u));min-width:240px;translate:-50% -50%;filter:drop-shadow(0 30px 40px rgba(90,70,20,.2));will-change:transform}.spin img{width:100%}
 .part-b{position:absolute;left:var(--pad);right:var(--pad);bottom:calc(96*var(--u));display:flex;justify-content:space-between;align-items:flex-end}
@@ -395,5 +409,21 @@ main>.chapter{margin-top:calc(-1*var(--r))}
 .story{padding-inline:calc(200*var(--u) + var(--side))}
 .bye{padding-inline:calc(120*var(--u) + var(--side)) var(--pad)}.bye>div:first-child>.label{left:calc(80*var(--u) + var(--side))}
 }
+/* ---- 字体：逐段对应设计稿 ---- */
+.brand h2,.rev h3,.jobs h4,.feat>span,.cover-bot span:first-child{font-family:var(--heavy);font-weight:900}
+.so.b>b{font-family:"LH HeavyC",-apple-system,BlinkMacSystemFont,"LH Num",var(--han);font-weight:900}
+.g4 h4,.res-t h4,.step h4{font-family:var(--ext);font-weight:800}
+.icard>i,#veil b{font-family:var(--ext);font-weight:900}
+.cv .tagh,.qrs figcaption,.icard b{font-family:var(--ext);font-weight:600}
+.gt,.why b{font-family:var(--wide);font-weight:900}.pills span{font-family:var(--wide);font-weight:700}
+.label,.cv aside h2 small{font-family:var(--exp);font-weight:650}.en{font-family:var(--exp);font-weight:400}.part-no,.no{font-family:var(--exp);font-weight:900}
+.num b,.res-t b{font-family:var(--sf);font-weight:900}.contact b{font-family:var(--sf);font-weight:600}
+.cv aside h2,.brand p,.stats span,.stats b,.sign,.olds b,.side h4,.why span{font-weight:700}
+.tagh,.bgp h4,.sum h4{font-weight:600}
+.jobs p,.cv dl,.cover-top p,.cover-bot,.tags li,.balls,.tabs button,.badge,.olds span,.hot b,.rev-t>p,.rb618 p,.contact small,.bgp .body strong{font-weight:500}
+.brand .note{font-weight:700}
+@media (max-width:820px){.label{letter-spacing:-.025em}.part-no{font-size:var(--fs-lg)}.en{letter-spacing:-.02em}}
+@media (max-width:480px){.gt{font-size:min(28px,6.6vw);letter-spacing:-.02em}.why{padding-inline:8px}.why b{font-size:min(13px,3.2vw);letter-spacing:-.03em;white-space:nowrap}}
+.osw{font-family:"LH Oswald",var(--han);font-weight:400}.mono{font-family:"LH Fira",var(--han)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}#veil{transition:opacity .7s ease,visibility 0s .7s!important}#veil.on{transition:opacity .55s ease!important}#veil b{translate:none}.js .rv,.js .wipe>img,.js .clip>img,.js .sig,.js .col,.js .icons .ico,.js .skel i,.js .arrow .main{opacity:1;translate:none;scale:none;clip-path:none}}
 @media print{.dock,.bar,#lb,#toast{display:none}.brand{position:relative!important}}
