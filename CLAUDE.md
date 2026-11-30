@@ -92,7 +92,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、素材生成、智能扩图、图片压缩、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、素材生成、智能扩图、图片压缩、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、AI 服务 `/ai`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
@@ -104,6 +104,7 @@
   - 03 合租分摊（`modules/vpn_split.py`）由用户提供的「合租分摊计算器.html」移植，与原网页 JS 对照 301 组随机数据结果一致。数据存 `data/vpn_split.json`（不入库），页面上点「保存并计算」写入；表格控件的 key 带 `rev`，每次保存后换新，避免 data_editor 的旧编辑记录叠加到新数据上。
   - 测试：`test_vpn`、`test_vpn_split`（离线，页面测试把合租数据换成临时文件）。
   - 复制框是自己用 `execCommand("copy")` 写的：这是当初网站只有 HTTP、浏览器没有 `navigator.clipboard` 时的方案。现已配 HTTPS，`navigator.clipboard` 可用，但这个自写复制框仍正常工作，保留。
+- `/ai`（AI 服务，`modules/mod_ai.py` + `assets/ai.css`）：对外的远程配置服务介绍页，不需要登录；套餐价格、电话（微信同号）、退款约定都在文件顶部的常量里。文案是自己写的，参考过 aiip.si/service 的套餐结构，不要照搬它的原文；价格按它的 50% 定，不显示划线原价。
 - 「图片生成」页面已经下架，不在导航里（`modules/baozun_expand/generate_app.py` 还保留着）。
 
 - **页面上不出现 Streamlit 字样**（用户要求）：`tools/brand_frontend.py` 在 `pim.service` 启动前（`/etc/systemd/system/pim.service.d/brand.conf` 的 `ExecStartPre`）改写 Streamlit 的 `static/index.html` 和 `favicon.png`：标题、图标、语言、隐藏右上角运行状态、写入 `assets/zh-dialog.js`（「Page not found」、断线、报错框换成中文）。升级后会自动重做；升级后跑 `test_brand`，并看一下英文原文是否变了。源码里的 Apache 2.0 版权声明按许可证保留。

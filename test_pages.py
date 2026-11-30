@@ -20,6 +20,7 @@ PAGES = {
     "modules.mod_stats": "数据统计",
     "modules.mod_pc": "电脑开关",
     "modules.mod_vpn": "VPN 订阅",
+    "modules.mod_ai": "AI 服务",
 }
 
 

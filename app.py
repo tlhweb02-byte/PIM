@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn
+from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 
@@ -42,6 +42,9 @@ pc = st.Page(mod_pc.render_ui if is_owner else auth.render_login, title="电脑�
 vpn_render = mod_vpn.render_ui if mod_vpn.is_public() else members_only(mod_vpn.render_ui)
 vpn = st.Page(vpn_render, title="VPN 订阅", icon=":material/vpn_key:", url_path="vpn")
 
+# AI 服务是对外的介绍页，不需要登录
+ai = st.Page(mod_ai.render_ui, title="AI 服务", icon=":material/support_agent:", url_path="ai")
+
 
 def home():
   mod_home.render_ui({p.title: p for p in (excel, compress, expand, dam, fonts, stats)})
@@ -51,5 +54,5 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
 main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), dam, expand, compress, account]
-more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
+more = [excel, fonts, stats, *([pc] if is_owner or not user else []), ai, vpn]  # 收进「更多」下拉菜单
 st.navigation({"": main, "更多": more}, position="top").run()
