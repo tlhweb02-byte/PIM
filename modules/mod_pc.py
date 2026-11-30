@@ -56,6 +56,7 @@ except ImportError:  # 未安装时 NAS 唤醒不可用，其余功能照常
 
 API = "https://pt.feiyangkeji.com/api/device/setstate/{token}/{device_id}"
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
+OWNER = "longhui"  # 只有这个网站账号能打开 /pc（在 app.py 里判断）
 LABELS = {"on": "开机", "off": "关机"}
 BEIJING = datetime.timezone(datetime.timedelta(hours=8), "北京时间")
 
@@ -389,7 +390,7 @@ def render_ui():
 
     with st.container(key="pc-hero"):
         st.html('<div class="pc-eyebrow">Devices</div>')
-        st.title("电脑远程开关机", anchor=False)
+        st.title("电脑开关", anchor=False)
         st.write(f"{len(devices) or 0} 台电脑 · 远程开机与关机")
 
     if not devices:

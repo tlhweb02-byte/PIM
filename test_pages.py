@@ -18,7 +18,7 @@ PAGES = {
     "modules.baozun_dam.app": "素材生成",
     "modules.mod_fonts": "品牌字体",
     "modules.mod_stats": "数据统计",
-    "modules.mod_pc": "电脑远程开关机",
+    "modules.mod_pc": "电脑开关",
     "modules.mod_vpn": "VPN 订阅",
 }
 
@@ -56,6 +56,40 @@ class PageTests(unittest.TestCase):
         self.assertEqual(app.title[0].value, "作图自动化中台")
         # 首页每个章节都有标题，并带粒子脚本
         self.assertEqual([h.value for h in app.header], ["表格转化", "图片压缩", "智能扩图", "素材生成", "品牌字体", "数据统计"])
+
+
+class PcAccessTests(unittest.TestCase):
+    """/pc 只有 longhui 能用"""
+
+    def _pc_pages(self, username):
+        user = {"username": username} if username else None
+        script = (
+            "from unittest import mock\n"
+            "import streamlit as st\n"
+            "from modules import auth, mod_pc\n"
+            "from modules.baozun_dam import app as dam\n"
+            "def nav(pages, **kw):\n"
+            "    st.session_state['pc'] = [(p.title, p._page is mod_pc.render_ui, p._visibility)\n"
+            "                              for ps in pages.values() for p in ps if p.url_path == 'pc']\n"
+            "    return mock.Mock()\n"
+            f"with mock.patch.object(auth, 'current_user', return_value={user!r}), \\\n"
+            "     mock.patch.object(dam, 'get_dam_api'), mock.patch.object(st, 'navigation', nav):\n"
+            f"    exec(compile(open({APP!r}, encoding='utf-8').read(), {APP!r}, 'exec'),"
+            f" {{'__file__': {APP!r}, '__name__': '__main__'}})\n"
+        )
+        app = AppTest.from_string(script).run(timeout=30)
+        self.assertEqual(len(app.exception), 0, app.exception)
+        return app.session_state["pc"]
+
+    def test_owner_sees_it(self):
+        self.assertEqual(self._pc_pages("longhui"), [("电脑开关", True, "visible")])
+
+    def test_other_users_have_no_page(self):
+        for name in ("MR WANG", "longhui2", "Longhui", "long hui"):
+            self.assertEqual(self._pc_pages(name), [], name)
+
+    def test_guest_only_gets_login(self):
+        self.assertEqual(self._pc_pages(None), [("电脑开关", False, "hidden")])
 
 
 class FontsPageTests(unittest.TestCase):

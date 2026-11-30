@@ -15,7 +15,7 @@ auth.sync_cookie()
 user = auth.current_user()
 
 # 未登录的访客可以浏览首页、每项工具免费体验一次（modules/trial.py）；
-# 品牌字体、数据统计、账号、/pc 仍要登录：保留原网址，登录后直接进入
+# 品牌字体、数据统计、账号仍要登录：保留原网址，登录后直接进入
 # /vpn 不需要网站账号，只凭口令进入；没有配置口令时仍然要登录，避免内容公开
 if user:
   # 有人登录网站后就在后台预热宝尊 DAM（换凭据、保持连接），不等到打开素材生成页才现场登录
@@ -35,7 +35,10 @@ expand = st.Page(mod_baozun_expand.render_ui, title="智能扩图", icon=":mater
 dam = st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/photo_library:", url_path="dam")
 fonts = st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/font_download:", url_path="fonts")
 stats = st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats")
-pc = st.Page(members_only(mod_pc.render_ui), title="电脑远程开关机", icon=":material/power_settings_new:", url_path="pc")
+# 电脑开关只给站长用：站长在「更多」里能看到；未登录访问 /pc 只显示登录页；其他账号没有这个页面
+is_owner = bool(user) and user["username"] == mod_pc.OWNER
+pc = st.Page(mod_pc.render_ui if is_owner else auth.render_login, title="电脑开关", icon=":material/power_settings_new:",
+             url_path="pc", visibility="visible" if is_owner else "hidden")
 vpn_render = mod_vpn.render_ui if mod_vpn.is_public() else members_only(mod_vpn.render_ui)
 vpn = st.Page(vpn_render, title="VPN 订阅", icon=":material/vpn_key:", url_path="vpn")
 
@@ -48,5 +51,5 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
 main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), dam, expand, compress, account]
-more = [excel, fonts, stats, pc, vpn]  # 收进「更多」下拉菜单
+more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
 st.navigation({"": main, "更多": more}, position="top").run()

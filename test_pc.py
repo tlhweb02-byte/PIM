@@ -203,7 +203,7 @@ class PageTests(unittest.TestCase):
         with mock.patch.object(mod_pc, "set_state", return_value=(True, "ok")) as m:
             app = _app(SECRETS).run(timeout=30)
             self.assertEqual(len(app.exception), 0)
-            self.assertEqual(app.title[0].value, "电脑远程开关机")
+            self.assertEqual(app.title[0].value, "电脑开关")
             self.assertEqual([h.value for h in app.subheader], ["16G 老电脑", "电脑 2", "电脑 3", "电脑 4"])
             # 未配置编号的设备按钮不可用
             self.assertFalse(app.button(key="pc-on-0").disabled)
