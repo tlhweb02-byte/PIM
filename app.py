@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split
+from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 
@@ -33,6 +33,8 @@ excel = st.Page(mod_07_excel.render_ui, title="表格转化", icon=":material/ta
 compress = st.Page(mod_05_compress.render_ui, title="图片压缩", icon=":material/compress:", url_path="compress")
 expand = st.Page(mod_baozun_expand.render_ui, title="智能扩图", icon=":material/open_in_full:", url_path="expand")
 dam = st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/photo_library:", url_path="dam")
+# 插件下载页是公开页，不需要登录
+figma = st.Page(mod_figma.render_ui, title="Figma 插件", icon=":material/extension:", url_path="figma")
 fonts = st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/font_download:", url_path="fonts")
 stats = st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats")
 # 电脑开关只给站长用：站长在「更多」里能看到；未登录访问 /pc 只显示登录页；其他账号没有这个页面
@@ -60,6 +62,6 @@ def home():
 account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
-main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, dam, expand, compress, account]
+main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, dam, figma, expand, compress, account]
 more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn, claude, claude_lower, gpt, split, fingerprint]  # 收进「更多」下拉菜单
 st.navigation({"": main, "更多": more}, position="top").run()

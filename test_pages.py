@@ -24,6 +24,7 @@ PAGES = {
     "modules.mod_claude": "Claude 检测",
     "modules.mod_gpt": "ChatGPT 检测",
     "modules.mod_split": "分流测试",
+    "modules.mod_figma": "Figma 插件",
 }
 
 
