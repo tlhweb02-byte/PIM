@@ -1,0 +1,4 @@
+/* 素材生成：缩略图在手机上不超出屏幕；大图弹窗里的图片不超过屏幕高度，整张都能看到 */
+.st-key-dam-results [data-testid="stImageContainer"] { max-width: 100%; }
+.st-key-dam-results img { height: auto; }
+.st-key-dam-zoom img { max-height: 70vh; object-fit: contain; }

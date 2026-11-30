@@ -314,5 +314,25 @@ class TimingTests(unittest.TestCase):
     self.assertEqual(a.estimate_seconds("other"), 50)  # 没有该模型记录时用全部记录
 
 
+class PreviewTests(unittest.TestCase):
+  """生成结果的缩略图尺寸"""
+
+  def _png(self, size):
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", size).save(buf, format="PNG")
+    return buf.getvalue()
+
+  def test_fits_box(self):
+    from modules.baozun_dam.app import preview_width
+    for size, want in (((1024, 1024), 420), ((1024, 2048), 210), ((2048, 1024), 420), ((200, 100), 200)):
+      self.assertEqual(preview_width(self._png(size), (420, 420)), want, size)
+
+  def test_bad_bytes_use_box_width(self):
+    from modules.baozun_dam.app import preview_width
+    self.assertEqual(preview_width(b"x", (420, 420)), 420)
+
+
 if __name__ == "__main__":
   unittest.main()

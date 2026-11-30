@@ -25,6 +25,10 @@ REF_TYPES = ["jpg", "jpeg", "png", "webp", "bmp"]
 MAX_REFS_UI = 8  # 页面上最多传几张（模型本身上限更高时也只取这么多，避免香港到上海传太久）
 
 
+CSS_FILE = Path(__file__).resolve().parents[2] / "assets" / "dam.css"
+PREVIEW_ONE = (420, 420)  # 只有一张时缩略图的最大宽高（像素）
+PREVIEW_MANY = (240, 300)  # 多张并排时每张的最大宽高：桌面一行放得下 4 张
+CARD_MIN = 240  # 卡片最小宽度，细长图下面的两个按钮也放得下
 TIMINGS_FILE = Path(__file__).resolve().parents[2] / "data" / "dam_timings.json"
 DEFAULT_ESTIMATE = 90  # 没有历史数据时的预计秒数
 KEEP_TIMINGS = 20  # 每个模型保留最近多少次耗时
@@ -315,13 +319,42 @@ def render_ui():
   result = state.get("dam_results")
   if result:
     st.caption(f"{result['model']} · {result['prompt'][:80]}")
-    imgs = result["images"]
-    for col, img in zip(st.columns(min(len(imgs), 4)), imgs):
-      col.image(img["bytes"], caption=img["size"], width="stretch")
-      col.download_button("下载", img["bytes"], file_name=img["name"], width="stretch", key=f"dl_{img['name']}")
+    _result_gallery(result["images"])
 
   if not guest:  # 历史里是所有人的图，不对访客开放
     _recent_section(state)
+
+
+def preview_width(data: bytes, box: tuple[int, int]) -> int:
+  """缩略图宽度：按原比例放进 box（宽, 高），小图不放大；读不出尺寸时用框宽"""
+  try:
+    w, h = Image.open(io.BytesIO(data)).size
+  except Exception:
+    return box[0]
+  return max(1, round(w * min(box[0] / w, box[1] / h, 1)))
+
+
+def _result_gallery(imgs):
+  """生成结果：图片限制在固定的框里，下载按钮不用滚动就能看到；要看细节点「查看大图」"""
+  st.html(CSS_FILE)
+  box = PREVIEW_ONE if len(imgs) == 1 else PREVIEW_MANY
+  with st.container(horizontal=True, gap="small", key="dam-results"):  # 一行放不下时自动换行
+    for img in imgs:
+      width = preview_width(img["bytes"], box)
+      with st.container(width=max(width, CARD_MIN), gap="small"):
+        st.image(img["bytes"], caption=img["size"], width=width)
+        with st.container(horizontal=True, gap="small"):
+          st.download_button("下载", img["bytes"], file_name=img["name"], width="stretch",
+                             icon=":material/download:", on_click="ignore", key=f"dl_{img['name']}")
+          if st.button("查看大图", width="stretch", icon=":material/zoom_in:", key=f"zoom_{img['name']}"):
+            _zoom(img)
+
+
+@st.dialog("查看大图", width="large")
+def _zoom(img):
+  with st.container(key="dam-zoom"):
+    st.image(img["bytes"], width="stretch")
+  st.caption(img["size"])
 
 
 def _guest_failed(state, job, status, banner):
