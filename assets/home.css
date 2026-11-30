@@ -1,5 +1,7 @@
 /* 首页：全屏分屏布局，文字在左，右侧留给粒子画布 */
-[data-testid="stMain"] { position: relative; z-index: 1; }
+[data-testid="stMain"] { z-index: 1; }
+/* 手机端（≤768px）Streamlit 用绝对定位让侧边菜单浮在正文上方，不能改成 relative，否则展开菜单会把正文挤成一列 */
+@media (min-width: 769px) { [data-testid="stMain"] { position: relative; } }
 [data-testid="stApp"] header { background: transparent; }
 
 [class*="st-key-home-sec-"] {
