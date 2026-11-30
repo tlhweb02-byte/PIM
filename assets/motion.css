@@ -1,5 +1,7 @@
 /* 顶部栏：Logo 在左，导航在右 */
 header div:has(> div > div > [data-testid="stTopNavLinkContainer"]) { justify-content: flex-end; }
+/* 账号 / 登录排在「更多」菜单右边（导航组件用行内 order 排序，需 !important） */
+header .rc-overflow-item:has(a[href$="/account"]) { order: 999 !important; }
 
 /* 动效：页面内容淡入上浮、依次出现；控件悬停轻微上浮。系统开启"减少动态效果"时全部关闭。 */
 :root {

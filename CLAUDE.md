@@ -91,7 +91,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、表格转化、图片压缩、智能扩图、素材生成、品牌字体、数据统计、账号页（显示用户名）。`/pc`（电脑远程开关机）是隐藏页面，只能直接输入网址访问。
+- 顶部导航：首页、表格转化、图片压缩、智能扩图、素材生成、账号页（显示用户名）、「更多」下拉菜单（品牌字体、数据统计）。`/pc`（电脑远程开关机）是隐藏页面，只能直接输入网址访问。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）也是隐藏页：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
   - **不要改成服务器代调**：flower.yt 全站在 Cloudflare 人机验证之后（服务器请求 403），`cf_clearance` 与浏览器指纹、IP 绑定；订阅接口也拒绝机房 IP（2026-11-29 实测）。

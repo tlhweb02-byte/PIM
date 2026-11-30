@@ -34,13 +34,15 @@ tools = [
     st.Page(mod_05_compress.render_ui, title="图片压缩", icon=":material/compress:", url_path="compress"),
     st.Page(mod_baozun_expand.render_ui, title="智能扩图", icon=":material/open_in_full:", url_path="expand"),
     st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/photo_library:", url_path="dam"),
+]
+more = [  # 顶部导航收进「更多」下拉菜单
     st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/font_download:", url_path="fonts"),
     st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats"),
 ]
 
 
 def home():
-  mod_home.render_ui({p.title: p for p in tools})
+  mod_home.render_ui({p.title: p for p in tools + more})
 
 
 # 设备开关只能直接访问 /pc，不在顶部导航显示
@@ -52,4 +54,4 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
 pages = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), *tools, account, pc, vpn]
-st.navigation(pages, position="top").run()
+st.navigation({"": pages, "更多": more}, position="top").run()
