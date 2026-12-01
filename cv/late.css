@@ -1,4 +1,6 @@
 /* 首屏之外的字体和底图：由 cv.js 在首屏加载完、或开始滚动时才加载，减少首次打开的下载量 */
+@font-face{font-family:"LH Exp";src:url(/cv/font/exp-650.woff2?v=c5a194) format("woff2");font-weight:650;font-display:swap}
+@font-face{font-family:"LH Exp";src:url(/cv/font/exp-900.woff2?v=03263d) format("woff2");font-weight:900;font-display:swap}
 @font-face{font-family:"LH Ext";src:url(/cv/font/ext-600.woff2?v=e88cd6) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"LH Ext";src:url(/cv/font/ext-800.woff2?v=9c860f) format("woff2");font-weight:800;font-display:swap}
 @font-face{font-family:"LH Ext";src:url(/cv/font/ext-900.woff2?v=5f8544) format("woff2");font-weight:900;font-display:swap}

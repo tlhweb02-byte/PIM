@@ -2,7 +2,7 @@
 /* 字体：按设计稿还原，开源字体（SIL OFL）取子集，授权见 font/OFL.txt。改了文字要重新取子集。
    苹方、SF Pro 是苹果专有字体，不能放到网站上：苹果设备用本机的，其他设备用最接近的思源黑体 / Inter / Mona Sans */
 /*FONTFACE*/
-@font-face{font-family:"LH Exp";src:url(/cv/font/exp.woff2?v=7a87ca) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"LH Exp";src:url(/cv/font/exp-400.woff2?v=0c15af) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"LH Lat";src:url(/cv/font/lat.woff2?v=afb550) format("woff2");font-weight:400 800;font-display:swap}
 /* 首屏和底部导航的中文只有几十个字，单独一个小子集；改了这两处的文案要重新取子集。其余字体在 late.css */
 @font-face{font-family:"LH Cover";src:url(/cv/font/han-cover.woff2?v=b25b69) format("woff2");font-weight:400;font-display:swap}
@@ -383,7 +383,7 @@ main>.chapter{margin-top:calc(-1*var(--r))}
 .brand.l .brand-txt,.brand.r .brand-txt{left:20px;right:20px;width:auto;top:auto;bottom:84px;translate:0 0}.blogo{width:calc(var(--w,218)*.46px);margin-bottom:22px}.stats{grid-template-columns:1fr 1fr;gap:12px 20px;width:auto;min-width:0;margin:16px 0;padding:14px 0}.stats b{font-size:var(--fs-2xl)}.stats span{font-size:var(--fs-sm)}
 #ugg img{object-position:66% 50%}#arena .brand-bg img{object-position:72% 50%}#tumi .brand-bg img{object-position:26% 50%}#rayban .brand-bg img{object-position:45% 50%}#oakley .brand-bg img{object-position:70% 50%}#ugg .blogo{object-position:0 50%}
 .gal{width:100%;padding:0;gap:8px}
-.part{height:auto;min-height:max(440px,66svh)}.part-no{padding:10px 16px;top:18px}.en{right:20px;top:24px}.part .spin{top:39%;width:50vw;min-width:0}.part{min-height:max(550px,66svh)}.part .gem{width:min(52vw,250px);min-width:0;top:39%}.part-b{bottom:72px;flex-direction:column;align-items:flex-start;gap:22px}
+.part{height:auto;min-height:max(440px,66svh)}.part-no{padding:10px 16px;top:18px}.en{right:20px;top:24px}.part .spin{top:39%;width:50vw;min-width:0}.part{min-height:max(550px,66svh)}.part .gem{width:min(38vw,180px);min-width:0;top:39%}.part-b{bottom:72px;flex-direction:column;align-items:flex-start;gap:22px}
 .goal1{flex-direction:column;padding:64px 20px;align-items:flex-start}.goal1-t{padding:0;width:auto}.lap{position:relative;left:auto;top:auto;order:2;width:100%;margin:40px auto 0}.goal1 .nums{margin-top:30px;gap:40px}.goal1{background:linear-gradient(180deg,#4b4b4f,#6b6b6f 58%,var(--ga,#cfcfd1) 82%,var(--gb,#e2e2e2))}
 #tumi .brand-bg:after{background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.62) 56%,rgba(0,0,0,.88) 82%)}#rayban .brand-bg:after{background:linear-gradient(180deg,transparent 30%,rgba(70,4,0,.86) 55%,rgba(30,0,0,.96) 76%)}.index .tagh{font-size:var(--fs-xs)}.award-bg{height:128vw;min-height:0;object-position:5% 50%;transform:none!important;-webkit-mask:linear-gradient(#000 88%,transparent);mask:linear-gradient(#000 88%,transparent)}.award-t{position:relative;left:auto;top:auto;width:auto;padding:24px 20px 60px}.award .art img{width:78vw}
 .scan{padding:64px 20px}.qrs{gap:14px;margin:34px 0}.qrs figure{width:42vw;padding:10px;border-radius:calc(14px*var(--sm))}
@@ -495,7 +495,7 @@ html[data-theme=dark] .orb{background:radial-gradient(circle at 35% 30%,rgba(120
 html[data-theme=dark] :is(.sec .art img,.part .art img,.scan .art img,.bx:not(.icons) h4 img,.say img,.bye-h img,.bye-z .wipe img,.chs img){filter:invert(1) hue-rotate(180deg) brightness(1.12)}
 html[data-theme=dark] .chip img[src*=squiggle]{filter:invert(1)}
 html[data-theme=dark] .num b{color:color-mix(in srgb,var(--ac,var(--gold)) 52%,#fff)}html[data-theme=dark] :is(.goal1,.inv,.panel,.rev) .num b{color:#fff}html[data-theme=dark] .panel .nps b{color:#e8d6b4}
-html[data-theme=dark] .pat{opacity:.07}
+html[data-theme=dark] .pat{opacity:.07}html[data-theme=dark] .part.gold .pat{-webkit-mask:linear-gradient(transparent,#000 26% 74%,transparent),linear-gradient(90deg,transparent,#000 45%);-webkit-mask-composite:source-in;mask:linear-gradient(transparent,#000 26% 74%,transparent),linear-gradient(90deg,transparent,#000 45%);mask-composite:intersect}
 html[data-theme=dark]{--face:radial-gradient(circle at 50% 32%,#43557f,#293450 62%,#1f273d)}html[data-theme=dark] .face img{filter:brightness(.86)}html[data-theme=dark] .face:after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(transparent 52%,rgba(13,17,28,.42))}html[data-theme=dark] .index-man img{filter:brightness(.93) contrast(1.03)}
 html[data-theme=dark] .skel i{background:#5c4a22}html[data-theme=dark] .skel :is(.r1,.r2){background:linear-gradient(90deg,#7a6026 0 38%,#2a2418 38% 41%,#5c4a22 41%)}html[data-theme=dark] .skel i:hover{background:#fdba38}
 html[data-theme=dark] .icard{--kt:color-mix(in srgb,var(--k1) 70%,#fff)}

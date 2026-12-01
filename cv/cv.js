@@ -7,7 +7,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   // 首屏之外的字体、底图（late.css）和索引版块的图（data-src）：首屏加载完再取；带锚点进来或已经开始滚动就立刻取
-  const late = () => { if (late.on) return; late.on = 1; $$("img[data-src]").forEach((i) => { i.src = i.dataset.src; }); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/cv/late.css?v=7365ce5b"; document.head.append(l); };
+  const late = () => { if (late.on) return; late.on = 1; $$("img[data-src]").forEach((i) => { i.src = i.dataset.src; }); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/cv/late.css?v=1be04cdb"; document.head.append(l); };
   if (location.hash || scrollY > 0) late();
   else { addEventListener("load", late); ["scroll", "wheel", "touchmove", "keydown", "click"].forEach((ev) => addEventListener(ev, late, { passive: true, once: true, capture: true })); }
 
