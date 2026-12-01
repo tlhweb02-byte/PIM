@@ -17,7 +17,8 @@ SECTIONS = [
     ("数据统计", "团队使用数据，按年、月、日追溯。"),
 ]
 
-DISPLAY = {"AI 服务": "浣客 AI 服务"}  # 首页上显示的名字与页面标题不同的（用户要求）
+# 首页上显示的名字与页面标题不同的（用户要求）；:rainbow 只是把「AI」单独包起来，流光效果在 home.css
+DISPLAY = {"AI 服务": "浣客 :rainbow[AI] 服务"}
 
 
 def _section(i, section, pages):
