@@ -22,16 +22,19 @@
 }
 
 /* 第一屏标题里的「AI」：流光文字（用户要求流光异彩、有动效）。mod_home.py 用 :rainbow 把这两个字包成 span，
-   这里改掉它自带的颜色。流光和高光是文字渐变，柔光和星星只动 transform / opacity，不拖慢页面 */
+   这里改掉它自带的颜色。流光和高光是文字渐变，柔光和星星只动 transform / opacity，不拖慢页面。
+   一开始是黑色，右边粒子「AI」飞来的粒子流把它从右往左点亮：particles.js 的 link() 在第一屏容器上写 --ai-charge（0→1）
+   和点满那一下的 --ai-pulse（1→0） */
 :root { --ai-1: #7C3AED; --ai-2: #DB2777; --ai-3: #F97316; --ai-4: #0891B2; --ai-5: #2563EB; --ai-shine: rgba(255, 255, 255, 0.45); --ai-glow: 0.3; }
 html[data-theme="dark"] { --ai-1: #A78BFA; --ai-2: #F472B6; --ai-3: #FDBA74; --ai-4: #67E8F9; --ai-5: #60A5FA; --ai-shine: #FFFFFF; --ai-glow: 0.36; }
 .st-key-home-sec-0 h2 [data-heading-text] { position: relative; display: inline-block; isolation: isolate; }
 .st-key-home-sec-0 h2 [data-heading-text] span {
   position: relative; display: inline-block; padding: 0 0.07em; margin: 0 -0.03em 0 -0.07em; font-weight: 700;
   color: transparent !important; -webkit-text-fill-color: transparent;
-  background-image: linear-gradient(110deg, transparent 42%, var(--ai-shine) 50%, transparent 58%),
+  background-image: linear-gradient(to left, transparent calc(var(--ai-charge, 0) * 135% - 35%), var(--ink) calc(var(--ai-charge, 0) * 135%)),
+    linear-gradient(110deg, transparent 42%, var(--ai-shine) 50%, transparent 58%),
     linear-gradient(100deg, var(--ai-1), var(--ai-2), var(--ai-3), var(--ai-4), var(--ai-5), var(--ai-1)) !important;
-  background-size: 260% 100%, 300% 100%; background-repeat: no-repeat, repeat; background-position: 130% 0, 0 0;
+  background-size: 100% 100%, 260% 100%, 300% 100%; background-repeat: no-repeat, no-repeat, repeat; background-position: 0 0, 130% 0, 0 0;
   -webkit-background-clip: text !important; background-clip: text !important;
   animation: ai-flow 7s linear infinite;
 }
@@ -39,23 +42,24 @@ html[data-theme="dark"] { --ai-1: #A78BFA; --ai-2: #F472B6; --ai-3: #FDBA74; --a
 .st-key-home-sec-0 h2 [data-heading-text] span::before {
   content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 1.5em; height: 1.5em; margin: -0.75em 0 0 -0.75em; border-radius: 50%;
   background: conic-gradient(var(--ai-1), var(--ai-2), var(--ai-3), var(--ai-4), var(--ai-5), var(--ai-1));
-  filter: blur(0.34em); opacity: var(--ai-glow); animation: ai-glow 9s linear infinite;
+  filter: blur(0.34em); opacity: calc(var(--ai-glow) * var(--ai-charge, 0) + 0.4 * var(--ai-pulse, 0)); scale: calc(0.5 + 0.5 * var(--ai-charge, 0) + 0.35 * var(--ai-pulse, 0)); animation: ai-glow 9s linear infinite;
 }
 /* 两颗四角星，呼应右边粒子气泡上的那颗：一颗在 AI 右上角，一颗在左下角 */
 .st-key-home-sec-0 h2 [data-heading-text] span::after, .st-key-home-sec-0 h2 [data-heading-text]::after {
   content: ""; position: absolute; right: -0.12em; top: -0.12em; width: 0.28em; height: 0.28em; pointer-events: none;
   background: linear-gradient(135deg, var(--ai-2), var(--ai-3));
   clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
+  scale: calc(var(--ai-charge, 0) * var(--ai-charge, 0) + 0.8 * var(--ai-pulse, 0)); /* 点亮后才绽开 */
   animation: ai-star 3.2s ease-in-out infinite;
 }
 .st-key-home-sec-0 h2 [data-heading-text]::after {
   left: 2.02em; right: auto; top: 0.94em; width: 0.18em; height: 0.18em; background: linear-gradient(135deg, var(--ai-4), var(--ai-5)); animation-delay: -1.5s;
 }
 @keyframes ai-flow {
-  0% { background-position: 130% 0, 0 0; }
-  45% { background-position: 130% 0, 67.5% 0; }
-  70% { background-position: -30% 0, 105% 0; }
-  100% { background-position: -30% 0, 150% 0; }
+  0% { background-position: 0 0, 130% 0, 0 0; }
+  45% { background-position: 0 0, 130% 0, 67.5% 0; }
+  70% { background-position: 0 0, -30% 0, 105% 0; }
+  100% { background-position: 0 0, -30% 0, 150% 0; }
 }
 @keyframes ai-glow { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(1.18); } 100% { transform: rotate(360deg) scale(1); } }
 @keyframes ai-star { 0%, 100% { transform: scale(0.35) rotate(0); opacity: 0.25; } 50% { transform: scale(1.1) rotate(45deg); opacity: 1; } }

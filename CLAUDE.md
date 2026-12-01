@@ -139,6 +139,7 @@
   - 全部在访客浏览器里检测，不经过本站服务器（数据源：`/cdn-cgi/trace`、ipip.net、ipquery.io、ipwho.is、ipleak.net、官方状态页；国内站点另用网易、字节、爱奇艺 CDN）。远程返回的内容只用 `textContent` 写入。换数据源或加网站前先在浏览器里确认允许跨域，并同步更新页面底部的说明。
   - 网站 Logo 在 `static/logos/`（各站 favicon，48px PNG，文件名就是脚本里的 key），国旗在 `static/flags/`（flagcdn，公有领域，按两位国家代码）。`static/` 通过 `/app/static/` **公开访问，不要放别的文件**。国旗在脚本里用 emoji 表示、显示时换成图片（Windows 的 Chrome 不显示国旗 emoji），导出报告时去掉。加网站时补一个 Logo，没有也不会报错。
 - 首页粒子（`assets/particles.js`，用户要求细腻）：WebGL2 画约 2 万个小圆点（手机 7000），不支持时退回 Canvas 2D 小方点（1 万 / 3000）；不要改回少而大的带光晕粒子。取点是格子加抖动（疏密均匀），不要改成纯随机；平均帧长超过 24ms 会自动少画（最少 35%）。文件每次打开首页都现读，改线上文件会立刻生效，先在副本里试。内置浏览器没有 WebGL，测着色器用无头 Chromium（`--use-angle=swiftshader`）。
+- 首页左右两个「AI」联动（用户要求）：左边标题的「AI」先是黑色，右边粒子「AI」分出粒子流飞过去，从右往左点亮，之后留少量细流，滚到第二屏归零、回来重播。`particles.js` 的 `link()` 在第一屏容器上写 `--ai-charge` / `--ai-pulse`，`home.css` 据此显示；默认值 0 就是黑色，去掉脚本里的赋值左边会一直黑。开了「减少动态效果」时直接彩色、不飞粒子。
 - `/figma`（Figma 插件下载，`modules/mod_figma.py`）：不需要登录，目前只写「敬请期待」，导航排在智能扩图后面（用户要求）。
 - `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，不套用网站的深色开关。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里）。
   - 内容来自 Figma「2026年度作品集」，文案逐字照搬。标题和手写签名是从 Figma 导出的 SVG 轮廓（原字体没有网页授权，不要换成字体文件），图片按图层导出成 WebP；只取画板里看得见的部分（图层里有超出画板的旧内容）。

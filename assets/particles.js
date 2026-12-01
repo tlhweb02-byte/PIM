@@ -181,6 +181,18 @@
   // 每个章节的视角 [绕 X, 绕 Y]
   const VIEWS = [[0.12, -0.28], [0.12, -0.2], [0.5, 0.3], [0.25, 0.0], [0.15, 0.45], [0.18, 0.35], [0.1, -0.3], [0.2, -0.45]];
 
+  // 粒子流：从右边气泡里的「AI」飞到左边标题的「AI」，把它从黑色点亮（用户要求）。每颗带几节拖尾，排在普通粒子后面一起画
+  const K = reduceMotion ? 0 : isMobile ? 280 : 760, TAIL = 9, STREAM = K * TAIL;
+  const aiIdx = []; // 起点只取前 35% 的粒子，自动少画时它们也一定在
+  for (let i = 0; i < N * 0.35; i++) if (AI_U[i] >= 0) aiIdx.push(i);
+  const U = new Float32Array(N + STREAM); // 大于 1.5 的是粒子流（减 2 为取色位置），始终上色
+  U.set(AI_U);
+  const flow = Array.from({ length: K }, (_, i) => {
+    const src = aiIdx[(Math.random() * aiIdx.length) | 0];
+    for (let m = 0; m < TAIL; m++) U[N + i * TAIL + m] = 2 + AI_U[src];
+    return { src, t0: -1, on: false, dur: 1, x: 0, y: 0, u: Math.random(), v: Math.random(), bend: 0, wave: rand(0, Math.PI * 2), r: 0 };
+  });
+
   const pos = Float32Array.from(SHAPES[0]), vel = new Float32Array(N * 3);
   const off = new Float32Array(N * 4); // 鼠标排斥：屏幕偏移 x、y 和它们的速度
   const scatter = new Float32Array(N * 3), phase = new Float32Array(N), bulk = new Float32Array(N);
@@ -216,15 +228,16 @@
   addEventListener("rako-theme", paint);
 
   // ---------- WebGL：每个粒子一个圆点，动态数据为 x、y、半径、透明度 ----------
-  const live = new Float32Array(N * 4);
+  const live = new Float32Array((N + STREAM) * 4);
   const VERT = `#version 300 es
     in vec4 p; in float u;
-    uniform vec2 res; uniform float dpr, aiMix, clock, sweep; uniform vec3 ink; uniform vec3 pal[5];
+    uniform vec2 res; uniform float dpr, aiMix, clock, sweep, colored; uniform vec3 ink; uniform vec3 pal[5];
     out vec4 col; out float px;
     void main() {
-      float m = u < -0.5 ? 0.0 : aiMix;
-      float shine = max(0.0, 1.0 - abs(u - sweep) / 0.16) * m;
-      float k = fract(u + clock) * 5.0; int j = int(k) % 5;
+      bool fly = u > 1.5; float v = fly ? u - 2.0 : u;
+      float m = fly ? colored : u < -0.5 ? 0.0 : aiMix;
+      float shine = fly ? 0.0 : max(0.0, 1.0 - abs(v - sweep) / 0.16) * m;
+      float k = fract(v + clock) * 5.0; int j = int(k) % 5;
       vec3 c = mix(ink, mix(pal[j], pal[(j + 1) % 5], fract(k)), m);
       float a = min(1.0, p.w * (1.0 + m * (0.7 + 0.6 * shine)));
       px = p.z * 2.0 * dpr * (1.0 + m * (0.1 + 0.4 * shine));
@@ -250,9 +263,9 @@
     }
     gl.bindAttribLocation(prog, 0, "p"); gl.bindAttribLocation(prog, 1, "u");
     gl.linkProgram(prog); gl.useProgram(prog);
-    loc = Object.fromEntries(["res", "dpr", "aiMix", "clock", "sweep", "ink", "pal"].map((n) => [n, gl.getUniformLocation(prog, n)]));
+    loc = Object.fromEntries(["res", "dpr", "aiMix", "clock", "sweep", "colored", "ink", "pal"].map((n) => [n, gl.getUniformLocation(prog, n)]));
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, AI_U, gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, U, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
     buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -273,22 +286,31 @@
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(loc.res, W, Hh); gl.uniform1f(loc.dpr, DPR);
       gl.uniform1f(loc.aiMix, aiMix); gl.uniform1f(loc.clock, clock); gl.uniform1f(loc.sweep, sweep);
+      gl.uniform1f(loc.colored, aiRgb ? 1 : 0);
       gl.uniform3fv(loc.ink, unit(INK));
       gl.uniform3fv(loc.pal, unit((aiRgb || Array(5).fill(INK)).flat()));
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, live, 0, count * 4);
       gl.drawArrays(gl.POINTS, 0, count);
+      if (STREAM && streaming) {
+        gl.bufferSubData(gl.ARRAY_BUFFER, N * 16, live, N * 4, STREAM * 4);
+        gl.drawArrays(gl.POINTS, N, STREAM);
+      }
       return;
     }
     // 退回 2D：小方点，「AI」按同样的位置取色
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, Hh);
     const base = `rgb(${INK})`;
-    for (let i = 0, k = 0; i < count; i++, k += 4) {
+    for (let i = 0; i < (streaming ? N + STREAM : count); i++) {
+      if (i === count) i = N;
+      if (i >= N + STREAM) break;
+      const k = i * 4, fly = i >= N, mix = fly ? (aiRgb ? 1 : 0) : AI_U[i] >= 0 ? aiMix : 0;
       let fill = base, r = live[k + 2], a = live[k + 3];
-      if (aiMix > 0 && AI_U[i] >= 0) {
-        const h = ((AI_U[i] + clock) % 1) * 5, j = h | 0, n = aiRgb[(j + 1) % 5];
-        fill = `rgb(${aiRgb[j % 5].map((v, m) => Math.round(lerp(INK[m], lerp(v, n[m], h - j), aiMix)))})`;
-        a = Math.min(1, a * (1 + 0.7 * aiMix));
+      if (a <= 0) continue;
+      if (mix > 0) {
+        const h = (((fly ? U[i] - 2 : U[i]) + clock) % 1) * 5, j = h | 0, n = aiRgb[(j + 1) % 5];
+        fill = `rgb(${aiRgb[j % 5].map((v, m) => Math.round(lerp(INK[m], lerp(v, n[m], h - j), mix)))})`;
+        a = Math.min(1, a * (1 + 0.7 * mix));
       }
       ctx.globalAlpha = a; ctx.fillStyle = fill;
       ctx.fillRect(live[k] - r, live[k + 1] - r, r * 2, r * 2);
@@ -363,6 +385,94 @@
     if (++slowN < 40) return;
     if (slowSum / slowN > 24) M = Math.max(Math.round(N * 0.35), Math.round(M * 0.75));
     slowSum = slowN = 0;
+  }
+
+  // ---------- 左右「AI」联动 ----------
+  // 第一屏出现 → 粒子流飞过去，到达的越多左边点得越亮（--ai-charge 0→1，从右往左）→ 点满时闪一下（--ai-pulse）→
+  // 之后只留细流；滚到第二屏后归零，回来重播。样式在 home.css
+  let streaming = false, charge = 0, pulse = 0, arrived = 0, stage = "idle", stageAt = 0, readyAt = 0, title = null, glyph = null, sent = "";
+  function setTitle(el) {
+    const val = charge.toFixed(3) + pulse.toFixed(2);
+    if (el === title && val === sent) return;
+    title = el; sent = val;
+    const box = el.closest(SECTION_SELECTOR);
+    box.style.setProperty("--ai-charge", charge.toFixed(3));
+    box.style.setProperty("--ai-pulse", pulse.toFixed(2));
+  }
+  function glyphPoints(el, rect) { // 左边「AI」笔画上的落点，按比例 0..1；字号变了重取
+    const key = `${rect.width | 0}x${rect.height | 0}`;
+    if (glyph?.key === key) return glyph.pts;
+    const w = Math.max(8, Math.ceil(rect.width)), h = Math.max(8, Math.ceil(rect.height)), c = document.createElement("canvas"), cs = getComputedStyle(el);
+    c.width = w; c.height = h;
+    const g = c.getContext("2d"), pts = [];
+    g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    if ("letterSpacing" in g) g.letterSpacing = cs.letterSpacing;
+    const mt = g.measureText("AI");
+    g.fillText("AI", parseFloat(cs.paddingLeft) || 0, (h + mt.fontBoundingBoxAscent - mt.fontBoundingBoxDescent) / 2);
+    const data = g.getImageData(0, 0, w, h).data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 128) pts.push([(x + 0.5) / w, (y + 0.5) / h]);
+    if (!pts.length) pts.push([0.5, 0.5]);
+    glyph = { key, pts };
+    return pts;
+  }
+  function link(now, p) {
+    const el = document.querySelector('.st-key-home-sec-0 h2 [data-heading-text] span');
+    streaming = false;
+    if (!el) return;
+    if (el !== title) { stage = "idle"; charge = pulse = 0; readyAt = 0; } // 刚进首页，或页面重画了标题
+    if (reduceMotion) { charge = 1; return setTitle(el); }
+    if (p > 0.95 && stage !== "idle") { stage = "idle"; charge = pulse = 0; }
+    if (stage === "idle") {
+      if (p < 0.1) { if (!readyAt) readyAt = now; } else readyAt = 0;
+      if (readyAt && now - readyAt > 900) { // 等气泡聚拢
+        stage = "burst"; stageAt = now; arrived = 0;
+        for (const q of flow) { q.on = false; q.t0 = now + 1900 * Math.random() ** 1.15; q.hit = false; }
+      } else return setTitle(el);
+    }
+    const alpha = Math.min(1, Math.max(0, 1 - p * 2.2)); // 往下滚时淡出
+    const rect = el.getBoundingClientRect();
+    streaming = alpha > 0 && p < 0.95;
+    if (streaming) {
+      const pts = glyphPoints(el, rect);
+      for (let i = 0; i < K; i++) {
+        const q = flow[i];
+        let k = (N + i * TAIL) * 4;
+        if (!q.on && now >= q.t0) { // 出发：从右边某颗「AI」粒子的当前位置
+          const gp = pts[(Math.random() * pts.length) | 0];
+          q.on = true; q.calm = q.hit; q.t0 = now; q.dur = q.calm ? rand(1700, 2600) : rand(1050, 1550);
+          q.x = live[q.src * 4]; q.y = live[q.src * 4 + 1]; q.u = gp[0]; q.v = gp[1];
+          q.bend = (Math.random() < 0.72 ? 1 : -0.8) * rand(0.45, 1); q.r = rand(0.55, 1.2);
+        }
+        const e0 = q.on ? (now - q.t0) / q.dur : -1;
+        if (e0 >= 1) {
+          q.on = false;
+          if (!q.hit) { q.hit = true; arrived++; }
+          q.t0 = now + rand(1500, 16000); // 点亮之后的细流
+        }
+        const tx = rect.left + q.u * rect.width, ty = rect.top + q.v * rect.height;
+        const dx = tx - q.x, dy = ty - q.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+        const lift = Math.min(len * 0.34, 250) * q.bend;
+        for (let m = 0; m < TAIL; m++, k += 4) {
+          const te = e0 - m * 0.0055;
+          if (!q.on || e0 >= 1 || te <= 0) { live[k + 3] = 0; live[k] = live[k + 1] = -99; live[k + 2] = 0; continue; }
+          const e = te * te * (3 - 2 * te), o = 1 - e, hump = Math.sin(Math.PI * e);
+          const wob = Math.sin(e * 9 + q.wave) * 9 * hump;
+          const side = lift * (3 * o * o * e + 1.9 * o * e * e) * 0.8 + wob; // 弧线偏离直线的距离
+          live[k] = q.x + dx * e + nx * side;
+          live[k + 1] = q.y + dy * e + ny * side;
+          const tail = 1 - m / TAIL, edge = Math.min(1, te / 0.1) * Math.min(1, (1 - te) / 0.06);
+          live[k + 2] = q.r * (0.3 + 0.7 * tail) * (1 + 0.5 * hump) * (isMobile ? 0.6 : 1);
+          live[k + 3] = 0.8 * tail * tail * edge * alpha * (q.calm ? 0.6 : 1);
+        }
+      }
+    }
+    if (stage === "burst") {
+      const goal = Math.min(1, arrived / (K * 0.86));
+      charge += (goal - charge) * 0.1;
+      // 粒子没飞完就滚走又停在半路，或掉帧严重：最多等 7 秒
+      if (charge > 0.985 || now - stageAt > 7000) { charge = 1; pulse = 1; stage = "on"; }
+    } else if (pulse > 0) pulse = pulse < 0.01 ? 0 : pulse * 0.955;
+    setTitle(el);
   }
 
   function destroy() {
@@ -456,6 +566,7 @@
       live[k + 2] = (0.3 + 0.62 * depth) * bulk[i] * f * grow;
       live[k + 3] = Math.min(1, (0.16 + 0.72 * depth) * breath * fade * lum + near);
     }
+    link(now, p);
     draw(M, aiMix, clock, sweep);
     raf = requestAnimationFrame(frame);
   }
