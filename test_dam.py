@@ -277,6 +277,40 @@ class FlowTests(unittest.TestCase):
     with self.assertRaisesRegex(ValueError, "内容违规"):
       dam.wait(3)
 
+  def test_wait_outlasts_dam_timeout(self):
+    """宝尊 15 分 26 秒才判超时：网站要等到它，显示真正的原因"""
+    dam, clock = da.DamAPI(mock.Mock()), [0.0]
+
+    def fake(*a, **kw):
+      return {"status": "FAILED", "errorMessage": "任务运行超时，请重试"} if clock[0] >= 926 else {"status": "PROCESSING"}
+
+    dam._request = fake
+    with mock.patch("time.time", lambda: clock[0]), \
+         mock.patch("time.sleep", lambda s: clock.__setitem__(0, clock[0] + s)), \
+         self.assertRaisesRegex(ValueError, "任务运行超时"):
+      dam.wait(3, poll_interval=2)
+
+  def test_failed_job_clears_progress_bar(self):
+    from modules.baozun_dam import app as dam_app
+    job = {"message": 3, "submitted_at": 0, "model_name": "x", "estimate": 60,
+           "payload": {"model": "gpt-image-2", "quality": "low", "outputFormat": "jpeg"}}
+    dam = mock.Mock()
+    dam.wait.side_effect = ValueError("任务运行超时，请重试")
+    with mock.patch.object(dam_app, "get_dam_api", return_value=dam), \
+         mock.patch.object(dam_app.st, "progress") as progress, \
+         self.assertRaisesRegex(ValueError, "任务运行超时"):
+      dam_app._run_job(job, mock.Mock())
+    progress.return_value.empty.assert_called_once()
+
+  def test_slow_hint(self):
+    m = "gpt-image-2.5-sunburst"
+    self.assertTrue(da.slow_hint(m, {"size": "auto"}, True))
+    self.assertTrue(da.slow_hint(m, {"size": "1920x1088"}, True))
+    self.assertFalse(da.slow_hint(m, {"size": "1024x1024"}, True))
+    self.assertFalse(da.slow_hint(m, {"size": None}, True))
+    self.assertFalse(da.slow_hint(m, {"size": "auto"}, False))
+    self.assertFalse(da.slow_hint("gemini-2.5-flash-image", {"size": "auto"}, True))
+
 
 class TimingTests(unittest.TestCase):
   """预计耗时按模型 + 质量档分开统计"""

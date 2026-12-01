@@ -34,15 +34,18 @@ BASE = "https://ross-api.baozun.com/ddc-dam-backend"
 EXPERT = "DEFAULT"
 MAX_PROMPT = 1000
 # 改了 DamAPI 后加 1：页面的 st.cache_resource 会因此换用新对象（热重载不会清缓存）
-API_VERSION = 8
+API_VERSION = 9
 MAX_N = 4
 QUALITIES = {"标准": "low", "高": "medium", "超高": "high"}  # 与 DAM 前端档位一致
 NETWORK_ERRORS = (requests.ConnectionError, requests.Timeout)
 # 香港到宝尊（上海）线路丢包严重：连接（含 TLS 握手）卡住时不长等，尽快换新连接重试，往往比干等更快
 DAM_TIMEOUT = (10, 30)
 RETRY_BACKOFF = (1, 2, 4)
+SLOW_PIXELS = 1_600_000  # 带参考图时超过这个像素数就提醒可能超时（见 slow_hint）
 KEEPALIVE_SECONDS = 50  # 后台定时访问一次 DAM，保持连接不断，用户操作时免去重新握手
 MAX_POLL_ERRORS = 10
+# 宝尊自己约 15 分钟判「任务运行超时」（2026-12-01 实测在 15 分 06 秒～15 分 26 秒之间）。要比它多等一会儿，才能拿到真正的失败原因
+WAIT_TIMEOUT = 1080
 DONE, FAILED = "COMPLETED", "FAILED"
 # 模型列表 / 模型参数的磁盘缓存：服务重启后页面直接用它渲染，不必等登录宝尊和请求 DAM
 OPTIONS_CACHE = Path(__file__).resolve().parents[2] / "data" / "dam_options.json"
@@ -164,6 +167,20 @@ def oss_put_headers(bucket, object_key, ctype, creds, date=None):
   sig = base64.b64encode(hmac.new(creds["accessKeySecret"].encode(), to_sign.encode(), hashlib.sha1).digest()).decode()
   return {"Date": date, "Content-Type": ctype, "x-oss-security-token": creds["securityToken"],
           "Authorization": f"OSS {creds['accessKeyId']}:{sig}"}
+
+
+def slow_hint(model: str, size_opt: dict, has_refs: bool) -> str:
+  """GPT 图片模型带参考图时，「自动」或大尺寸容易在宝尊卡满 15 分钟后失败（样本少，只提醒、不拦截）。
+  实测：带参考图且成功的都不超过 1254×1254；失败的是 1920×1088 和「自动」+ 横图参考图"""
+  if not has_refs or not model.startswith("gpt-image"):
+    return ""
+  size = size_opt.get("size") or ""
+  if size != "auto":
+    w, _, h = size.partition("x")
+    if not (w.isdigit() and h.isdigit() and int(w) * int(h) > SLOW_PIXELS):
+      return ""
+  return ("带参考图时用「自动」或较大的尺寸，可能等很久，甚至约 15 分钟后失败。建议改用 1024x1024；"
+          "只想扩展画面的话，请用「智能扩图」页面")
 
 
 def build_payload(prompt, model, caps, size_opt, quality="low", output_format=None, n=1, ref_keys=()):
@@ -485,7 +502,7 @@ class DamAPI:
           time.sleep(3)
       raise ValueError("提交时网络超时，DAM 没有收到任务（未扣额度），请重试") from e
 
-  def wait(self, message_id: int, timeout: int = 900, poll_interval: float = 5, on_tick=None) -> list:
+  def wait(self, message_id: int, timeout: int = WAIT_TIMEOUT, poll_interval: float = 5, on_tick=None) -> list:
     """轮询到完成，返回图片列表 [{id, width, height, objectKey}]；网络偶尔超时会继续查"""
     start, errors, status = time.time(), 0, None
     while time.time() - start < timeout:

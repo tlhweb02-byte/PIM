@@ -18,7 +18,7 @@ from modules import trial
 from modules.baozun_expand.app import get_api, prepare_image
 from modules.baozun_expand.baozun_api import LoginRequired
 
-from .dam_api import API_VERSION, MAX_N, check_custom_size, content_type, custom_size_rule, MAX_PROMPT, QUALITIES, DamAPI, build_payload, fit_custom_size, resize_to, size_options, validate
+from .dam_api import API_VERSION, MAX_N, check_custom_size, content_type, custom_size_rule, MAX_PROMPT, QUALITIES, DamAPI, build_payload, fit_custom_size, resize_to, size_options, slow_hint, validate
 
 FORMAT_LABELS = {"jpeg": "JPG", "png": "PNG"}
 REF_TYPES = ["jpg", "jpeg", "png", "webp", "bmp"]
@@ -119,7 +119,14 @@ def _run_job(job, status):
   model, quality = job["payload"]["model"], job["payload"].get("quality")
   estimate = job.setdefault("estimate", estimate_seconds(model, quality))
   bar = st.progress(0.0, text=_progress_text(0, estimate))
+  try:
+    return _wait_and_download(dam, job, status, bar, model, quality, estimate)
+  except Exception:
+    bar.empty()  # 失败后不留着「仍在生成」的进度条，免得以为还在跑
+    raise
 
+
+def _wait_and_download(dam, job, status, bar, model, quality, estimate):
   def tick(_):
     # 生成阶段占 0–90%：按预计时间推进，最多到 88%，真正出图后才进入下载阶段
     elapsed = time.time() - job["submitted_at"]
@@ -278,6 +285,9 @@ def render_ui():
         st.warning(f"当前模型最多 {max_refs} 张参考图，只会使用前 {max_refs} 张")
       if refs:
         st.image([d for d, _ in refs], width=72)
+      hint = slow_hint(model, size_opt, bool(refs))
+      if hint:
+        st.info(hint)
     else:
       st.caption("当前模型不支持参考图")
 
