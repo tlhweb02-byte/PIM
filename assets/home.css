@@ -1,15 +1,24 @@
-/* 首页：全屏分屏布局，文字在左，右侧留给粒子画布 */
+/* 首页：全屏分屏布局，文案左右交替（单数屏在右），另一侧留给粒子画布；particles.js 的 leftSide() 要一致 */
 [data-testid="stMain"] { z-index: 1; }
 /* 手机端（≤768px）Streamlit 用绝对定位让侧边菜单浮在正文上方，不能改成 relative，否则展开菜单会把正文挤成一列 */
 @media (min-width: 769px) { [data-testid="stMain"] { position: relative; } }
 [data-testid="stApp"] header { background: transparent; }
 
 [class*="st-key-home-sec-"] {
-  min-height: calc(100vh - 7rem);
+  min-height: 116vh; /* 留出粒子横穿屏幕的路程 */
   max-width: min(520px, 46%);
   justify-content: center;
   gap: 0.75rem;
+  opacity: var(--home-show, 1); /* 离屏幕中线越远越淡，particles.js 写入；脚本没跑时一直可见 */
 }
+.st-key-home-sec-0 { min-height: calc(100vh - 7rem); }
+@media (min-width: 769px) {
+  [class*="st-key-home-sec-"] { --home-from: -1; translate: calc(var(--home-from) * (1 - var(--home-show, 1)) * min(28px, 1.5vw)) 0; }
+  :is(.st-key-home-sec-1, .st-key-home-sec-3, .st-key-home-sec-5, .st-key-home-sec-7) { --home-from: 1; margin-left: auto; }
+}
+/* 窄窗口：右侧文案让开章节圆点 */
+@media (min-width: 769px) and (max-width: 1024px) { :is(.st-key-home-sec-1, .st-key-home-sec-3, .st-key-home-sec-5, .st-key-home-sec-7) { margin-right: 28px; } }
+@media (prefers-reduced-motion: reduce) { [class*="st-key-home-sec-"] { translate: none; } }
 .st-key-home-sec-1 h1 { font-size: clamp(2.6rem, 5vw, 4.25rem) !important; letter-spacing: -0.035em; line-height: 1.05; }
 [class*="st-key-home-sec-"] h2 { font-size: clamp(1.9rem, 3.2vw, 2.75rem) !important; letter-spacing: -0.03em; }
 /* 第一屏（AI 服务）标题与网站标题同样大 */
@@ -18,7 +27,8 @@
 [class*="st-key-home-sec-"] [data-testid="stPageLink"] a { padding-left: 0; }
 
 @media (max-width: 768px) {
-  [class*="st-key-home-sec-"] { max-width: 100%; min-height: calc(100vh - 5rem); }
+  [class*="st-key-home-sec-"] { max-width: 100%; min-height: 100vh; }
+  .st-key-home-sec-0 { min-height: calc(100vh - 5rem); }
 }
 
 /* 第一屏标题里的「AI」：流光文字（用户要求流光异彩、有动效）。mod_home.py 用 :rainbow 把这两个字包成 span，

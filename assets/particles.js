@@ -1,4 +1,4 @@
-// 首页粒子背景：浣熊 Logo 点阵随滚动拆解重组，鼠标视差与排斥。
+// 首页粒子背景：文案左右交替，粒子跟着滚动横穿屏幕、边飞边换形态，停在文案对面；鼠标视差与排斥。
 // WebGL 绘制（不支持时退回 Canvas 2D），无依赖。离开首页时自动销毁。
 (() => {
   if (window.__pimParticles) return;
@@ -178,8 +178,14 @@
   const POINTS = [chat(), raccoon(), grid(), sphere(), ring(), photo(), glyphs(), bars()].map(shuffle);
   const SHAPES = POINTS.map((pts) => Float32Array.from({ length: N * 3 }, (_, k) => pts[(k / 3) | 0][k % 3]));
   const AI_U = Float32Array.from(POINTS[0], (pt) => pt[3]); // 「AI」字形里的粒子在流光中的位置，其余为 -1
-  // 每个章节的视角 [绕 X, 绕 Y]
-  const VIEWS = [[0.12, -0.28], [0.12, -0.2], [0.5, 0.3], [0.25, 0.0], [0.15, 0.45], [0.18, 0.35], [0.1, -0.3], [0.2, -0.45]];
+  // 单数屏文案在右、粒子在左（与 home.css 的左右交替一致）
+  const leftSide = (i) => i % 2 === 1;
+  // 每个章节的视角 [绕 X, 绕 Y]：粒子在右时转向左边，在左时转向右边，始终朝着文案
+  const VIEWS = [[0.12, -0.28], [0.12, 0.22], [0.5, -0.3], [0.25, 0.2], [0.15, -0.45], [0.18, 0.35], [0.1, -0.3], [0.2, 0.45]];
+
+  // 常驻尘埃：每 11 颗拿 1 颗散在整屏、不参与变形，只随滚动缓缓上移，把前后两屏连成一片
+  const isDust = (i) => i % 11 === 5;
+  for (let i = 0; i < N; i++) if (isDust(i)) AI_U[i] = -1;
 
   // 粒子流：从右边气泡里的「AI」飞到左边标题的「AI」，把它从黑色点亮（用户要求）。每颗带几节拖尾，排在普通粒子后面一起画
   const K = reduceMotion ? 0 : isMobile ? 280 : 760, TAIL = 9, STREAM = K * TAIL;
@@ -196,7 +202,9 @@
   const pos = Float32Array.from(SHAPES[0]), vel = new Float32Array(N * 3);
   const off = new Float32Array(N * 4); // 鼠标排斥：屏幕偏移 x、y 和它们的速度
   const scatter = new Float32Array(N * 3), phase = new Float32Array(N), bulk = new Float32Array(N);
+  const lag = new Float32Array(N); // 每颗粒子动身早晚的随机量 0..1
   for (let i = 0; i < N; i++) {
+    lag[i] = Math.random();
     const sv = [rand(-1, 1), rand(-1, 1), rand(-1, 1)], k = rand(0.4, 1.0) / (Math.hypot(...sv) || 1);
     sv.forEach((v, m) => { scatter[i * 3 + m] = v * k; });
     phase[i] = rand(0, Math.PI * 2);
@@ -339,20 +347,25 @@
     document.addEventListener("pointerleave", onLeave);
   }
 
-  // ---------- 滚动进度：根据各章节相对视口位置计算 0..章节数-1 ----------
+  // ---------- 滚动进度：屏幕中线走到哪两个章节中心之间，0..章节数-1 ----------
   let sections = [];
+  const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
   function progress() {
     sections = [...document.querySelectorAll(SECTION_SELECTOR)];
     if (sections.length < 2) return 0;
-    // 章节停留时形态保持完整，只在离开章节的后半段过渡到下一个形态
-    const line = Hh * 0.35, tops = sections.map((s) => s.getBoundingClientRect().top);
-    for (let i = 0; i < tops.length - 1; i++) {
-      if (line < tops[i + 1]) {
-        const f = (line - tops[i]) / (tops[i + 1] - tops[i]);
-        return i + Math.min(Math.max((f - 0.45) / 0.5, 0), 1);
-      }
+    const mid = Hh / 2, last = sections.length - 1;
+    const centers = sections.map((s) => { const r = s.getBoundingClientRect(); return r.top + r.height / 2; });
+    // 文案离屏幕中线越远越淡（home.css 的 --home-show）；首屏之上、末屏之下不变淡
+    sections.forEach((s, i) => {
+      const d = centers[i] - mid, rest = (i === 0 && d >= 0) || (i === last && d <= 0);
+      const show = (rest ? 1 : clamp01((0.64 - Math.abs(d) / Hh) / 0.3)).toFixed(3);
+      if (s.style.getPropertyValue("--home-show") !== show) s.style.setProperty("--home-show", show);
+    });
+    // 停在章节附近时形态保持完整，离开中心 18% 后开始过渡
+    for (let i = 0; i < last; i++) {
+      if (mid < centers[i + 1]) return i + smooth(clamp01(((mid - centers[i]) / (centers[i + 1] - centers[i]) - 0.18) / 0.64));
     }
-    return tops.length - 1;
+    return last;
   }
 
   function syncDots(active) {
@@ -362,7 +375,7 @@
         const label = s.querySelector("h1, h2")?.textContent || `第 ${i + 1} 屏`;
         b.setAttribute("aria-label", label); b.title = label;
         b.style.cssText = "width:6px;height:6px;padding:0;border:0;border-radius:3px;cursor:pointer;transition:all .5s cubic-bezier(.16,1,.3,1);";
-        b.onclick = () => s.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+        b.onclick = () => s.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
         return b;
       }));
     }
@@ -375,6 +388,7 @@
 
   // ---------- 主循环 ----------
   let rotX = VIEWS[0][0], rotY = VIEWS[0][1], seenHome = false, raf = 0;
+  let shown = -1, lastFrame = 0; // 粒子实际的进度，带惯性地追上滚动进度
   const started = performance.now();
   // 帧率跟不上就少画一些（最少 35%），画得少时粒子相应放大，疏密观感接近
   let M = N, last = 0, slowSum = 0, slowN = 0;
@@ -494,10 +508,16 @@
 
     adapt(now);
     const time = now / 1000;
-    const p = progress();
-    const a = Math.floor(p), b = Math.min(a + 1, SHAPES.length - 1), t = smooth(p - a);
-    const burst = Math.sin(Math.PI * t) * 0.7; // 过渡中段拆解
-    syncDots(Math.round(p));
+    const goal = progress();
+    // 追赶速度按时间算，高刷新率屏幕上一样快；「减少动态效果」时不横穿，直接换成最近的形态
+    if (reduceMotion) shown = Math.round(goal);
+    else if (shown < 0) shown = goal;
+    else shown += (goal - shown) * (1 - Math.exp(-Math.min(0.1, (now - lastFrame) / 1000) * 5));
+    if (Math.abs(goal - shown) < 0.0005) shown = goal;
+    lastFrame = now;
+    const p = Math.min(shown, SHAPES.length - 1);
+    const a = Math.floor(p), b = Math.min(a + 1, SHAPES.length - 1), q = p - a, t = smooth(q);
+    syncDots(Math.round(goal));
 
     // 视角：章节视角 + 轻微摆动 + 鼠标视差（阻尼跟随）
     const sway = reduceMotion ? 0 : Math.sin(time * 0.25) * 0.12;
@@ -507,11 +527,13 @@
     rotY += (ty - rotY) * (reduceMotion ? 1 : 0.05);
     const cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY);
 
-    // 画布位置：桌面端在右侧视觉重心，移动端居中偏下并变淡
-    const cx = isMobile ? W * 0.5 : W * 0.7;
-    const cy = isMobile ? Hh * 0.8 : Hh * 0.54;
-    const scale = isMobile ? W * 0.38 : Math.min(W * 0.24, Hh * 0.42);
-    const fade = isMobile ? 0.6 : 1;
+    // 粒子位置：桌面端在文案对面；窄屏（与 home.css 的断点一致）居中偏下并变淡
+    const narrow = W <= 768;
+    const spot = (i) => (narrow ? W * 0.5 : leftSide(i) ? W * 0.3 : W * 0.7);
+    const cxA = spot(a), cxB = spot(b), dir = cxA < cxB ? 1 : cxA > cxB ? -1 : 0;
+    const cy = narrow ? Hh * 0.8 : Hh * 0.54;
+    const scale = narrow ? W * 0.38 : Math.min(W * 0.24, Hh * 0.42);
+    const fade = narrow ? 0.6 : 1;
 
     const A = SHAPES[a], B = SHAPES[b], R = 120, R2 = R * R;
     // 「AI」流光：只在气泡形态下有颜色，滚动拆解时随之褪成普通粒子
@@ -524,9 +546,33 @@
 
     for (let i = 0, j = 0, k = 0; i < M; i++, j += 3, k += 4) {
       const ph = phase[i];
-      const gx = lerp(A[j], B[j], t) + scatter[j] * burst + Math.sin(time * 0.7 + ph) * drift;
-      const gy = lerp(A[j + 1], B[j + 1], t) + scatter[j + 1] * burst + Math.cos(time * 0.6 + ph) * drift;
-      const gz = lerp(A[j + 2], B[j + 2], t) + scatter[j + 2] * burst;
+      if (isDust(i)) { // 尘埃：近的走得快、远的走得慢，移出上边从下边回来
+        const z = 0.3 + 0.7 * lag[i], wave = reduceMotion ? 0 : Math.sin(time * 0.22 + ph) * 14 * z;
+        const span = Hh + 40, up = reduceMotion ? 0 : p * Hh * 0.45 * z + time * 3 * z;
+        live[k] = (scatter[j] + 1) / 2 * W * 1.04 - W * 0.02 + wave - (hover ? mouse.nx * 10 * z : 0);
+        live[k + 1] = ((((ph / (Math.PI * 2)) * span - up) % span) + span) % span - 20;
+        live[k + 2] = (0.35 + 0.6 * z) * grow;
+        live[k + 3] = (0.08 + 0.2 * z) * fade * lum * (reduceMotion ? 1 : 0.7 + 0.3 * Math.sin(time * 1.1 + ph * 3));
+        continue;
+      }
+      // 各自动身：靠近目的地一侧的先走，其余陆续跟上，拉成一股流过去，不是整块平移
+      let ti = 0, mid = 0;
+      if (q > 0) {
+        const wait = 0.55 * lag[i] + 0.45 * clamp01(0.5 - dir * A[j] * 0.5);
+        ti = smooth(clamp01((q - wait * 0.42) / 0.58));
+        mid = 4 * ti * (1 - ti); // 路程中段最大，两头为 0
+      }
+      let gx = lerp(A[j], B[j], ti) + Math.sin(time * 0.7 + ph) * drift;
+      let gy = lerp(A[j + 1], B[j + 1], ti) + Math.cos(time * 0.6 + ph) * drift;
+      let gz = lerp(A[j + 2], B[j + 2], ti);
+      if (mid > 0.001) { // 途中收成一束、绕着前进方向扭转，再加一点飘散
+        const turn = mid * (0.5 + bulk[i]) * (dir || 1), c = Math.cos(turn), n = Math.sin(turn), tight = 1 - 0.3 * mid;
+        const y0 = gy, z0 = gz + mid * (lag[i] - 0.5) * 0.9;
+        gy = (y0 * c - z0 * n) * tight + mid * 0.16 * Math.sin(ti * 6.3 + lag[i] * 2 + time * 0.35);
+        gz = (y0 * n + z0 * c) * tight;
+        gx += scatter[j] * mid * 0.22; gy += scatter[j + 1] * mid * 0.16; gz += scatter[j + 2] * mid * 0.2;
+      }
+      const cx = cxA + (cxB - cxA) * ti;
 
       if (reduceMotion) { pos[j] = gx; pos[j + 1] = gy; pos[j + 2] = gz; }
       else { // 弹簧阻尼：平滑游向目标
