@@ -53,7 +53,7 @@ def render_ui():
     ratios = KELING_RATIOS if model.startswith("可灵") else RATIOS
     ratio = st.segmented_control("比例", ratios, default="1:1", key="gen_ratio") or "1:1"
     number = st.slider("生成数量", min_value=1, max_value=MAX_NUMBER, value=GENERATE_NUMBER, key="gen_number",
-                       help="按张数扣宝尊额度")
+                       help="按张数扣平台额度")
     max_refs = MODELS[model]["refs"]
     refs = []
     if max_refs:
@@ -84,7 +84,7 @@ def render_ui():
         state["gen_prompt_translated"] = get_gen_api().translate(prompt)
         st.rerun()
       except LoginRequired:
-        st.warning("需要邮箱验证码才能登录宝尊，请在下方输入")
+        st.warning("需要邮箱验证码才能登录平台，请在下方输入")
       except Exception as e:
         st.error(str(e))
     error = validate(prompt, model, len(refs))
@@ -107,7 +107,7 @@ def render_ui():
       state.pop("gen_job", None)
       status.update(label=f"生成完成 · {len(urls)} 张", state="complete", expanded=False)
     except LoginRequired:
-      status.update(label="需要邮箱验证码才能登录宝尊", state="running")
+      status.update(label="需要邮箱验证码才能登录平台", state="running")
     except Exception as e:
       state.pop("gen_job", None)
       status.update(label=f"生成失败：{e}", state="error")

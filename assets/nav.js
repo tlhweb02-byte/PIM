@@ -88,8 +88,8 @@
   new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
-// 导航「环境检测」「素材生成」：鼠标移上去展开菜单，移开收起；素材生成点一下直接进素材生成页。
-// 触屏和键盘仍是 Streamlit 自带的点一下展开（素材生成的菜单里多一项素材生成）。
+// 导航「环境检测」「浣客生图」：鼠标移上去展开菜单，移开收起；浣客生图点一下直接进素材生成页。
+// 触屏和键盘仍是 Streamlit 自带的点一下展开（浣客生图的菜单里多一项素材生成）。
 (() => {
   if (window.__rakoHover) return;
   window.__rakoHover = true;
@@ -100,7 +100,7 @@
   const isOpen = (b) => b.getAttribute("aria-expanded") === "true";
   const iconAt = (target) => ICONS.find((icon) => target.closest(selector(icon))) || "";
   let timer = 0, over = "", opened = ""; // over：鼠标所在的菜单；opened：悬停打开的菜单，才由悬停收起
-  // 悬停打开的素材生成菜单只列各个工具（motion.css 据 data-create-hover 隐藏「素材生成」那一项，点按钮本身就能进）
+  // 悬停打开的浣客生图菜单只列各个工具（motion.css 据 data-create-hover 隐藏「素材生成」那一项，点按钮本身就能进）
   const mark = (icon) => {
     opened = icon;
     document.documentElement.toggleAttribute("data-create-hover", icon === "photo_library");

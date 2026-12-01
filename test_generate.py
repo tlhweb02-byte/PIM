@@ -54,7 +54,7 @@ class GenerateTests(unittest.TestCase):
   @mock.patch("time.sleep")
   def test_wait_gives_up_after_many_errors(self, _):
     gen, _ = make_gen([requests.ReadTimeout()] * ga.MAX_POLL_ERRORS)
-    with self.assertRaisesRegex(ValueError, "仍在宝尊生成"):
+    with self.assertRaisesRegex(ValueError, "仍在平台生成"):
       gen.wait("abcd1234")
 
   def test_create_timeout_recovers_existing_batch(self):

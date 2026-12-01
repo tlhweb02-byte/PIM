@@ -91,10 +91,11 @@
 
 ## 一键抠图 / 图层拆分 / 高清放大（`modules/baozun_dam/tools.py`）
 
-- 从宝尊 DAM 搬来的图像处理工具（用户要求），网址 `/cutout`、`/layers`、`/upscale`，收在导航「素材生成」的下拉菜单里，**只给登录用户**（每次都扣宝尊额度）。
+- 从宝尊 DAM 搬来的图像处理工具（用户要求），网址 `/cutout`、`/layers`、`/upscale`，收在导航「浣客生图」的下拉菜单里，**只给登录用户**（每次都扣宝尊额度）。
 - 抠图、放大与 DAM 扩图共用任务系统 `material.py`；图层拆分是单独的接口 `layers.py`（`POST /api/ai/layer-decompositions` 提交即扣额度）。扣额度的请求都只发一次，网络中断不重发。
 - 一次最多 5 张、单张 6000 万像素（服务器内存小），不合 DAM 限制的图先自动缩小、转格式（`normalize`）。各模型的限制抄自 DAM 的能力接口，写在文件顶部。
-- 导航「素材生成」（用户要求）：鼠标移上去展开三个工具和图片压缩，点按钮直接进素材生成；触屏和键盘点一下展开、菜单里多一项素材生成。是 Streamlit 的分组菜单加 `assets/nav.js` 的悬停脚本，「环境检测」是同一套脚本（没有自己的页面，点按钮保持展开），用图标 `photo_library` / `radar` 认按钮；位置和高亮在 `motion.css`（Streamlit 固定把分组排在普通页面后面，靠 order 挪）。改页面网址要同步 `nav.js`。
+- **生图相关页面不出现「宝尊」中文名**（用户要求）：文案写「平台」，接口返回的报错和说明显示前过 `public()`（`baozun_expand/app.py`）。代码注释、日志不受限；`account_api.py` 里识别验证码邮件的关键词「宝尊」不能改，否则收不到验证码。`test_pages` 会检查。
+- 导航「浣客生图」（用户定的名字，原来叫素材生成；页面本身仍叫素材生成）：鼠标移上去展开三个工具和图片压缩，点按钮直接进素材生成；触屏和键盘点一下展开、菜单里多一项素材生成。是 Streamlit 的分组菜单加 `assets/nav.js` 的悬停脚本，「环境检测」是同一套脚本（没有自己的页面，点按钮保持展开），用图标 `photo_library` / `radar` 认按钮；位置和高亮在 `motion.css`（Streamlit 固定把分组排在普通页面后面，靠 order 挪）。改页面网址要同步 `nav.js`。
 - 没做：图层拆分的手动框选、批量，从 DAM 素材库选图、入库。
 - 测试：`test_tools`（离线）。
 
@@ -120,7 +121,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、AI 服务 `/ai`、环境检测（悬停菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测）、素材生成（悬停菜单：一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件 `/figma`、智能扩图、作品集 `/cv`（仅 `longhui` 可见，在图片压缩原来的位置）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、AI 服务 `/ai`、环境检测（悬停菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测）、浣客生图（悬停菜单，点按钮进素材生成：一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件 `/figma`、智能扩图、作品集 `/cv`（仅 `longhui` 可见，在图片压缩原来的位置）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。

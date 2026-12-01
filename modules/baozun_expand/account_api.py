@@ -350,10 +350,10 @@ class BaozunAccountAPI:
       return ""
     if code == "01":  # 租户参数无效（常见原因：BAOZUN_TENANT 配置了占位符或错误值）
       raise ValueError(
-          f"获取宝尊访问票据失败(租户参数无效): 当前 BAOZUN_TENANT={self.tenant!r} "
+          f"获取平台访问票据失败(租户参数无效): 当前 BAOZUN_TENANT={self.tenant!r} "
           f"不可用，请检查 Streamlit Secrets / .env 中的配置（可用值: baozun / NIKE）"
       )
-    raise ValueError(f"获取宝尊访问票据失败: {resp.get('message')}")
+    raise ValueError(f"获取平台访问票据失败: {resp.get('message')}")
 
   def login_full(
       self, otp_code: str = "", otp_timeout: int = 180
@@ -370,7 +370,7 @@ class BaozunAccountAPI:
     # 1. 获取 RSA 公钥并加密密码
     pk_resp = session.get(f"{UAAC_BASE}/api/uaac/account/publicKey", timeout=(30, 45))
     if pk_resp.status_code != 200:
-      raise ValueError(f"获取宝尊加密公钥失败: HTTP {pk_resp.status_code}")
+      raise ValueError(f"获取平台加密公钥失败: HTTP {pk_resp.status_code}")
     n, e = _parse_rsa_public_key(pk_resp.json()["data"])
     enc_pwd = _rsa_encrypt_base64(self.password.encode(), n, e)
 
@@ -383,7 +383,7 @@ class BaozunAccountAPI:
     code = str(login_resp.get("code", ""))
     if code not in ("0", "200", "00000"):
       raise ValueError(
-          f"宝尊登录失败: {login_resp.get('message')} "
+          f"平台登录失败: {login_resp.get('message')} "
           f"(请检查账号密码是否填写正确)"
       )
 
@@ -446,7 +446,7 @@ class BaozunAccountAPI:
       ticket = self._fetch_ticket(session)
 
     if not ticket:
-      raise RuntimeError("未能获取宝尊访问票据 token，请稍后重试")
+      raise RuntimeError("未能获取平台访问票据 token，请稍后重试")
 
     return {
         "session": session,
@@ -480,7 +480,7 @@ class BaozunAccountAPI:
 
     ticket = self._fetch_ticket(session)
     if not ticket:
-      raise RuntimeError("未能获取宝尊访问票据 token，请稍后重试")
+      raise RuntimeError("未能获取平台访问票据 token，请稍后重试")
 
     return {
         "session": session,

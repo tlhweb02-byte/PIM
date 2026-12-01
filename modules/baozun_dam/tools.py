@@ -9,7 +9,7 @@ import requests
 import streamlit as st
 from PIL import Image, ImageOps
 
-from modules.baozun_expand.app import format_timing
+from modules.baozun_expand.app import format_timing, public
 from modules.baozun_expand.baozun_api import LoginRequired
 
 from . import layers, material
@@ -146,11 +146,11 @@ def _run(key: str, label: str, execute):
     print(f"[{label}] 完成 {timing}")
     status.update(label=f"{label}完成 · {timing}", state="complete", expanded=False)
   except LoginRequired:
-    status.update(label="需要邮箱验证码才能登录宝尊", state="running")
+    status.update(label="需要邮箱验证码才能登录平台", state="running")
   except Exception as e:
     state.pop(f"{key}_job", None)
     print(f"[{label}] 失败：{e}")
-    status.update(label=f"{label}失败：{e}", state="error")
+    status.update(label=f"{label}失败：{public(e)}", state="error")
   finally:
     waited.empty()
 
@@ -191,7 +191,7 @@ def _material_results(items, names: dict) -> list:
       size = f"{it['width']}×{it['height']}" if it.get("width") and it.get("height") else ""
       out.append({"label": label, "url": it["imageUrl"], "size": size})
     else:
-      out.append({"label": label, "error": it.get("errorMessage") or "处理失败"})
+      out.append({"label": label, "error": public(it.get("errorMessage") or "处理失败")})
   return out
 
 
@@ -328,6 +328,6 @@ def render_layers():
         with st.spinner("正在打包..."):
           state["lay_zip"] = build_zip(get_dam_api(), items)
       except (ValueError, LoginRequired, *NETWORK_ERRORS) as e:
-        st.error(f"打包失败：{e}")
+        st.error(f"打包失败：{public(e)}")
     if state.get("lay_zip"):
       st.download_button("下载 ZIP", state["lay_zip"], file_name="图层.zip", on_click="ignore", key="lay_zip_dl")

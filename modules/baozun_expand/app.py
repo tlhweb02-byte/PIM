@@ -17,7 +17,7 @@ RATIOS = {"原比例": None, "1:1": (1, 1), "3:4": (3, 4), "4:3": (4, 3), "9:16"
 ANCHORS = ["居中", "靠上", "靠下", "靠左", "靠右"]
 # 扩图线路：None 是原来的 ROSS 接口，其余是 DAM 任务系统里的模型
 ROUTES = {"快速": None, "图可丽": "TUKELI", "火山云": "VOLCENGINE"}
-ROUTE_HINTS = {"快速": "原来的宝尊扩图，大图会先缩到长边 2560 以内。",
+ROUTE_HINTS = {"快速": "标准扩图，大图会先缩到长边 2560 以内。",
                "图可丽": "DAM 扩图，画布最大 4096，会先转成透明 PNG，大图上传较慢。",
                "火山云": "DAM 扩图，画布最大 4096，上传 JPEG。"}
 
@@ -117,6 +117,11 @@ def layout_preview(img: Image.Image, c: dict, size: int = 640) -> Image.Image:
 @st.cache_resource
 def get_api() -> BaozunExpandAPI:
   return BaozunExpandAPI()
+
+
+def public(message) -> str:
+  """页面上不出现「宝尊」字样（用户要求）：接口返回的报错、说明显示前过滤"""
+  return str(message).replace("宝尊", "平台")
 
 
 def format_timing(timing: dict) -> str:
@@ -234,7 +239,7 @@ def render_ui():
     if provider:
       prompt = st.text_input("提示词（可选）", max_chars=800, key="exp_prompt",
                              placeholder="例如：保持主体不变，自然延伸背景",
-                             help="宝尊提示：填了提示词，有概率出图异常或不生效")
+                             help="注意：填了提示词，有概率出图异常或不生效")
 
   with col_left:
     uploaded = st.file_uploader(
@@ -300,7 +305,7 @@ def render_ui():
       if guest:
         _guest_failed(state, job, status, banner)
       else:
-        status.update(label="需要邮箱验证码才能登录宝尊", state="running")
+        status.update(label="需要邮箱验证码才能登录平台", state="running")
     except Exception as e:
       if guest:
         print(f"[扩图] 访客体验失败：{e}")
@@ -308,7 +313,7 @@ def render_ui():
       state.pop("exp_job", None)
       done = format_timing(job.get("timing", {}))
       if not guest:
-        status.update(label=f"扩图失败：{e}" + (f"（{done}）" if done else ""), state="error")
+        status.update(label=f"扩图失败：{public(e)}" + (f"（{done}）" if done else ""), state="error")
 
   # ---- 人工验证码（自动读取邮箱超时时）----
   api = get_api()
@@ -325,7 +330,7 @@ def render_ui():
         except Exception as e:
           api.pending = None
           state.pop("exp_job", None)
-          st.error(f"验证码校验失败：{e}（重新点击生成会发送新的验证码）")
+          st.error(f"验证码校验失败：{public(e)}（重新点击生成会发送新的验证码）")
 
   # ---- 结果：一直保留到下一次生成 ----
   urls = state.get("exp_results")

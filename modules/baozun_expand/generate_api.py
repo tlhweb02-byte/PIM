@@ -102,7 +102,7 @@ class BaozunGenerateAPI:
     data = _json(resp)
     info = data.get("data") if isinstance(data, dict) else None
     if not info or not info.get("jobNumber"):
-      raise ValueError("读取宝尊账号工号失败，请稍后重试")
+      raise ValueError("读取平台账号工号失败，请稍后重试")
     self._emp = (str(info["jobNumber"]), info.get("userName") or "")
     return self._emp
 
@@ -141,7 +141,7 @@ class BaozunGenerateAPI:
       code = self._find_recent_batch(payload, sent_at)
       if code:
         return code
-      raise ValueError("提交时网络超时，宝尊没有收到任务（未扣额度），请重试") from e
+      raise ValueError("提交时网络超时，平台没有收到任务（未扣额度），请重试") from e
     inner = data.get("data") if isinstance(data, dict) else None
     code = None
     if isinstance(inner, dict):
@@ -196,11 +196,11 @@ class BaozunGenerateAPI:
       except NETWORK_ERRORS:
         errors += 1
         if errors >= MAX_POLL_ERRORS:
-          raise ValueError(f"连续 {errors} 次连不上宝尊，任务仍在宝尊生成（批次 {batch_code[:8]}），可稍后到 ROSS「我的创作」查看")
+          raise ValueError(f"连续 {errors} 次连不上平台，任务仍在平台生成（批次 {batch_code[:8]}），可稍后到 ROSS「我的创作」查看")
         batch = {}
       status = batch.get("status")
       if status == FAILED:
-        raise ValueError(batch.get("failReason") or batch.get("errorMsg") or "宝尊返回生成失败（该模型当前可能不可用，可换个模型重试）")
+        raise ValueError(batch.get("failReason") or batch.get("errorMsg") or "平台返回生成失败（该模型当前可能不可用，可换个模型重试）")
       if status == DONE:
         urls = image_urls(batch)
         if urls:
@@ -209,4 +209,4 @@ class BaozunGenerateAPI:
       if on_tick:
         on_tick(int(time.time() - start))
       time.sleep(poll_interval)
-    raise TimeoutError(f"生成超时（{timeout // 60} 分钟），最新状态 status={status}；任务仍可能在宝尊完成，可到 ROSS「我的创作」查看")
+    raise TimeoutError(f"生成超时（{timeout // 60} 分钟），最新状态 status={status}；任务仍可能在平台完成，可到 ROSS「我的创作」查看")

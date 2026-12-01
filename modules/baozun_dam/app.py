@@ -15,7 +15,7 @@ import io
 from PIL import Image
 
 from modules import trial
-from modules.baozun_expand.app import get_api, prepare_image
+from modules.baozun_expand.app import get_api, prepare_image, public
 from modules.baozun_expand.baozun_api import LoginRequired
 
 from .dam_api import API_VERSION, MAX_N, check_custom_size, content_type, custom_size_rule, MAX_PROMPT, QUALITIES, DamAPI, build_payload, fit_custom_size, resize_to, size_options, slow_hint, validate
@@ -181,7 +181,7 @@ def _login_box(state, job_key="dam_job"):
     except Exception as e:
       api.pending = None
       state.pop(job_key, None)
-      st.error(f"验证码校验失败：{e}（重新点击生成会发送新的验证码）")
+      st.error(f"验证码校验失败：{public(e)}（重新点击生成会发送新的验证码）")
 
 
 def render_ui():
@@ -199,16 +199,16 @@ def render_ui():
     if guest:  # 验证码关系到宝尊账号，不对访客开放
       st.warning("素材生成暂时不可用，请稍后再试")
       return
-    st.warning("需要邮箱验证码才能登录宝尊")
+    st.warning("需要邮箱验证码才能登录平台")
     _login_box(state)
     return
   except Exception as e:
-    st.error("素材生成暂时不可用，请稍后再试" if guest else f"连接 DAM 失败：{e}")
+    st.error("素材生成暂时不可用，请稍后再试" if guest else f"连接 DAM 失败：{public(e)}")
     if st.button("重试"):
       st.rerun()
     return
   names = {m["code"]: m["name"] for m in models}
-  descs = {m["code"]: m.get("description") or "" for m in models}
+  descs = {m["code"]: public(m.get("description") or "") for m in models}
   codes = list(names)
 
   col_left, col_right = st.columns([3, 2])
@@ -219,7 +219,7 @@ def render_ui():
     try:
       caps = dam.capabilities(model)
     except Exception as e:
-      st.error("素材生成暂时不可用，请稍后再试" if guest else f"读取模型参数失败：{e}")
+      st.error("素材生成暂时不可用，请稍后再试" if guest else f"读取模型参数失败：{public(e)}")
       return
     opts = size_options(caps)
     labels = [o["label"] for o in opts]
@@ -314,14 +314,14 @@ def render_ui():
       if guest:
         _guest_failed(state, job, status, banner)
       else:
-        status.update(label="需要邮箱验证码才能登录宝尊", state="running")
+        status.update(label="需要邮箱验证码才能登录平台", state="running")
     except Exception as e:
       if guest:
         print(f"[素材生成] 访客体验失败：{e}")
         _guest_failed(state, job, status, banner)
       else:
         state.pop("dam_job", None)
-        status.update(label=f"生成失败：{e}", state="error")
+        status.update(label=f"生成失败：{public(e)}", state="error")
 
   if not guest:
     _login_box(state)
@@ -388,7 +388,7 @@ def _recent_section(state):
             im["url"] = dam.image_url(im["id"])
         state["dam_recent"] = items
       except Exception as e:
-        st.error(f"读取历史失败：{e}")
+        st.error(f"读取历史失败：{public(e)}")
     items = state.get("dam_recent")
     if items == []:
       st.caption("还没有生成记录")

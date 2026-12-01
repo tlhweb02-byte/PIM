@@ -1,5 +1,6 @@
 """页面冒烟测试与图片压缩回归测试：python -m unittest test_pages。"""
 import io
+import os
 import unittest
 import zipfile
 from pathlib import Path
@@ -129,7 +130,7 @@ class CvEntryTests(unittest.TestCase):
 
 
 class NavGroupTests(unittest.TestCase):
-    """检测类页面收在「环境检测」，图像工具收在「素材生成」；悬停脚本按分组名里的图标认按钮"""
+    """检测类页面收在「环境检测」，图像工具收在「浣客生图」；悬停脚本按分组名里的图标认按钮"""
 
     def test_groups(self):
         script = (
@@ -149,8 +150,36 @@ class NavGroupTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0, app.exception)
         nav = app.session_state["nav"]
         self.assertEqual(nav[":material/radar: 环境检测"], ["Claude 检测", "Claude 检测", "ChatGPT 检测", "分流测试", "模型指纹检测"])
-        self.assertEqual(nav[":material/photo_library: 素材生成"], ["素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
+        self.assertEqual(nav[":material/photo_library: 浣客生图"], ["素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
         self.assertFalse([t for t in nav["更多"] if "检测" in t or t == "分流测试"])
+
+
+class BrandNameTests(unittest.TestCase):
+    """生图相关页面不出现「宝尊」字样：检查代码里的字符串（注释、文档、日志和识别邮件的关键词除外）"""
+
+    def test_no_baozun_in_text(self):
+        import ast
+        import glob
+        bad = []
+        for path in [APP] + glob.glob(os.path.join(os.path.dirname(APP), "modules", "baozun_*", "*.py")):
+            with open(path, encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            skip = set()
+            for n in ast.walk(tree):
+                body = getattr(n, "body", None)
+                if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and body and isinstance(body[0], ast.Expr):
+                    skip.add(id(body[0].value))
+                if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "print":
+                    skip.update(id(c) for c in ast.walk(n))
+            for n in ast.walk(tree):
+                if (isinstance(n, ast.Constant) and isinstance(n.value, str) and "宝尊" in n.value and id(n) not in skip
+                        and n.value != "宝尊" and "UAC|宝尊|baozun" not in n.value):
+                    bad.append((os.path.basename(path), n.lineno, n.value))
+        self.assertEqual(bad, [])
+
+    def test_remote_message_filtered(self):
+        from modules.baozun_expand.app import public
+        self.assertEqual(public(ValueError("宝尊服务繁忙")), "平台服务繁忙")
 
 
 class FontsPageTests(unittest.TestCase):

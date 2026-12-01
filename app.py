@@ -73,6 +73,6 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
 
 main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, figma, expand, *([cv] if is_owner else []), account]
 checks = [claude, claude_lower, gpt, split, fingerprint]  # 「环境检测」下拉菜单，同样是悬停展开
-create = [dam, cutout, layer_split, upscale, compress]  # 「素材生成」下拉菜单：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
+create = [dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
 more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
-st.navigation({"": main, ":material/radar: 环境检测": checks, ":material/photo_library: 素材生成": create, "更多": more}, position="top").run()
+st.navigation({"": main, ":material/radar: 环境检测": checks, ":material/photo_library: 浣客生图": create, "更多": more}, position="top").run()

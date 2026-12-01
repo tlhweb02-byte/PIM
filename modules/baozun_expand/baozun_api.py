@@ -129,7 +129,7 @@ class BaozunExpandAPI:
     self.tenant = result["tenant"]
     if not self._exchange_login():
       self.token = ""
-      raise ValueError("宝尊登录成功，但网关会话兑换失败，请稍后重试")
+      raise ValueError("平台登录成功，但网关会话兑换失败，请稍后重试")
     self._save_login_cache()
 
   def _exchange_login(self) -> bool:
@@ -209,7 +209,7 @@ class BaozunExpandAPI:
       if not self._is_auth_fail(resp.text):
         return resp
       if attempt == 1:
-        raise ValueError("宝尊登录已失效，重新登录后仍被拒绝，请稍后重试")
+        raise ValueError("平台登录已失效，重新登录后仍被拒绝，请稍后重试")
       with self._lock:
         if self.token == used_token:  # 其他人还没刷新过，才由自己重新登录
           self._login()
@@ -247,8 +247,8 @@ class BaozunExpandAPI:
         code = _as_code(data)
       if code:
         return code
-      raise ValueError(f"上传图片失败: 宝尊返回内容无法识别 ({str(data)[:120]})")
-    raise ValueError("上传图片失败: 宝尊上传接口均不存在 (404)")
+      raise ValueError(f"上传图片失败: 平台返回内容无法识别 ({str(data)[:120]})")
+    raise ValueError("上传图片失败: 平台上传接口均不存在 (404)")
 
   def submit_image_expand(
       self,
@@ -291,7 +291,7 @@ class BaozunExpandAPI:
       code = _as_code(data)
     if code:
       return code
-    raise ValueError(f"提交扩图任务失败: 宝尊返回内容无法识别 ({str(data)[:120]})")
+    raise ValueError(f"提交扩图任务失败: 平台返回内容无法识别 ({str(data)[:120]})")
 
   def get_image_expand_result(
       self,
@@ -324,4 +324,4 @@ class BaozunExpandAPI:
       time.sleep(poll_interval)
     if urls:
       return urls
-    raise TimeoutError(f"扩图超时（{timeout // 60} 分钟）。宝尊最新状态: {last}")
+    raise TimeoutError(f"扩图超时（{timeout // 60} 分钟）。平台最新状态: {last}")

@@ -46,7 +46,7 @@ html:not([data-theme="dark"]) .rako-theme .sun, html[data-theme="dark"] .rako-th
 header div:has(> div > div > [data-testid="stTopNavLinkContainer"]) { justify-content: flex-end; }
 /* 账号 / 登录排在「更多」菜单右边（导航组件用行内 order 排序，需 !important） */
 header .rc-overflow-item:has(a[href$="/account"]) { order: 999 !important; }
-/* 「环境检测」「素材生成」是下拉菜单，Streamlit 固定把菜单排在普通页面后面：挪回 AI 服务右边，「更多」仍在最后 */
+/* 「环境检测」「浣客生图」是下拉菜单，Streamlit 固定把菜单排在普通页面后面：挪回 AI 服务右边，「更多」仍在最后 */
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"]) { order: 100 !important; }
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="radar"]) { order: 4 !important; }
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="photo_library"]) { order: 5 !important; }

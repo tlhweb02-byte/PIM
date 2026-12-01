@@ -335,7 +335,7 @@ class DamAPI:
     catalogs = (info or {}).get("catalogCodes") or [c.get("catalogCode") for c in (info or {}).get("catalogs") or []]
     catalog = (info or {}).get("lastUsedCatalogCode") or (catalogs[0] if catalogs else None)
     if not catalog:
-      raise ValueError("当前宝尊账号没有可用的 DAM 素材库")
+      raise ValueError("当前平台账号没有可用的 DAM 素材库")
     headers["catalogcode"] = catalog
     self.headers = headers
 
