@@ -129,6 +129,18 @@
     const t = $(a.hash); if (!t) return;
     e.preventDefault(); travel(t, a.hash);
   });
+  // 底栏宽过封面页脚左右文字之间的空隙时收紧，免得压住文字
+  const fit = () => {
+    const [l, r] = $$(".cover .cover-bot span").map((s) => s.getBoundingClientRect());
+    const room = r.left - l.right - 24; dockbar.dataset.fit = ""; dockbar.style.left = "";
+    if (W > 820) {
+      for (let n = 1; n < 4 && dockbar.offsetWidth > room; n++) dockbar.dataset.fit = "f" + n; // 一级比一级窄
+      if (dockbar.dataset.fit) dockbar.style.left = (l.right + r.left) / 2 + "px"; // 左右文字不一样长，居中在空隙里
+    }
+    cur = -1; // 当前章节的底色重新对位
+  };
+  fit(); addEventListener("resize", fit); document.fonts.addEventListener("loadingdone", fit);
+
   // 往下滚时收起导航，往上滚时出现
   let last = scrollY, acc = 0;
   if (W <= 820 && scrollY < 60) dockbar.classList.add("hide"); // 手机首屏放不下，滚动后再出现
