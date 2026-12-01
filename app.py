@@ -71,6 +71,7 @@ def home():
 account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
-main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, dam, figma, expand, compress, account]
-more = [cutout, layer_split, upscale, excel, fonts, stats, *([pc] if is_owner or not user else []), vpn, claude, claude_lower, gpt, split, fingerprint, *([cv] if is_owner else [])]  # 收进「更多」下拉菜单
-st.navigation({"": main, "更多": more}, position="top").run()
+main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, figma, expand, compress, account]
+create = [dam, cutout, layer_split, upscale]  # 「素材生成」下拉菜单：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
+more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn, claude, claude_lower, gpt, split, fingerprint, *([cv] if is_owner else [])]  # 收进「更多」下拉菜单
+st.navigation({"": main, ":material/photo_library: 素材生成": create, "更多": more}, position="top").run()

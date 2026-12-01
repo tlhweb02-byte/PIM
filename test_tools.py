@@ -210,7 +210,7 @@ class PageTests(unittest.TestCase):
 
 
 class NavTests(unittest.TestCase):
-  def test_members_only_in_more(self):
+  def test_members_only_in_create_menu(self):
     """三个工具扣额度：访客打开只看到登录页"""
     app = "app.py"
     for user, want in (({"username": "a"}, True), (None, False)):
@@ -218,7 +218,7 @@ class NavTests(unittest.TestCase):
                 "from modules.baozun_dam import app as dam, tools\n"
                 "fns = (tools.render_cutout, tools.render_layers, tools.render_upscale)\n"
                 "def nav(pages, **kw):\n"
-                "    st.session_state['got'] = [(p.title, p._page in fns) for p in pages['更多'] if p.url_path in ('cutout', 'layers', 'upscale')]\n"
+                "    st.session_state['got'] = [(p.title, p._page in fns) for g, ps in pages.items() if g.endswith('素材生成') for p in ps if p.url_path in ('cutout', 'layers', 'upscale')]\n"
                 "    return mock.Mock()\n"
                 f"with mock.patch.object(auth, 'current_user', return_value={user!r}), mock.patch.object(trial, 'sync_cookie'), \\\n"
                 "     mock.patch.object(dam, 'get_dam_api'), mock.patch.object(st, 'navigation', nav):\n"
