@@ -85,7 +85,11 @@
       g.beginPath(); g.arc(388, 72, 62, 0, Math.PI * 2); g.fill();
       g.globalCompositeOperation = "source-over";
       star(388, 72, 58);
-    }).map(([x, y]) => [x * 0.95, y * 0.95, rand(-0.06, 0.06)]);
+    }).map(([x, y]) => {
+      // 气泡内部只有「AI」两个字，落在这个范围里的粒子做流光；第 4 个值是它在流光里的位置（约 0..1，略带倾斜），其余为 -1
+      const ai = Math.abs(x + 0.087) < 0.64 && Math.abs(y) < 0.38;
+      return [x * 0.95, y * 0.95, rand(-0.06, 0.06), ai ? (x + 0.6 - y * 0.25) / 1.05 : -1];
+    });
   }
 
   function grid() { // 表格转化：表格框线（横线 + 竖线），按线长分配粒子
@@ -193,8 +197,32 @@
     sg.fillStyle = grad;
     sg.fillRect(0, 0, 64, 64);
   }
-  paintSprite();
-  addEventListener("rako-theme", paintSprite);
+  // 气泡里「AI」的流光贴图：颜色直接取 home.css 的 --ai-1…5，与左边标题的「AI」一致
+  const AI_STEPS = 48, AI_PERIOD = 7;
+  let aiSprites = [];
+  function paintAi() {
+    const css = getComputedStyle(document.documentElement);
+    const hex = [1, 2, 3, 4, 5].map((k) => css.getPropertyValue(`--ai-${k}`).trim());
+    if (hex.some((h) => !/^#[0-9a-f]{6}$/i.test(h))) { aiSprites = []; return; } // 样式还没加载好，下一帧再试
+    const rgb = hex.map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)));
+    aiSprites = Array.from({ length: AI_STEPS }, (_, k) => {
+      const u = (k / AI_STEPS) * rgb.length, j = Math.floor(u), c0 = rgb[j], c1 = rgb[(j + 1) % rgb.length];
+      const c = c0.map((v, m) => Math.round(lerp(v, c1[m], u - j))).join(",");
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 64;
+      const g = cv.getContext("2d"), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, `rgba(${c},1)`);
+      grad.addColorStop(0.28, `rgba(${c},0.95)`);
+      grad.addColorStop(0.5, `rgba(${c},0.22)`);
+      grad.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      return cv;
+    });
+  }
+  const repaint = () => { paintSprite(); paintAi(); };
+  repaint();
+  addEventListener("rako-theme", repaint);
 
   let W = 0, Hh = 0, DPR = 1;
   function resize() {
@@ -258,7 +286,7 @@
   function destroy() {
     cancelAnimationFrame(raf);
     removeEventListener("resize", resize);
-    removeEventListener("rako-theme", paintSprite);
+    removeEventListener("rako-theme", repaint);
     removeEventListener("pointermove", onMove);
     document.removeEventListener("pointerleave", onLeave);
     canvas.remove(); dots.remove();
@@ -294,6 +322,11 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, Hh);
     const A = SHAPES[a], B = SHAPES[b], R = 120;
+    // 「AI」流光：只在气泡形态下有颜色，滚动拆解时随之褪成普通粒子
+    if (!aiSprites.length) paintAi();
+    const aiMix = a === 0 && aiSprites.length ? 1 - t : 0;
+    const aiClock = reduceMotion ? 0 : (time / AI_PERIOD) % 1;
+    const sweep = reduceMotion ? -9 : (aiClock - 0.45) / 0.25 * 1.6 - 0.3; // 每圈扫过一次的高光
 
     for (let i = 0; i < N; i++) {
       const q = P[i];
@@ -334,7 +367,13 @@
       const near = physics && mouse.active ? Math.max(0, 1 - Math.hypot(sx - mouse.x, sy - mouse.y) / R) * 0.4 : 0;
       ctx.globalAlpha = Math.min(1, (0.12 + 0.6 * depth) * breath * fade + near);
       const s = (1.4 + 4.2 * depth) * q.size * f;
-      ctx.drawImage(sprite, sx - s, sy - s, s * 2, s * 2);
+      const u = SHAPES[0][i][3], mix = u >= 0 ? aiMix : 0;
+      if (!mix) { ctx.drawImage(sprite, sx - s, sy - s, s * 2, s * 2); continue; }
+      const base = ctx.globalAlpha, shine = Math.max(0, 1 - Math.abs(u - sweep) / 0.16) * mix;
+      if (mix < 1) { ctx.globalAlpha = base * (1 - mix); ctx.drawImage(sprite, sx - s, sy - s, s * 2, s * 2); }
+      const k = Math.floor((((u + aiClock) % 1 + 1) % 1) * AI_STEPS), cs = s * (1.25 + 0.55 * shine);
+      ctx.globalAlpha = Math.min(1, base * (2 + 0.8 * shine)) * mix;
+      ctx.drawImage(aiSprites[k], sx - cs, sy - cs, cs * 2, cs * 2);
     }
     ctx.globalAlpha = 1;
     raf = requestAnimationFrame(frame);
