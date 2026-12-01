@@ -130,48 +130,23 @@ def _dam():
 
 
 def _run_dam_job(job, status):
-  """走 DAM 任务系统：建任务 → 上传 → 启动 → 等结果。
-  启动（扣额度）只发一次：先记下 run_sent 再发，页面被打断后只查状态，不会重复启动。"""
-  from modules.baozun_dam import outpaint
-  dam, p = _dam(), job["params"]
-  timing = job.setdefault("timing", {})
-  if not job.get("uploaded"):
-    status.write("准备图片...")
+  """走 DAM 任务系统，流程和「启动只发一次」见 material.execute"""
+  from modules.baozun_dam import material, outpaint
+  p = job["params"]
+
+  def prepare():
     source = outpaint.build_source(job["file"], job["filename"], p, job["provider"])
-    status.write(f"上传图片（{len(source[0]) / 1024 / 1024:.1f}MB）...")
-    t0 = time.time()
-    task = outpaint.create(dam, source, outpaint.edges_of(p["orig_w"], p["orig_h"], p),
-                           job["provider"], p["generated_num"], job.get("prompt", ""))
-    outpaint.upload(dam, task, source[0])
-    timing["上传"] = time.time() - t0
-    job["before"] = outpaint.status(dam, task["id"]).get("status")
-    job["record"], job["uploaded"] = task["id"], True
-  if not job.get("running"):
-    sent = job.get("run_sent")
-    if not sent:
-      status.write("提交扩图任务...")
-      job["run_sent"] = True
-      try:
-        outpaint.run(dam, job["record"])
-        job["running"] = True
-      except LoginRequired:
-        job["run_sent"] = False  # 还没发出去，登录后可以再发
-        raise
-      except outpaint.NETWORK_ERRORS:
-        pass
-    if not job.get("running"):
-      if not outpaint.started(dam, job["record"], job["before"]):
-        raise ValueError("提交时网络中断，没有查到 DAM 开始扩图。为避免重复扣额度没有自动重发，"
-                         "请先到 DAM 智能扩图的历史记录确认，再决定是否重新生成")
-      job["running"] = True
-    job["submitted_at"] = time.time()
-  status.write(" · ".join(filter(None, [format_timing(timing), "AI 生成中..."])))
+    return outpaint.task_payload(source, outpaint.edges_of(p["orig_w"], p["orig_h"], p),
+                                 job["provider"], p["generated_num"], job.get("prompt", ""))
+
   waited = st.empty()
-  urls = outpaint.wait(dam, job["record"],
-                       on_tick=lambda s: waited.caption(f"生成已等待 {time.time() - job['submitted_at']:.0f} 秒"))
-  timing["生成"] = time.time() - job["submitted_at"]
-  waited.empty()
-  print(f"[扩图] DAM {job['provider']} {p['bg_w']}x{p['bg_h']} {len(urls)} 张 {format_timing(timing)}")
+  try:
+    items = material.execute(_dam(), job, prepare, status.write, on_tick=lambda s: waited.caption(
+        f"生成已等待 {time.time() - job['submitted_at']:.0f} 秒"))
+  finally:
+    waited.empty()
+  urls = [i["imageUrl"] for i in items if i.get("status") == "SUCCEEDED" and i.get("imageUrl")]
+  print(f"[扩图] DAM {job['provider']} {p['bg_w']}x{p['bg_h']} {len(urls)} 张 {format_timing(job['timing'])}")
   return urls
 
 

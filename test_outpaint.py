@@ -6,6 +6,7 @@ from unittest import mock
 import requests
 from PIL import Image
 
+from modules.baozun_dam import material as mt
 from modules.baozun_dam import outpaint as op
 from modules.baozun_expand import app as exp
 from modules.baozun_expand.baozun_api import LoginRequired
@@ -106,23 +107,21 @@ class SourceTests(unittest.TestCase):
 
 class ApiTests(unittest.TestCase):
   def test_create_payload(self):
-    dam = FakeDam({("post", "/material-tasks"): {"taskId": 9, "upload": UPLOAD}})
     edges = {"top": .5, "bottom": .5, "left": 0, "right": 0}
-    t = op.create(dam, (b"xyz", "a.jpg", "image/jpeg"), edges, op.VOLC, 2, " ")
-    body = dam.calls[0][2]["json"]
+    body, files = op.task_payload((b"xyz", "a.jpg", "image/jpeg"), edges, op.VOLC, 2, " ")
     self.assertEqual(body["taskType"], "IMAGE_OUTPAINTING")
     self.assertEqual(body["outpainting"], {"provider": "VOLCENGINE", "mode": "FREE_EDGES", "ratio": None,
                                            "aspectRatio": None, "prompt": None, "imageCount": 2})
     src = body["sources"][0]
     self.assertEqual((src["kind"], src["fileSize"], src["top"], src["right"], src["clientFileId"]),
-                     ("UPLOAD", 3, .5, 0, t["client_id"]))
+                     ("UPLOAD", 3, .5, 0, next(iter(files))))
 
   def test_upload_reports_etag(self):
     dam = FakeDam({("post", "/uploads/complete"): {}})
-    task = {"id": 9, "client_id": "c", "upload": {**UPLOAD, "items": [
+    task = {"id": 9, "upload": {**UPLOAD, "items": [
         {"clientFileId": "c", "objectKey": "x/y.jpg", "contentType": "image/jpeg"}]}}
-    with mock.patch.object(op.requests, "put", return_value=mock.Mock(status_code=200, headers={"ETag": '"e"'})) as put:
-      op.upload(dam, task, b"1")
+    with mock.patch.object(mt.requests, "put", return_value=mock.Mock(status_code=200, headers={"ETag": '"e"'})) as put:
+      mt.upload(dam, task, {"c": b"1"})
     self.assertEqual(put.call_args.args[0], "https://b.oss-cn-shanghai.aliyuncs.com/x/y.jpg")
     self.assertEqual(dam.calls[0][2]["json"], {"items": [{"clientFileId": "c", "etag": '"e"'}]})
 
@@ -132,14 +131,14 @@ class ApiTests(unittest.TestCase):
              {"imageIndex": 1, "status": "SUCCEEDED", "imageUrl": "u1"}]
     dam = FakeDam({("get", "/9"): [{"status": "RUNNING"}, requests.ReadTimeout(),
                                    {"status": "SUCCEEDED", "result": {"items": items}}]})
-    self.assertEqual(op.wait(dam, 9), ["u1", "u2"])
+    self.assertEqual([i.get("imageUrl") for i in mt.wait(dam, 9)], ["u1", "u2", None])
 
   @mock.patch("time.sleep")
   def test_wait_shows_real_reason(self, _):
     dam = FakeDam({("get", "/9"): {"status": "FAILED", "result": {"items": [
         {"status": "FAILED", "errorMessage": "内容违规"}]}}})
     with self.assertRaisesRegex(ValueError, "内容违规"):
-      op.wait(dam, 9)
+      mt.wait(dam, 9)
 
 
 class JobTests(unittest.TestCase):
@@ -151,7 +150,7 @@ class JobTests(unittest.TestCase):
     done = {"status": "SUCCEEDED", "result": {"items": [{"status": "SUCCEEDED", "imageUrl": "u"}]}}
     self.routes = {("post", "/material-tasks"): {"taskId": 9, "upload": UPLOAD}, ("post", "/run"): {},
                    ("get", "/9"): [{"status": "READY"}, {"status": "RUNNING"}, done]}
-    for p in (mock.patch.object(op, "upload"), mock.patch("time.sleep"), mock.patch.object(exp.st, "empty")):
+    for p in (mock.patch.object(mt, "upload"), mock.patch("time.sleep"), mock.patch.object(exp.st, "empty")):
       p.start()
       self.addCleanup(p.stop)
 

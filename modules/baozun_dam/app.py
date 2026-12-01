@@ -164,7 +164,7 @@ def _wait_and_download(dam, job, status, bar, model, quality, estimate):
   return results
 
 
-def _login_box(state):
+def _login_box(state, job_key="dam_job"):
   """自动读取邮箱验证码超时时，人工输入（与智能扩图共用登录）"""
   api = get_api()
   if not api.pending:
@@ -180,7 +180,7 @@ def _login_box(state):
       st.rerun()
     except Exception as e:
       api.pending = None
-      state.pop("dam_job", None)
+      state.pop(job_key, None)
       st.error(f"验证码校验失败：{e}（重新点击生成会发送新的验证码）")
 
 

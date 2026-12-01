@@ -34,7 +34,7 @@ BASE = "https://ross-api.baozun.com/ddc-dam-backend"
 EXPERT = "DEFAULT"
 MAX_PROMPT = 1000
 # 改了 DamAPI 后加 1：页面的 st.cache_resource 会因此换用新对象（热重载不会清缓存）
-API_VERSION = 9
+API_VERSION = 10
 MAX_N = 4
 QUALITIES = {"标准": "low", "高": "medium", "超高": "high"}  # 与 DAM 前端档位一致
 NETWORK_ERRORS = (requests.ConnectionError, requests.Timeout)
@@ -447,7 +447,7 @@ class DamAPI:
         "title": prompt.strip()[:255], "modelCode": model, "sceneCode": "FREE_PLAY", "expertCode": EXPERT})
     return int(data["id"])
 
-  def upload_references(self, conversation_id: int, files: list) -> list:
+  def upload_references(self, conversation_id: int, files: list, purpose: str = "AI_CONVERSATION_SOURCE") -> list:
     """上传参考图到 DAM，返回 objectKey 列表。files: [(字节, 文件名)]，须为 jpeg / png / webp"""
     items = []
     for i, (data, name) in enumerate(files):
@@ -457,7 +457,7 @@ class DamAPI:
       items.append({"clientFileId": f"conv-{i}-{int(time.time() * 1000)}", "originalFilename": name,
                     "size": len(data), "contentType": ctype, "data": data})
     init = self._request("post", "/api/ai/uploads/sts/init", retries=2, json={
-        "purpose": "AI_CONVERSATION_SOURCE", "conversationId": conversation_id,
+        "purpose": purpose, "conversationId": conversation_id,
         "files": [{k: v for k, v in it.items() if k != "data"} for it in items]})
     by_id = {it["clientFileId"]: it for it in items}
     ep = init["endpoint"]
