@@ -260,7 +260,7 @@
 
   // 3D 徽标：快滚到时才加载
   $$(".gem").forEach((gem) => {
-    const go = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; go.disconnect(); import("/cv/ugg3d.js?v=786793").then((m) => m.mount(gem, calm)).catch(() => {}); }, { rootMargin: "100% 0px" });
+    const go = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; go.disconnect(); import("/cv/ugg3d.js?v=9d68ac").then((m) => m.mount(gem, calm)).catch(() => {}); }, { rootMargin: "100% 0px" });
     go.observe(gem);
   });
 

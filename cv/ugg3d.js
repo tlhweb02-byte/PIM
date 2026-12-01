@@ -6,7 +6,7 @@ in vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}`;
 const HEAD = `#version 300 es
 precision highp float;precision highp sampler2D;
 in vec2 v;out vec4 o;
-uniform mat3 M;uniform float px,tm;uniform sampler2D T;
+uniform mat3 M;uniform float px,tm;uniform sampler2D T,P;uniform int ns;
 const vec3 EYE=vec3(0.,0.,6.);
 // 沿厚度方向挤出，边缘倒圆
 float ext(float d,float z,float h,float r){vec2 w=vec2(d,abs(z)-h)+r;return min(max(w.x,w.y),0.)+length(max(w,0.))-r;}
@@ -35,13 +35,13 @@ vec3 env(vec3 d,float b){
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 `;
-const MAIN = `void main(){
+const MAIN = `vec4 trace(vec2 v,float px){
   mat3 I=transpose(M);
   vec3 ro=I*EYE,rd=I*normalize(vec3(v*1.32,-6.));
   // 先和包围盒求交，盒外的像素直接跳过
   vec3 iv=1./rd,t0=(B0-ro)*iv,t1=(B1-ro)*iv,mn=min(t0,t1),mx=max(t0,t1);
   float t=max(max(mn.x,mn.y),mn.z),te=min(min(mx.x,mx.y),mx.z);
-  o=vec4(0.);if(t>te)return;
+  if(t>te)return vec4(0.);
   float e=px*6.,best=1e3,bt=t,id=0.,hit=0.;
   for(int i=0;i<88;i++){
     vec2 m=map(ro+rd*t);
@@ -50,11 +50,24 @@ const MAIN = `void main(){
     t+=m.x*.75;if(t>te)break;
   }
   float cov=hit>.5?1.:clamp(1.-best/e,0.,1.);   // 轮廓抗锯齿：离表面不到一个像素的按距离渐隐
-  if(cov<.004)return;
+  if(cov<.004)return vec4(0.);
   vec3 c=shade(ro+rd*bt,rd,id,max(e*.45,.0016));
   c=mix(c,1.-exp(-(c-.6)/.4)*.4,step(.6,c));      // 只压高光，中间调不动，金色不发白
   c=pow(clamp(c,0.,1.),vec3(1./2.2));
-  o=vec4(clamp(c,0.,1.)*cov,cov);
+  return vec4(clamp(c,0.,1.)*cov,cov);
+}
+// 第一遍（ns=0）每像素一次；第二遍读第一遍的结果，和周围差异大的像素（轮廓、立体字、倒角、高光边）再补 ns 次取平均
+const vec2 OFF[8]=vec2[8](vec2(-.1875,-.3125),vec2(.1875,.4375),vec2(-.3125,.3125),vec2(.3125,.0625),vec2(.4375,-.4375),vec2(-.4375,-.0625),vec2(.0625,-.1875),vec2(-.0625,.1875));
+void main(){
+  if(ns==0){o=trace(v,px);return;}
+  ivec2 c=ivec2(gl_FragCoord.xy),m=textureSize(P,0)-1;
+  vec4 a=texelFetch(P,c,0),lo=a,hi=a;
+  for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec4 b=texelFetch(P,clamp(c+ivec2(i,j),ivec2(0),m),0);lo=min(lo,b);hi=max(hi,b);}
+  vec4 d=hi-lo;
+  if(max(max(d.r,d.g),max(d.b,d.a))<.09){o=a;return;}
+  vec4 q=vec4(0.);float k=2./float(m.x+1);
+  for(int i=0;i<ns;i++)q+=trace(v+OFF[i]*k,px*.5);
+  o=q/float(ns);
 }`;
 
 const UGG = `
@@ -222,14 +235,23 @@ export async function mount(host, calm) {
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.W, f.Hh, 0, gl.RED, gl.FLOAT, f.r);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  const uM = gl.getUniformLocation(pr, "M"), uP = gl.getUniformLocation(pr, "px"), uT = gl.getUniformLocation(pr, "tm");
+  const uM = gl.getUniformLocation(pr, "M"), uP = gl.getUniformLocation(pr, "px"), uT = gl.getUniformLocation(pr, "tm"), uN = gl.getUniformLocation(pr, "ns");
+  gl.uniform1i(gl.getUniformLocation(pr, "P"), 1);
+  // 第一遍的画面存这里，给第二遍找边缘用
+  const tex = gl.createTexture(), fb = gl.createFramebuffer();
   cv.setAttribute("role", "img"); cv.setAttribute("aria-label", host.querySelector("img").alt); host.append(cv);
 
-  let q = 1, dirty = true; // q：分辨率系数，帧率跟不上时自动降
+  const dpr = devicePixelRatio || 1, lowDpr = dpr < 1.5;
+  let q = 1, ns = lowDpr ? 8 : dpr < 2.5 ? 4 : 2, dirty = true; // ns：边缘采样数，q：分辨率系数；帧率跟不上时先减采样再降分辨率
   const fit = () => {
     const s = cv.clientWidth; if (!s) return;
     const n = Math.round(Math.min(s * Math.min(devicePixelRatio || 1, 2.5), 1400) * q);
-    if (cv.width !== n) { cv.width = cv.height = n; gl.viewport(0, 0, n, n); dirty = true; }
+    if (cv.width !== n) { cv.width = cv.height = n; gl.viewport(0, 0, n, n); dirty = true;
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    }
   };
   new ResizeObserver(fit).observe(cv); fit();
 
@@ -250,7 +272,11 @@ export async function mount(host, calm) {
     const [a, b, c, d, e, g] = [Math.cos(X), Math.sin(X), Math.cos(Y), Math.sin(Y), Math.cos(Z), Math.sin(Z)];
     // M = Rx(-X) · Ry(Y) · Rz(Z)，按列存放
     gl.uniformMatrix3fv(uM, false, [c * e, a * g - b * d * e, -b * g - a * d * e, -c * g, a * e + b * d * g, -b * e + a * d * g, d, b * c, a * c]);
-    gl.uniform1f(uT, calm ? 0 : T); gl.uniform1f(uP, 2.64 / cv.width / 6); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1f(uT, calm ? 0 : T); gl.uniform1f(uP, 2.64 / cv.width / 6);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); // 正在往里画的贴图不能同时绑着
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.uniform1i(uN, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.uniform1i(uN, ns); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function tick(now) {
     raf = 0; const gap = now - last, dt = Math.min(.05, gap / 1000 || .016); last = now; T += dt;
@@ -262,8 +288,8 @@ export async function mount(host, calm) {
     }
     draw(); dirty = false;
     if (!host.classList.contains("gl")) { host.classList.add("gl"); host.style.transform = ""; }
-    // 连续低于 25 帧才降分辨率（低电量模式锁 30 帧不算），最低保留约一半
-    if (gap < 200) { slow += gap > 40 ? 1 : -.5; slow = Math.max(0, slow); if (slow > 24 && q > .6) { q *= .8; slow = 0; fit(); } }
+    // 连续低于 25 帧才降画质（低电量模式锁 30 帧不算）：先减边缘采样，再降分辨率；1 倍屏降多了会糊，只降一档
+    if (gap < 200) { slow += gap > 40 ? 1 : -.5; slow = Math.max(0, slow); if (slow > 24) { slow = 0; if (ns > 2) ns /= 2; else if (q > (lowDpr ? .9 : .7)) { q *= .8; fit(); } } }
     const still = calm && !on && Math.abs(vy) + Math.abs(vp) < .01 && Math.abs(pitch) < .002 && Math.abs(yaw - Math.round(yaw / K.turn) * K.turn) < .002;
     if (seen && !still) wake();
   }
