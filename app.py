@@ -60,7 +60,7 @@ gpt = st.Page(mod_gpt.render_ui, title="ChatGPT 检测", icon=":material/network
 split = st.Page(mod_split.render_ui, title="分流测试", icon=":material/alt_route:", url_path="split")
 # 站外网址，点了在新标签页打开（地址直接写在这里会和 mod_ai 重复，统一用它的常量）
 fingerprint = st.Page(mod_ai.FINGERPRINT_URL, title="模型指纹检测", icon=":material/fingerprint:")
-# 作品集是 nginx 直接提供的静态页，不是 Streamlit 页面，只能放完整网址跳转；入口只给站长看（/cv 本身仍是公开的）
+# 作品集是 nginx 直接提供的静态页，不是 Streamlit 页面，只能放完整网址跳转；入口所有人可见（用户要求）
 cv = st.Page("https://rako.im/cv", title="作品集", icon=":material/badge:")
 
 
@@ -71,7 +71,7 @@ def home():
 account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
-main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, figma, expand, *([cv] if is_owner else []), account]
+main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, figma, expand, cv, account]
 checks = [claude, claude_lower, gpt, split, fingerprint]  # 「环境检测」下拉菜单，同样是悬停展开
 create = [dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
 more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单

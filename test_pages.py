@@ -99,7 +99,7 @@ class PcAccessTests(unittest.TestCase):
 
 
 class CvEntryTests(unittest.TestCase):
-    """导航里的作品集入口只有 longhui 能看到"""
+    """导航里的作品集入口所有人可见，包括未登录的访客"""
 
     def _cv_entries(self, username):
         user = {"username": username} if username else None
@@ -121,12 +121,9 @@ class CvEntryTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0, app.exception)
         return app.session_state["cv"]
 
-    def test_owner_sees_it(self):
-        self.assertEqual(self._cv_entries("longhui"), [("", "作品集", "https://rako.im/cv")])
-
-    def test_others_do_not(self):
-        for name in ("MR WANG", "longhui2", "Longhui", None):
-            self.assertEqual(self._cv_entries(name), [], name)
+    def test_everyone_sees_it(self):
+        for name in ("longhui", "MR WANG", None):
+            self.assertEqual(self._cv_entries(name), [("", "作品集", "https://rako.im/cv")], name)
 
 
 class NavGroupTests(unittest.TestCase):
