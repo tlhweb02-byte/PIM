@@ -230,6 +230,8 @@ def render_ui():
       route = st.segmented_control("扩图线路", list(ROUTES), default="快速", key="exp_route") or "快速"
       provider = ROUTES[route]
       st.caption(ROUTE_HINTS[route])
+    # 窗口较窄时比例按钮自动换行，不然最后的「自定义」要横向滚动才看得到
+    st.html('<style>.st-key-exp_ratio [data-testid="stButtonGroup"] :has(> button){flex-wrap:wrap;row-gap:6px}</style>')
     ratio_name = st.segmented_control("目标比例", list(RATIOS), default="原比例", key="exp_ratio")
     ratio = RATIOS.get(ratio_name or "原比例")
     custom = edges = None
