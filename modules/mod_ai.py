@@ -12,6 +12,8 @@ from modules.mod_vpn import copy_box_html
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 PHONE = "17673859827"  # 电话与微信同号
+# 大号显示按 3-4-4 分段方便记忆；间距由 ai.css 控制，选中复制、复制框、拨号仍是连续号码
+PHONE_HTML = "".join(f"<span>{s}</span>" for s in (PHONE[:3], PHONE[3:7], PHONE[7:]))
 
 # (名称, 价格, 一句话说明, 包含内容, 是否推荐)
 PLANS = [
@@ -162,7 +164,7 @@ def render_ui():
 
     _section("05", "联系")
     with st.container(key="ai-contact"):
-        st.html(f'<div class="ai-phone">{PHONE}</div><p>电话、微信同号。咨询时请说明「套餐 + 系统」，例如「标准部署 macOS」。</p>')
+        st.html(f'<div class="ai-phone">{PHONE_HTML}</div><p>电话、微信同号。咨询时请说明「套餐 + 系统」，例如「标准部署 macOS」。</p>')
         left, right = st.columns(2, gap="medium")
         left.html(copy_box_html("ai-wechat", PHONE, "微信"), unsafe_allow_javascript=True)
         right.html(f'<a class="ai-call" href="tel:{PHONE}">拨打电话</a>')

@@ -62,7 +62,8 @@
 .st-key-ai-faq summary p { font-weight: 600; }
 
 .st-key-ai-contact { background: var(--panel); border-radius: 24px; padding: 1.75rem; color: #FFFFFF; }
-.ai-phone { color: var(--on-solid); font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ai-phone { color: var(--on-solid); font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-phone span + span { margin-left: 0.32em; }
 .st-key-ai-contact p { color: #A1A1AA; margin: 0.25rem 0 0; }
 .ai-call, .ai-call:visited {
   display: block; box-sizing: border-box; min-height: 3rem; line-height: 3rem; border-radius: 999px; text-align: center;
