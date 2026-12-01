@@ -2,19 +2,10 @@
 /* 字体：按设计稿还原，开源字体（SIL OFL）取子集，授权见 font/OFL.txt。改了文字要重新取子集。
    苹方、SF Pro 是苹果专有字体，不能放到网站上：苹果设备用本机的，其他设备用最接近的思源黑体 / Inter / Mona Sans */
 /*FONTFACE*/
-@font-face{font-family:"LH Ext";src:url(/cv/font/ext-600.woff2?v=e88cd6) format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:"LH Ext";src:url(/cv/font/ext-800.woff2?v=9c860f) format("woff2");font-weight:800;font-display:swap}
-@font-face{font-family:"LH Ext";src:url(/cv/font/ext-900.woff2?v=5f8544) format("woff2");font-weight:900;font-display:swap}
-@font-face{font-family:"LH Wide";src:url(/cv/font/wide-700.woff2?v=e82861) format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:"LH Wide";src:url(/cv/font/wide-900.woff2?v=f20f5b) format("woff2");font-weight:900;font-display:swap}
 @font-face{font-family:"LH Exp";src:url(/cv/font/exp.woff2?v=7a87ca) format("woff2");font-weight:400 900;font-display:swap}
-@font-face{font-family:"LH Num";src:url(/cv/font/num.woff2?v=e4a2fd) format("woff2");font-weight:600 900;font-display:swap}
 @font-face{font-family:"LH Lat";src:url(/cv/font/lat.woff2?v=afb550) format("woff2");font-weight:400 800;font-display:swap}
-@font-face{font-family:"LH Oswald";src:url(/cv/font/osw.woff2?v=0e20e7) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"LH Fira";src:url(/cv/font/fira.woff2?v=7b8422) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"LH Han";src:url(/cv/font/han-400.woff2?v=96accb) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"LH Han";src:url(/cv/font/han-500.woff2?v=e0339d) format("woff2");font-weight:500;font-display:swap}
-@font-face{font-family:"LH Han";src:url(/cv/font/han-700.woff2?v=76af97) format("woff2");font-weight:600 900;font-display:swap}
+/* 首屏和底部导航的中文只有几十个字，单独一个小子集；改了这两处的文案要重新取子集。其余字体在 late.css */
+@font-face{font-family:"LH Cover";src:url(/cv/font/han-cover.woff2?v=b25b69) format("woff2");font-weight:400;font-display:swap}
 :root{--u:min(100vw/1920,1px);--blue:#2c72fd;--or:#fdba38;--ink:#1c1c1e;--mut:rgba(60,60,67,.8);--str:#3c3c43;--bg:#fafbfd;--sky:linear-gradient(180deg,#ebeff6,#f9fbff);--ease:cubic-bezier(.2,.8,.2,1);--pad:calc(100*var(--u));--sm:1;--r:calc(56*var(--u)*var(--sm));--han:"PingFang SC","LH Lat","LH Han","HarmonyOS Sans SC","MiSans","Microsoft YaHei",-apple-system,system-ui,sans-serif;--ext:"LH Ext",var(--han);--wide:"LH Wide",var(--han);--exp:"LH Exp",var(--han);--sf:-apple-system,BlinkMacSystemFont,"LH Num",var(--han);--num:var(--ext);--blue2:#1f66f0;--gold:#a26500;
 /* 字号共 8 级：标注 / 辅助 / 正文 / 小标题 / 卡片标题 / 页标题 / 数字 / 转场 */
 --fs-xs:clamp(12px,calc(19*var(--u)),18px);--fs-sm:clamp(13px,calc(24*var(--u)),20px);--fs-md:clamp(15px,calc(27*var(--u)),22px);--fs-lg:clamp(17px,calc(34*var(--u)),34px);--fs-xl:clamp(24px,calc(50*var(--u)),44px);--fs-2xl:clamp(28px,calc(62*var(--u)),62px);--fs-num:clamp(36px,calc(80*var(--u)),84px);--fs-veil:clamp(34px,5vw,84px);color-scheme:light}
@@ -62,6 +53,7 @@ section[id]{scroll-margin-top:0}
 /* ---- 导航 ---- */
 .bar{position:fixed;z-index:60;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--blue),var(--or));transform-origin:0 0;scale:0 1}
 .dock{position:fixed;z-index:50;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;padding:5px;border-radius:99px;background:rgba(255,255,255,.82);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 8px 34px rgba(20,30,60,.16),inset 0 0 0 1px rgba(255,255,255,.6);max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none;transition:translate .5s var(--ease),opacity .4s}
+.cover,.dock{font-family:"PingFang SC","LH Lat","LH Cover","LH Han","HarmonyOS Sans SC","MiSans","Microsoft YaHei",-apple-system,system-ui,sans-serif}
 .dock::-webkit-scrollbar{display:none}
 .dock.hide{translate:-50% 90px;opacity:0}
 .dock a{position:relative;padding:.57em 1.07em;border-radius:99px;font-size:clamp(14px,.9vw,20px);white-space:nowrap;color:#3c3c43;transition:color .3s}
@@ -310,7 +302,7 @@ main>.chapter{margin-top:calc(-1*var(--r))}
 /* ---- Arena 调研 ---- */
 .dark{color:#fff;background:#191000;padding:calc(90*var(--u)) var(--pad);overflow:hidden}
 .bgp{background:linear-gradient(180deg,#0c0800,#191000)}.oldp{background:linear-gradient(180deg,#191000,#261e0e)}.survey{background:linear-gradient(180deg,#261e0e,#3f382c)}
-.dark:before{-webkit-mask:linear-gradient(transparent,#000 22% 78%,transparent);mask:linear-gradient(transparent,#000 22% 78%,transparent);content:"";position:absolute;inset:0;background:url(/cv/img/bg_dark.webp) center/cover;opacity:.1;filter:grayscale(1);pointer-events:none}.data:before{display:none}.dark>*{position:relative}
+.dark:before{-webkit-mask:linear-gradient(transparent,#000 22% 78%,transparent);mask:linear-gradient(transparent,#000 22% 78%,transparent);content:"";position:absolute;inset:0;background:center/cover;opacity:.1;filter:grayscale(1);pointer-events:none}.data:before{display:none}.dark>*{position:relative}
 .dark .body{color:rgba(235,235,245,.82)}.dark .body strong{color:#ebebf5}
 .gt{font-size:var(--fs-2xl);line-height:1.3;font-weight:700}.gt span{background:linear-gradient(90deg,#e8d6b4,#b79a68);-webkit-background-clip:text;background-clip:text;color:transparent}
 .bgp{display:grid;grid-template-columns:840fr 830fr;gap:calc(100*var(--u));padding:calc(50*var(--u)) calc(50*var(--u)) calc(50*var(--u)) var(--pad)}.bgp>div{padding-top:calc(40*var(--u));display:flex;flex-direction:column}.bgp h4{font-size:var(--fs-lg);margin:calc(70*var(--u)) 0 calc(24*var(--u))}.bgp>div>.label{margin-top:auto;padding-top:calc(40*var(--u))}.bgp figure{border-radius:calc(40*var(--u)*var(--sm))}.bgp figure img{width:100%;height:100%;object-fit:cover}

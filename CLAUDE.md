@@ -94,6 +94,8 @@
 - 证书用 **Let's Encrypt**，由 **certbot（nginx 插件）** 签发和部署：`certbot --nginx -d rako.im -d www.rako.im`。证书路径 `/etc/letsencrypt/live/rako.im/`。
 - nginx 配置 `/etc/nginx/sites-available/pim`：443 块由 certbot 写入（含 Streamlit 的 websocket 代理头，`X-Forwarded-Proto $scheme` 让 Streamlit 识别为 https、走 wss）；80 块对 `rako.im`/`www.rako.im` 返回 301 跳转到 https，其它 Host（含裸 IP 访问）返回 404。
 - **自动续期**：`certbot.timer`（systemd）每天检查，临近到期自动续并 reload nginx，无需手动干预。手动验证续期：`certbot renew --dry-run`。
+- 443 开了 HTTP/2（`listen 443 ssl http2`，备份 `pim.bak-h2`）；Streamlit 的 WebSocket 由浏览器另开 HTTP/1.1 连接，不受影响。
+- TCP 拥塞控制用 BBR（`/etc/sysctl.d/60-pim-bbr.conf`、`/etc/modules-load.d/pim-bbr.conf`）：到国内电信、联通丢包多，cubic 一丢包就大幅降速。要还原就删这两个文件并 `sysctl -w net.ipv4.tcp_congestion_control=cubic`。
 - 改 nginx 配置前先备份（已有 `pim.bak-https-*`）；`nginx -t` 通过再 `systemctl reload nginx`（reload 不断连接，比 restart 温和）。
 
 ## 其他页面
@@ -116,7 +118,7 @@
   - 全部在访客浏览器里检测，不经过本站服务器（数据源：`/cdn-cgi/trace`、ipip.net、ipquery.io、ipwho.is、ipleak.net、官方状态页；国内站点另用网易、字节、爱奇艺 CDN）。远程返回的内容只用 `textContent` 写入。换数据源或加网站前先在浏览器里确认允许跨域，并同步更新页面底部的说明。
   - 网站 Logo 在 `static/logos/`（各站 favicon，48px PNG，文件名就是脚本里的 key），国旗在 `static/flags/`（flagcdn，公有领域，按两位国家代码）。`static/` 通过 `/app/static/` **公开访问，不要放别的文件**。国旗在脚本里用 emoji 表示、显示时换成图片（Windows 的 Chrome 不显示国旗 emoji），导出报告时去掉。加网站时补一个 Logo，没有也不会报错。
 - `/figma`（Figma 插件下载，`modules/mod_figma.py`）：不需要登录，目前只写「敬请期待」，导航排在素材生成后面（用户要求）。
-- `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，不套用网站的深色开关。「更多」里的「作品集」入口只有 `longhui` 账号能看到（用户要求，`app.py` 的 `is_owner`），新标签页打开；网址本身仍公开，知道链接就能看。文件在 `cv/`（`index.html`、`cv.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里）。
+- `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，不套用网站的深色开关。「更多」里的「作品集」入口只有 `longhui` 账号能看到（用户要求，`app.py` 的 `is_owner`），新标签页打开；网址本身仍公开，知道链接就能看。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里）。
   - 内容来自 Figma「2026年度作品集」，文案逐字照搬。标题和手写签名是从 Figma 导出的 SVG 轮廓（原字体没有网页授权，不要换成字体文件），图片按图层导出成 WebP；只取画板里看得见的部分（图层里有超出画板的旧内容）。
   - 尺寸按 1920 画板等比缩放：CSS 变量 `--u` 等于画板上的 1px。桌面**同时看窗口宽度和高度**，让一屏画板（1920×1200）正好放进窗口（用户嫌只按宽度铺满时画面太大），背景铺满、内容居中，`--side` 是两侧留白；品牌主图用两侧加宽的 `wide_*.webp`。820px 以下是手机布局。没有第三方脚本。
   - 导航跳转不要用浏览器自带的 smooth 滚动（跨章节几万像素一闪而过，用户看着不舒服）：近处平缓滚动，远处用 `#veil` 盖上章节名淡入淡出；系统开了「减少动态效果」时也走淡入淡出，不瞬间跳。
@@ -126,7 +128,8 @@
   - 版块衔接（用户嫌接缝割裂）：浅色版块的背景首尾都要落在 `--bg`，深色版块首尾接上相邻版块的颜色；深浅切换用圆角 `--r` 叠层，规则集中在 `cv.css` 的「版块衔接」一段。
   - 字重按设计稿**渲染效果**取，不按 Figma 里的名字：苹方写着 Heavy / Bold 的实际只有 500，Medium 是 400（用户嫌按名字做太粗）。中文和数字同用苹方，不要把某几段单独换成思源黑体；非苹果设备数字字母用 Inter（`lat.woff2`）。
   - 圆角用苹果式连续圆角（用户要求）：半径乘 `--sm`，配 `corner-shape:superellipse(1.7)`；Safari 的版块大圆角用 `clip-path:shape()`。新增卡片时半径写 `calc(N*var(--u)*var(--sm))` 并加进「苹果式连续圆角」的选择器。
-  - 改 `cv.css` / `cv.js` / 图片 / 字体后要改引用处的 `?v=`（浏览器缓存 7 天，图片和字体的 `?v=` 是文件内容哈希）。只改这里的文件不需要重启 pim。
+  - 首屏只加载必要的文件（国内线路慢，用户要求，约 143KB）：首屏之外的字体和深色底图放 `late.css`，索引版块三张图用 `data-src`，都由 `cv.js` 的 `late()` 在首屏加载完、或开始滚动 / 点击时才加载。首屏和底部导航的中文用小子集 `han-cover.woff2`（从 `han-400.woff2` 取，`LH Cover`），改这两处文案要重新取子集。不要把这些挪回 `cv.css`；新增字体也写进 `late.css`。
+  - 改 `cv.css` / `late.css`（版本号在 `cv.js` 和 `index.html` 的 noscript 里）/ `cv.js` / 图片 / 字体后要改引用处的 `?v=`（浏览器缓存 7 天，图片和字体的 `?v=` 是文件内容哈希）。只改这里的文件不需要重启 pim。
   - UGG 太阳花、Arena 圆盘两个章节徽标是真 3D（`ugg3d.js`，用户要求可交互、不糊）：原生 WebGL2，快滚到时由 `cv.js` 动态加载，不支持时显示原图 `ugg_3d.webp` / `arena_3d.webp`（不要删）；改了要同步 `cv.js` 里的 `?v=`。
   - 用户定的细节：头像后面不加投影和悬停描边；「用户思维」标签是 #FEA519 底白字（对比度低于规则，用户指定）；表格图 `tb*.webp` 不加投影蒙层；手机端组件步骤自动滚动、雷朋 618 小字居左、UGG 样机整组居中；手机端 UGG 三台（`.wall`）照桌面从底边裁半，Oakley 三台（`.trio`）完整露出，数据都在样机上方；手机长图卡片自动往下滚、到底切下一张（桌面不动）；结尾讲师手机端有展台背景 `.end-bg`。
   - 索引版块（用户要求不要挤成一团）：电脑端标题左、人物右，五张卡片在下方通栏，人物脚尖搭在卡片上沿；手机端顺序为标题、人物、卡片（`.index-l` 用 `display:contents` 排序），标题不要贴顶，卡片要留在底部导航上方。

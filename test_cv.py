@@ -8,7 +8,7 @@ CV = Path(__file__).resolve().parent / "cv"
 
 class TestCv(unittest.TestCase):
     def setUp(self):
-        self.text = "".join((CV / n).read_text(encoding="utf-8") for n in ("index.html", "cv.css", "cv.js"))
+        self.text = "".join((CV / n).read_text(encoding="utf-8") for n in ("index.html", "cv.css", "late.css", "cv.js"))
 
     def test_资源都存在(self):
         refs = set(re.findall(r"/cv/([\w./-]+\.(?:webp|svg|jpg|css|js|woff2))", self.text))
