@@ -1,11 +1,11 @@
 // 入口页全站脚本：深色 / 浅色开关、导航毛玻璃。由 tools/brand_frontend.py 写进 <head>，早于 Streamlit 前端执行。
 
 // 深色 / 浅色：接管「系统是否深色」的判断，Streamlit 的 System 主题会实时跟着换，不用刷新页面。
-// 默认浅色；选择存在 localStorage，同一浏览器的其他标签页同步。
+// 默认深色（用户要求），不跟随系统；点过开关的人按自己的选择，存在 localStorage，同一浏览器的其他标签页同步。
 (() => {
   if (window.__rakoTheme) return;
   const KEY = "rako_theme", root = document.documentElement, real = window.matchMedia.bind(window);
-  const read = () => { try { return localStorage.getItem(KEY) === "dark" ? "dark" : "light"; } catch (e) { return "light"; } };
+  const read = () => { try { return localStorage.getItem(KEY) === "light" ? "light" : "dark"; } catch (e) { return "dark"; } };
   let theme = read();
   root.dataset.theme = theme;
 

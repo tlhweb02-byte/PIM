@@ -161,7 +161,7 @@
   - 测试：`test_cv`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「环境检测」菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
-- **深色 / 浅色开关**（用户要求）：按钮在导航最右侧，默认浅色，选择存在浏览器 `rako_theme`。`assets/nav.js` 写进入口页 `<head>`，给 `<html>` 加 `data-theme`，并接管 `matchMedia("(prefers-color-scheme: …)")`，让 Streamlit 的 System 主题实时跟着换，不刷新页面（升级 Streamlit 后要看一下是否仍生效）。
+- **深色 / 浅色开关**（用户要求）：按钮在导航最右侧，默认深色（用户要求，不跟随系统），只有点过开关才存浏览器 `rako_theme`，选过浅色的人保持浅色。`assets/nav.js` 写进入口页 `<head>`，给 `<html>` 加 `data-theme`，并接管 `matchMedia("(prefers-color-scheme: …)")`，让 Streamlit 的 System 主题实时跟着换，不刷新页面（升级 Streamlit 后要看一下是否仍生效）。
   - 自写样式一律用 `motion.css` 里的颜色变量，**不要写死颜色**；Streamlit 自带控件的颜色在 `.streamlit/config.toml` 的 `[theme.light]` / `[theme.dark]`，不要在 `[theme]` 里加回 `base` 和颜色。
 - 「图片生成」页面已经下架，不在导航里（`modules/baozun_expand/generate_app.py` 还保留着）。
 

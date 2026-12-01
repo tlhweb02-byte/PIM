@@ -20,7 +20,9 @@ def brand(page: str, js: str, title: str = TITLE):
   missed = []
   js = "\n".join(line for line in js.splitlines() if not line.lstrip().startswith("//"))  # 注释不发给访客
   head = (f"{MARK}\n    <style>[data-testid=\"stStatusWidget\"]{{display:none !important}}"
-          f"html[data-theme=\"dark\"],html[data-theme=\"dark\"] body{{background:#0B0B0C;color-scheme:dark}}</style>\n"  # 深色下加载时不闪白
+          f"html[data-theme=\"dark\"],html[data-theme=\"dark\"] body{{background:#0B0B0C;color-scheme:dark}}"
+          # Streamlit 连上服务器前用自带的蓝黑底，先盖成本站的底色，加载时颜色不跳
+          f"html[data-theme=\"dark\"] [data-testid=\"stApp\"]{{background:#0B0B0C !important}}</style>\n"  # 深色下加载时不闪白
           f"    <script>{js}</script>\n  </head>")
   for old, new in (
       ('<html lang="en">', '<html lang="zh-CN">'),

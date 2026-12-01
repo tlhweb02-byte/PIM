@@ -33,6 +33,7 @@ class BrandTests(unittest.TestCase):
     self.assertIn('<div id="root"></div>', page)
     self.assertIn("__pimZhDialog", page)
     self.assertIn("__rakoTheme", page)  # 深色 / 浅色开关
+    self.assertIn('=== "light" ? "light" : "dark"', page)  # 默认深色（用户要求）
     self.assertLess(page.index("__rakoTheme"), page.index('<div id="root">'))
     self.assertIn("__pimNav", page)  # 导航毛玻璃的滚动监听
     self.assertEqual((self.dir / "favicon.png").read_bytes(), (ASSETS / "favicon.png").read_bytes())
