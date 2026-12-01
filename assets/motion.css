@@ -51,8 +51,8 @@ header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavS
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="radar"]) { order: 4 !important; }
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="photo_library"]) { order: 5 !important; }
 header .rc-overflow-item-rest { order: 101 !important; } /* 窗口窄、放不下时的折叠按钮，排在账号左边 */
-header .rc-overflow-item:has(a[href$="/figma"]) { order: 11 !important; }
-header .rc-overflow-item:has(a[href$="/expand"]) { order: 12 !important; }
+header .rc-overflow-item:has(a[href$="/expand"]) { order: 11 !important; }
+header .rc-overflow-item:has(a[href$="/figma"]) { order: 12 !important; }
 header .rc-overflow-item:has(a[href$="/cv"]) { order: 13 !important; }
 header [data-testid="stTopNavSection"]:has(:is([aria-label^="photo_library"], [aria-label^="radar"])) p { display: flex; align-items: center; }
 header [data-testid="stTopNavSection"] :is([aria-label^="photo_library"], [aria-label^="radar"]) { font-size: 1.15em; line-height: 1 !important; margin-right: 0.5rem; }
