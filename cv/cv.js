@@ -7,7 +7,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   // 首屏之外的字体、底图（late.css）和索引版块的图（data-src）：首屏加载完再取；带锚点进来或已经开始滚动就立刻取
-  const late = () => { if (late.on) return; late.on = 1; $$("img[data-src]").forEach((i) => { i.src = i.dataset.src; }); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/cv/late.css?v=f14da737"; document.head.append(l); };
+  const late = () => { if (late.on) return; late.on = 1; $$("img[data-src]").forEach((i) => { i.src = i.dataset.src; }); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/cv/late.css?v=02804978"; document.head.append(l); };
   if (location.hash || scrollY > 0) late();
   else { addEventListener("load", late); ["scroll", "wheel", "touchmove", "keydown", "click"].forEach((ev) => addEventListener(ev, late, { passive: true, once: true, capture: true })); }
 
@@ -44,7 +44,7 @@
   addEventListener("resize", () => { W = innerWidth; H = innerHeight; });
   if (fine) addEventListener("pointermove", (e) => { mx = e.clientX / W - .5; my = e.clientY / H - .5; }, { passive: true });
 
-  const bar = $("#bar"), dock = $("#dock"), links = $$("a", dock), pill = $(".pillbg", dock);
+  const bar = $("#bar"), dock = $("#dock"), dockbar = $("#dockbar"), links = $$("a", dock), pill = $(".pillbg", dock);
   const marks = links.map((a) => $(a.hash));
   let cur = -1, lock = -1; // lock：跳转途中，导航直接停在目标章节
   function frame() {
@@ -131,14 +131,53 @@
   });
   // 往下滚时收起导航，往上滚时出现
   let last = scrollY, acc = 0;
-  if (W <= 820 && scrollY < 60) dock.classList.add("hide"); // 手机首屏放不下，滚动后再出现
+  if (W <= 820 && scrollY < 60) dockbar.classList.add("hide"); // 手机首屏放不下，滚动后再出现
   addEventListener("scroll", () => {
     const d = scrollY - last; last = scrollY; acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
-    if (W > 820 && (scrollY < 60 || lock >= 0)) { dock.classList.remove("hide"); acc = 0; return; } // 桌面：页面顶部和跳转途中一直显示
-    if (acc > 80 || scrollY < 60) dock.classList.add("hide"); else if (acc < -30) dock.classList.remove("hide");
+    if (W > 820 && (scrollY < 60 || lock >= 0)) { dockbar.classList.remove("hide"); acc = 0; return; } // 桌面：页面顶部和跳转途中一直显示
+    if (acc > 80 || scrollY < 60) dockbar.classList.add("hide"); else if (acc < -30) dockbar.classList.remove("hide");
   }, { passive: true });
   // 桌面：鼠标移到窗口底部时也出现
-  if (fine) addEventListener("pointermove", (e) => { if (W > 820 && e.clientY > H - 80) { acc = 0; dock.classList.remove("hide"); } }, { passive: true });
+  if (fine) addEventListener("pointermove", (e) => { if (W > 820 && e.clientY > H - 80) { acc = 0; dockbar.classList.remove("hide"); } }, { passive: true });
+
+  // 深色 / 浅色：默认浅色（设计稿原貌），点过按钮才记住；与主站共用 rako_theme，其他标签页同步
+  const root = document.documentElement, KEY = "rako_theme", themeBtn = $("#theme");
+  const paint = (t) => {
+    root.dataset.theme = t; $("meta[name=theme-color]").content = t === "dark" ? "#141a26" : "#f1f5fb";
+    themeBtn.title = t === "dark" ? "切换到浅色" : "切换到深色"; themeBtn.setAttribute("aria-label", themeBtn.title);
+  };
+  paint(root.dataset.theme);
+  let swaps = 0;
+  themeBtn.addEventListener("click", () => {
+    const t = root.dataset.theme === "dark" ? "light" : "dark", me = ++swaps, done = () => { if (me === swaps) root.classList.remove("swap"); };
+    try { localStorage.setItem(KEY, t); } catch { /* 隐私模式下不保存 */ }
+    root.classList.add("swap");
+    if (calm || !document.startViewTransition) { paint(t); requestAnimationFrame(() => requestAnimationFrame(done)); return; }
+    const r = themeBtn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, W - x), Math.max(y, H - y));
+    const v = document.startViewTransition(() => paint(t));
+    v.ready.then(() => root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] }, { duration: 650, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: "::view-transition-new(root)" })).catch(() => {});
+    v.finished.then(done, done);
+  });
+  addEventListener("storage", (e) => { if (e.key === KEY) paint(e.newValue === "dark" ? "dark" : "light"); });
+  // 打印一律用浅色
+  let before = "";
+  addEventListener("beforeprint", () => { before = root.dataset.theme; paint("light"); });
+  addEventListener("afterprint", () => { if (before) paint(before); });
+
+  // 「主站」按钮：鼠标移上去展开小面板，点一下直接回主站；触屏第一下展开，面板里有返回链接
+  const home = $("#home"), hpop = $("#hpop"); let ht = 0, touch = false;
+  const pop = (on) => { clearTimeout(ht); dockbar.classList.toggle("pop", on); home.setAttribute("aria-expanded", on); };
+  [home, hpop].forEach((el) => {
+    el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") pop(true); });
+    el.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") ht = setTimeout(pop, 220, false); });
+    el.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) pop(true); });
+    el.addEventListener("focusout", (e) => { if (e.relatedTarget && !home.contains(e.relatedTarget) && !hpop.contains(e.relatedTarget)) pop(false); });
+  });
+  home.addEventListener("pointerdown", (e) => { touch = e.pointerType !== "mouse"; });
+  home.addEventListener("click", (e) => { if (touch) { touch = false; e.preventDefault(); pop(!dockbar.classList.contains("pop")); } });
+  document.addEventListener("pointerdown", (e) => { if (!home.contains(e.target) && !hpop.contains(e.target)) pop(false); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") pop(false); });
+  addEventListener("scroll", () => { if (dockbar.classList.contains("hide")) pop(false); }, { passive: true });
 
   // 封面贴纸：可以拖着玩，松手弹回
   $$(".chip").forEach((c) => {

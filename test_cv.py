@@ -35,6 +35,15 @@ class TestCv(unittest.TestCase):
         self.assertEqual(5, len(re.findall(r'class="icard ', self.text)))
         self.assertNotIn("176 738 59827", self.text)
 
+    def test_深浅切换和主站入口(self):
+        html, css = ((CV / n).read_text(encoding="utf-8") for n in ("index.html", "cv.css"))
+        self.assertIn('localStorage.getItem("rako_theme")', html.split("<body>")[0])  # 先设主题再画，避免闪色
+        self.assertIn('id="theme"', html)
+        self.assertIn('href="/" aria-label="返回主站"', html)
+        self.assertIn("html[data-theme=dark]{color-scheme:dark", css)
+        for url in ("expand", "dam", "compress", "excel", "cutout", "Claude"):
+            self.assertEqual(2, html.count(f'href="/{url}" target="_blank"'))  # 面板和结尾各一处
+            self.assertIn(f'url_path="{url}"', (CV.parent / "app.py").read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()

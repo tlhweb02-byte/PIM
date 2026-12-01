@@ -10,4 +10,5 @@
 @font-face{font-family:"LH Han";src:url(/cv/font/han-400.woff2?v=96accb) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"LH Han";src:url(/cv/font/han-500.woff2?v=e0339d) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"LH Han";src:url(/cv/font/han-700.woff2?v=76af97) format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:"LH Site";src:url(/cv/font/han-site.woff2?v=667ce0) format("woff2");font-weight:400 600;font-display:swap}
 .dark:before{background-image:url(/cv/img/bg_dark.webp)}
