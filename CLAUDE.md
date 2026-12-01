@@ -133,7 +133,7 @@
   - 03 合租分摊（`modules/vpn_split.py`）由用户提供的「合租分摊计算器.html」移植，与原网页 JS 对照 301 组随机数据结果一致。数据存 `data/vpn_split.json`（不入库），页面上点「保存并计算」写入；表格控件的 key 带 `rev`，每次保存后换新，避免 data_editor 的旧编辑记录叠加到新数据上。
   - 测试：`test_vpn`、`test_vpn_split`（离线，页面测试把合租数据换成临时文件）。
   - 复制框是自己用 `execCommand("copy")` 写的：这是当初网站只有 HTTP、浏览器没有 `navigator.clipboard` 时的方案。现已配 HTTPS，`navigator.clipboard` 可用，但这个自写复制框仍正常工作，保留。
-- `/ai`（AI 服务，`modules/mod_ai.py` + `assets/ai.css`）：对外的远程配置服务介绍页，不需要登录；套餐价格、电话（微信同号）、退款约定都在文件顶部的常量里。文案是自己写的，参考过 aiip.si/service 的套餐结构，不要照搬它的原文；价格按它的 50% 定、去掉五毛（49 / 199 / 449），标为「活动价，随时涨价」，不显示划线原价、不做假倒计时。用户要求：退款一律写「协商」，不写比例；不提供 KYC 陪跑。导航排在首页后面，首页第一屏也是它（用户要求，在浣熊 Logo 的网站标题屏之前；`mod_home.SECTIONS` 与 `particles.js` 的 `SHAPES` / `VIEWS` 顺序要一致）。
+- `/ai`（AI 服务，`modules/mod_ai.py` + `assets/ai.css`）：对外的远程配置服务介绍页，不需要登录；套餐价格、电话（微信同号）、退款约定都在文件顶部的常量里。文案是自己写的，参考过 aiip.si/service 的套餐结构，不要照搬它的原文；价格按它的 50% 定、去掉五毛（49 / 199 / 449），标为「活动价，随时涨价」，不显示划线原价、不做假倒计时。用户要求：退款一律写「协商」，不写比例；不提供 KYC 陪跑。导航排在首页后面，首页第一屏也是它（首页上显示为「浣客 AI 服务」，`mod_home.DISPLAY`；用户要求，在浣熊 Logo 的网站标题屏之前；`mod_home.SECTIONS` 与 `particles.js` 的 `SHAPES` / `VIEWS` 顺序要一致）。
 - 检测类页面：`/Claude`（小写 `/claude` 是隐藏的同一页）、`/gpt`（ChatGPT 检测）、`/split`（分流测试），不需要登录，收在导航「环境检测」（用户要求），`/ai` 顶部也有入口（`mod_ai.CHECKS`）。功能参考 aiip.si 的同类页面，代码、文案、样式自己写，**不照搬原文，不调用它的 `/api`**。
   - 入口 `modules/mod_claude.py` / `mod_gpt.py` / `mod_split.py`，公共部分 `modules/netcheck.py`。脚本：`assets/netlib.js`（公共函数）拼 `netcheck.js`（Claude、ChatGPT 共用，差异在 CFG）或 `split.js`（网站清单 `GROUPS`）；样式 `netcheck.css`。
   - 全部在访客浏览器里检测，不经过本站服务器（数据源：`/cdn-cgi/trace`、ipip.net、ipquery.io、ipwho.is、ipleak.net、官方状态页；国内站点另用网易、字节、爱奇艺 CDN）。远程返回的内容只用 `textContent` 写入。换数据源或加网站前先在浏览器里确认允许跨域，并同步更新页面底部的说明。

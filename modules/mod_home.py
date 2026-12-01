@@ -17,11 +17,13 @@ SECTIONS = [
     ("数据统计", "团队使用数据，按年、月、日追溯。"),
 ]
 
+DISPLAY = {"AI 服务": "浣客 AI 服务"}  # 首页上显示的名字与页面标题不同的（用户要求）
+
 
 def _section(i, section, pages):
     title, desc = section
     with st.container(key=f"home-sec-{i}"):
-        st.header(title, anchor=False)
+        st.header(DISPLAY.get(title, title), anchor=False)
         st.write(desc)
         st.page_link(pages[title], label="打开", icon=":material/arrow_forward:")
 
