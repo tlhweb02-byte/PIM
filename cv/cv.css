@@ -425,6 +425,8 @@ main>.chapter{margin-top:calc(-1*var(--r))}
 .frame{left:5%;top:9%;width:29%;padding:9px;display:grid;grid-template-columns:1fr 1fr;gap:6px;outline:1.5px solid var(--blue);outline-offset:3px;border-radius:8px}.frame i{height:15px;border-radius:4px;background:#e4ecfb}.frame i:first-child{grid-column:1/-1;height:30px;background:linear-gradient(120deg,#ffdc99,#fdba38)}.frame i:last-of-type{grid-column:1/-1;height:8px;background:#c9d9f8}
 .frame b{position:absolute;right:-16px;bottom:-20px;width:17px;height:19px;background:var(--blue2);clip-path:polygon(0 0,100% 38%,55% 52%,36% 100%)}
 .var{right:5%;top:56%;width:20%;padding:10px 9px;display:grid;gap:8px}.var i{height:5px;border-radius:5px;background:linear-gradient(90deg,var(--blue) var(--v),#dfe8fb var(--v))}.var i:nth-child(1){--v:70%}.var i:nth-child(2){--v:40%;filter:hue-rotate(165deg) saturate(1.4)}.var i:nth-child(3){--v:85%}
+/* 手机：教程轮播、培训照片、幻灯片不做淡入，直接显示（iPhone 上曾经一直透明） */
+.js .end .bx.rv{opacity:1;translate:none;transition:none}
 .js .frame{animation:bob 5s ease-in-out infinite}.js .var{animation:bob 6s ease-in-out -2s infinite}.end-top .body{margin:20px 0 34px}.rail{padding:18px 0;border-radius:calc(22px*var(--sm))}.rail li{margin-right:12px}.tr .bx{min-height:0}.photo h4{margin-bottom:18px}
 .more{padding:20px 20px 56px}.mg{grid-template-columns:1fr 1fr;gap:10px;margin-top:26px}.mc{padding:16px;border-radius:calc(16px*var(--sm))}.mc b{font-size:var(--fs-md)}.more .go{margin-top:24px}
 .dk{width:54px;padding:0}.home span{display:none}.home svg{width:24px;height:24px}.theme-btn svg{width:21px;height:21px}

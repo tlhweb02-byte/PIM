@@ -22,6 +22,19 @@
   $$(".rv,.wipe,.clip,.arrow,.sig").forEach((el) => io.observe(el));
   $$(".cols-row").forEach((el) => io0.observe(el));
 
+  // 兜底：快速滑动、跳转、手机卡顿时，上面的通知可能漏掉，内容就一直透明。滚动中和停下后各查一遍，凡是进了屏幕或已滚过的一律显示
+  let pending = $$(".rv,.wipe,.clip,.arrow,.sig,.cols-row"), due = 0;
+  const sweep = () => {
+    due = 0; const line = innerHeight * .86;
+    const hit = new Set(pending.filter((el) => { if (el.classList.contains("in")) return true; const r = el.getBoundingClientRect(); return r.width > 0 && r.top < line; }));
+    if (!hit.size) return;
+    hit.forEach((el) => { if (!el.classList.contains("in")) { el.classList.add("in"); $$("em[data-count]", el).forEach(count); } io.unobserve(el); io0.unobserve(el); });
+    pending = pending.filter((el) => !hit.has(el));
+  };
+  const ask = () => { if (!due && pending.length) due = setTimeout(sweep, 220); };
+  ["scroll", "touchend", "scrollend", "resize", "pageshow"].forEach((ev) => addEventListener(ev, ask, { passive: true }));
+  document.addEventListener("visibilitychange", ask);
+
   // 数字从 0 滚到目标值
   function count(el) {
     if (el.done) return; el.done = 1;
