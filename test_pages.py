@@ -98,7 +98,7 @@ class PcAccessTests(unittest.TestCase):
 
 
 class CvEntryTests(unittest.TestCase):
-    """「更多」里的作品集入口只有 longhui 能看到"""
+    """导航里的作品集入口只有 longhui 能看到"""
 
     def _cv_entries(self, username):
         user = {"username": username} if username else None
@@ -121,7 +121,7 @@ class CvEntryTests(unittest.TestCase):
         return app.session_state["cv"]
 
     def test_owner_sees_it(self):
-        self.assertEqual(self._cv_entries("longhui"), [("更多", "作品集", "https://rako.im/cv")])
+        self.assertEqual(self._cv_entries("longhui"), [("", "作品集", "https://rako.im/cv")])
 
     def test_others_do_not(self):
         for name in ("MR WANG", "longhui2", "Longhui", None):

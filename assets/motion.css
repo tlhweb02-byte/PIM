@@ -51,7 +51,7 @@ header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavS
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="photo_library"]) { order: 5 !important; }
 header .rc-overflow-item:has(a[href$="/figma"]) { order: 11 !important; }
 header .rc-overflow-item:has(a[href$="/expand"]) { order: 12 !important; }
-header .rc-overflow-item:has(a[href$="/compress"]) { order: 13 !important; }
+header .rc-overflow-item:has(a[href$="/cv"]) { order: 13 !important; }
 header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]) p { display: flex; align-items: center; }
 header [data-testid="stTopNavSection"] [aria-label^="photo_library"] { font-size: 1.15em; line-height: 1 !important; margin-right: 0.5rem; }
 html[data-create-hover] [data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"]:has(a[href$="/dam"]) { display: none; }

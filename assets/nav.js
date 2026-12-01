@@ -74,7 +74,7 @@
     const main = document.querySelector('[data-testid="stMain"]');
     document.documentElement.toggleAttribute("data-scrolled", !!main && main.scrollTop > 12);
     // 「素材生成」菜单里的页面：导航按钮高亮
-    document.documentElement.toggleAttribute("data-create", /^\/(dam|cutout|layers|upscale)\/?$/.test(location.pathname));
+    document.documentElement.toggleAttribute("data-create", /^\/(dam|cutout|layers|upscale|compress)\/?$/.test(location.pathname));
   };
   const queue = () => {
     if (queued) return;
@@ -97,7 +97,7 @@
   const button = () => document.querySelector(BUTTON);
   const isOpen = (b) => b.getAttribute("aria-expanded") === "true";
   let timer = 0, hovering = false, opened = false; // opened：菜单是悬停打开的，才由悬停收起
-  // 悬停打开的菜单只列三个工具（motion.css 据 data-create-hover 隐藏「素材生成」那一项，点按钮本身就能进）
+  // 悬停打开的菜单只列各个工具（motion.css 据 data-create-hover 隐藏「素材生成」那一项，点按钮本身就能进）
   const mark = (on) => { opened = on; document.documentElement.toggleAttribute("data-create-hover", on); };
   const close = () => {
     const b = button();
