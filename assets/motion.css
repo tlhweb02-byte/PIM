@@ -46,18 +46,21 @@ html:not([data-theme="dark"]) .rako-theme .sun, html[data-theme="dark"] .rako-th
 header div:has(> div > div > [data-testid="stTopNavLinkContainer"]) { justify-content: flex-end; }
 /* 账号 / 登录排在「更多」菜单右边（导航组件用行内 order 排序，需 !important） */
 header .rc-overflow-item:has(a[href$="/account"]) { order: 999 !important; }
-/* 「素材生成」是下拉菜单，Streamlit 固定把菜单排在普通页面后面：挪回 AI 服务右边，「更多」仍在最后 */
+/* 「环境检测」「素材生成」是下拉菜单，Streamlit 固定把菜单排在普通页面后面：挪回 AI 服务右边，「更多」仍在最后 */
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"]) { order: 100 !important; }
+header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="radar"]) { order: 4 !important; }
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="photo_library"]) { order: 5 !important; }
 header .rc-overflow-item:has(a[href$="/figma"]) { order: 11 !important; }
 header .rc-overflow-item:has(a[href$="/expand"]) { order: 12 !important; }
 header .rc-overflow-item:has(a[href$="/cv"]) { order: 13 !important; }
-header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]) p { display: flex; align-items: center; }
-header [data-testid="stTopNavSection"] [aria-label^="photo_library"] { font-size: 1.15em; line-height: 1 !important; margin-right: 0.5rem; }
+header [data-testid="stTopNavSection"]:has(:is([aria-label^="photo_library"], [aria-label^="radar"])) p { display: flex; align-items: center; }
+header [data-testid="stTopNavSection"] :is([aria-label^="photo_library"], [aria-label^="radar"]) { font-size: 1.15em; line-height: 1 !important; margin-right: 0.5rem; }
 html[data-create-hover] [data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"]:has(a[href$="/dam"]) { display: none; }
-/* 正在看菜单里的页面时，「素材生成」和其他导航项一样高亮（data-create 由 nav.js 设置） */
-html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]) { background: rgba(173, 173, 173, 0.25); }
-html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]) p { font-weight: 600; }
+/* 正在看菜单里的页面时，菜单按钮和其他导航项一样高亮（data-create、data-check 由 nav.js 设置） */
+html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]),
+html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="radar"]) { background: rgba(173, 173, 173, 0.25); }
+html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]) p,
+html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="radar"]) p { font-weight: 600; }
 
 /* 导航：在页顶时透明，往下滚动后过渡成毛玻璃（data-scrolled 由 assets/nav.js 设置）。
    毛玻璃放在 ::before 上：直接给 header 加 backdrop-filter 会改变里面固定定位元素的参照，也不好做渐变 */

@@ -94,7 +94,7 @@
 - 从宝尊 DAM 搬来的图像处理工具（用户要求），网址 `/cutout`、`/layers`、`/upscale`，收在导航「素材生成」的下拉菜单里，**只给登录用户**（每次都扣宝尊额度）。
 - 抠图、放大与 DAM 扩图共用任务系统 `material.py`；图层拆分是单独的接口 `layers.py`（`POST /api/ai/layer-decompositions` 提交即扣额度）。扣额度的请求都只发一次，网络中断不重发。
 - 一次最多 5 张、单张 6000 万像素（服务器内存小），不合 DAM 限制的图先自动缩小、转格式（`normalize`）。各模型的限制抄自 DAM 的能力接口，写在文件顶部。
-- 导航「素材生成」（用户要求）：鼠标移上去展开三个工具和图片压缩，点按钮直接进素材生成；触屏和键盘点一下展开、菜单里多一项素材生成。是 Streamlit 的分组菜单加 `assets/nav.js` 的悬停脚本，用图标 `photo_library` 认按钮；位置和高亮在 `motion.css`（Streamlit 固定把分组排在普通页面后面，靠 order 挪）。改页面网址要同步 `nav.js`。
+- 导航「素材生成」（用户要求）：鼠标移上去展开三个工具和图片压缩，点按钮直接进素材生成；触屏和键盘点一下展开、菜单里多一项素材生成。是 Streamlit 的分组菜单加 `assets/nav.js` 的悬停脚本，「环境检测」是同一套脚本（没有自己的页面，点按钮保持展开），用图标 `photo_library` / `radar` 认按钮；位置和高亮在 `motion.css`（Streamlit 固定把分组排在普通页面后面，靠 order 挪）。改页面网址要同步 `nav.js`。
 - 没做：图层拆分的手动框选、批量，从 DAM 素材库选图、入库。
 - 测试：`test_tools`（离线）。
 
@@ -120,7 +120,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、AI 服务 `/ai`、素材生成（悬停菜单：一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件 `/figma`、智能扩图、作品集 `/cv`（仅 `longhui` 可见，在图片压缩原来的位置）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`、Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测）。`/vpn` 凭口令。
+- 顶部导航：首页、AI 服务 `/ai`、环境检测（悬停菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测）、素材生成（悬停菜单：一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件 `/figma`、智能扩图、作品集 `/cv`（仅 `longhui` 可见，在图片压缩原来的位置）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
@@ -133,7 +133,7 @@
   - 测试：`test_vpn`、`test_vpn_split`（离线，页面测试把合租数据换成临时文件）。
   - 复制框是自己用 `execCommand("copy")` 写的：这是当初网站只有 HTTP、浏览器没有 `navigator.clipboard` 时的方案。现已配 HTTPS，`navigator.clipboard` 可用，但这个自写复制框仍正常工作，保留。
 - `/ai`（AI 服务，`modules/mod_ai.py` + `assets/ai.css`）：对外的远程配置服务介绍页，不需要登录；套餐价格、电话（微信同号）、退款约定都在文件顶部的常量里。文案是自己写的，参考过 aiip.si/service 的套餐结构，不要照搬它的原文；价格按它的 50% 定、去掉五毛（49 / 199 / 449），标为「活动价，随时涨价」，不显示划线原价、不做假倒计时。用户要求：退款一律写「协商」，不写比例；不提供 KYC 陪跑。导航排在首页后面，首页第一屏也是它（用户要求，在浣熊 Logo 的网站标题屏之前；`mod_home.SECTIONS` 与 `particles.js` 的 `SHAPES` / `VIEWS` 顺序要一致）。
-- 检测类页面：`/Claude`（小写 `/claude` 是隐藏的同一页）、`/gpt`（ChatGPT 检测）、`/split`（分流测试），不需要登录，收在「更多」，`/ai` 顶部也有入口（`mod_ai.CHECKS`）。功能参考 aiip.si 的同类页面，代码、文案、样式自己写，**不照搬原文，不调用它的 `/api`**。
+- 检测类页面：`/Claude`（小写 `/claude` 是隐藏的同一页）、`/gpt`（ChatGPT 检测）、`/split`（分流测试），不需要登录，收在导航「环境检测」（用户要求），`/ai` 顶部也有入口（`mod_ai.CHECKS`）。功能参考 aiip.si 的同类页面，代码、文案、样式自己写，**不照搬原文，不调用它的 `/api`**。
   - 入口 `modules/mod_claude.py` / `mod_gpt.py` / `mod_split.py`，公共部分 `modules/netcheck.py`。脚本：`assets/netlib.js`（公共函数）拼 `netcheck.js`（Claude、ChatGPT 共用，差异在 CFG）或 `split.js`（网站清单 `GROUPS`）；样式 `netcheck.css`。
   - 全部在访客浏览器里检测，不经过本站服务器（数据源：`/cdn-cgi/trace`、ipip.net、ipquery.io、ipwho.is、ipleak.net、官方状态页；国内站点另用网易、字节、爱奇艺 CDN）。远程返回的内容只用 `textContent` 写入。换数据源或加网站前先在浏览器里确认允许跨域，并同步更新页面底部的说明。
   - 网站 Logo 在 `static/logos/`（各站 favicon，48px PNG，文件名就是脚本里的 key），国旗在 `static/flags/`（flagcdn，公有领域，按两位国家代码）。`static/` 通过 `/app/static/` **公开访问，不要放别的文件**。国旗在脚本里用 emoji 表示、显示时换成图片（Windows 的 Chrome 不显示国旗 emoji），导出报告时去掉。加网站时补一个 Logo，没有也不会报错。
@@ -156,7 +156,7 @@
   - 3D 徽标抗锯齿（用户要求）：两遍渲染，第二遍只给边缘像素补采样（1 倍屏 8 次、2 倍屏 4 次、3 倍屏 2 次），低于 25 帧先减采样再降分辨率。大小用户要求调小：电脑 `450*--u`，手机 `min(52vw,250px)`。
   - 页面上有电话、微信、邮箱和「在职 - 寻找机会」，所以设了 `noindex`（不让搜索引擎收录）。Figma 令牌不入库。
   - 测试：`test_cv`（离线）。
-- 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「更多」和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
+- 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「环境检测」菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
 - **深色 / 浅色开关**（用户要求）：按钮在导航最右侧，默认浅色，选择存在浏览器 `rako_theme`。`assets/nav.js` 写进入口页 `<head>`，给 `<html>` 加 `data-theme`，并接管 `matchMedia("(prefers-color-scheme: …)")`，让 Streamlit 的 System 主题实时跟着换，不刷新页面（升级 Streamlit 后要看一下是否仍生效）。
   - 自写样式一律用 `motion.css` 里的颜色变量，**不要写死颜色**；Streamlit 自带控件的颜色在 `.streamlit/config.toml` 的 `[theme.light]` / `[theme.dark]`，不要在 `[theme]` 里加回 `base` 和颜色。

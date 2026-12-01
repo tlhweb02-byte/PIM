@@ -73,8 +73,9 @@
     queued = false;
     const main = document.querySelector('[data-testid="stMain"]');
     document.documentElement.toggleAttribute("data-scrolled", !!main && main.scrollTop > 12);
-    // 「素材生成」菜单里的页面：导航按钮高亮
+    // 菜单里的页面：对应的导航按钮高亮
     document.documentElement.toggleAttribute("data-create", /^\/(dam|cutout|layers|upscale|compress)\/?$/.test(location.pathname));
+    document.documentElement.toggleAttribute("data-check", /^\/(claude|gpt|split)\/?$/i.test(location.pathname));
   };
   const queue = () => {
     if (queued) return;
@@ -87,46 +88,56 @@
   new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
-// 导航「素材生成」：鼠标移上去展开菜单，移开收起，点一下直接进素材生成页。
-// 触屏和键盘仍是 Streamlit 自带的点一下展开（菜单里多一项素材生成）。
+// 导航「环境检测」「素材生成」：鼠标移上去展开菜单，移开收起；素材生成点一下直接进素材生成页。
+// 触屏和键盘仍是 Streamlit 自带的点一下展开（素材生成的菜单里多一项素材生成）。
 (() => {
   if (window.__rakoHover) return;
   window.__rakoHover = true;
-  const BUTTON = 'header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"])';
+  const ICONS = ["radar", "photo_library"]; // 用按钮上的图标认菜单，与 app.py 里的分组名一致
   const BODY = '[data-testid="stTopNavPopoverBody"]';
-  const button = () => document.querySelector(BUTTON);
+  const selector = (icon) => `header [data-testid="stTopNavSection"]:has([aria-label^="${icon} "])`;
+  const button = (icon) => document.querySelector(selector(icon));
   const isOpen = (b) => b.getAttribute("aria-expanded") === "true";
-  let timer = 0, hovering = false, opened = false; // opened：菜单是悬停打开的，才由悬停收起
-  // 悬停打开的菜单只列各个工具（motion.css 据 data-create-hover 隐藏「素材生成」那一项，点按钮本身就能进）
-  const mark = (on) => { opened = on; document.documentElement.toggleAttribute("data-create-hover", on); };
+  const iconAt = (target) => ICONS.find((icon) => target.closest(selector(icon))) || "";
+  let timer = 0, over = "", opened = ""; // over：鼠标所在的菜单；opened：悬停打开的菜单，才由悬停收起
+  // 悬停打开的素材生成菜单只列各个工具（motion.css 据 data-create-hover 隐藏「素材生成」那一项，点按钮本身就能进）
+  const mark = (icon) => {
+    opened = icon;
+    document.documentElement.toggleAttribute("data-create-hover", icon === "photo_library");
+  };
   const close = () => {
-    const b = button();
-    if (opened && b && isOpen(b)) b.click();
-    mark(false);
+    const b = opened && button(opened);
+    if (b && isOpen(b)) b.click();
+    mark("");
   };
   const leave = () => {
-    if (!hovering) return;
-    hovering = false;
+    if (!over) return;
+    over = "";
     clearTimeout(timer);
     timer = setTimeout(close, 220); // 留一点时间让鼠标从按钮移到菜单
   };
   document.addEventListener("pointerover", (e) => {
     if (e.pointerType !== "mouse" || !e.target.closest) return;
-    const b = e.target.closest(BUTTON);
-    if (!b && !(opened && e.target.closest(BODY))) return leave();
+    const icon = iconAt(e.target);
+    if (!icon && !(opened && e.target.closest(BODY))) return leave();
     clearTimeout(timer);
-    if (b && !hovering && !isOpen(b)) { mark(true); b.click(); }
-    hovering = true;
+    if (!icon) { over = opened; return; }
+    if (icon === over) return;
+    over = icon;
+    if (opened && opened !== icon) close(); // 从一个菜单移到另一个
+    const b = button(icon);
+    if (!isOpen(b)) { mark(icon); b.click(); }
   });
   document.documentElement.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") leave(); });
   document.addEventListener("click", (e) => {
-    if (!e.isTrusted || e.pointerType !== "mouse" || !e.target.closest || !e.target.closest(BUTTON)) return;
-    const link = [...document.querySelectorAll(BODY + " a")].find((a) => a.pathname === "/dam");
-    if (!link) return; // 菜单还没展开：保持默认，点一下展开
+    if (!e.isTrusted || e.pointerType !== "mouse" || !e.target.closest) return;
+    const icon = iconAt(e.target);
+    if (!icon || icon !== opened) return; // 不是悬停打开的：保持默认，点一下展开 / 收起
     e.preventDefault();
-    e.stopPropagation();
+    e.stopPropagation(); // 悬停已经展开，别让这一下又收起
+    const link = icon === "photo_library" && [...document.querySelectorAll(BODY + " a")].find((a) => a.pathname === "/dam");
+    if (!link) return;
     link.click();
-    mark(false);
-    hovering = true; // 鼠标还停在按钮上，移开再移回来才重新展开
+    mark("");
   }, true);
 })();

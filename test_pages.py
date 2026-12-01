@@ -128,6 +128,31 @@ class CvEntryTests(unittest.TestCase):
             self.assertEqual(self._cv_entries(name), [], name)
 
 
+class NavGroupTests(unittest.TestCase):
+    """检测类页面收在「环境检测」，图像工具收在「素材生成」；悬停脚本按分组名里的图标认按钮"""
+
+    def test_groups(self):
+        script = (
+            "from unittest import mock\n"
+            "import streamlit as st\n"
+            "from modules import auth\n"
+            "from modules.baozun_dam import app as dam\n"
+            "def nav(pages, **kw):\n"
+            "    st.session_state['nav'] = {g: [p.title for p in ps] for g, ps in pages.items()}\n"
+            "    return mock.Mock()\n"
+            "with mock.patch.object(auth, 'current_user', return_value={'username': 'longhui'}), \\\n"
+            "     mock.patch.object(dam, 'get_dam_api'), mock.patch.object(st, 'navigation', nav):\n"
+            f"    exec(compile(open({APP!r}, encoding='utf-8').read(), {APP!r}, 'exec'),"
+            f" {{'__file__': {APP!r}, '__name__': '__main__'}})\n"
+        )
+        app = AppTest.from_string(script).run(timeout=30)
+        self.assertEqual(len(app.exception), 0, app.exception)
+        nav = app.session_state["nav"]
+        self.assertEqual(nav[":material/radar: 环境检测"], ["Claude 检测", "Claude 检测", "ChatGPT 检测", "分流测试", "模型指纹检测"])
+        self.assertEqual(nav[":material/photo_library: 素材生成"], ["素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
+        self.assertFalse([t for t in nav["更多"] if "检测" in t or t == "分流测试"])
+
+
 class FontsPageTests(unittest.TestCase):
     def test_download_link_is_baidu_pan(self):
         from modules.mod_fonts import FONT_DOWNLOAD_URL
