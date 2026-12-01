@@ -17,6 +17,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from modules import users_sheet
+
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "users.db"
 COOKIE = "pim_session"
 SESSION_DAYS = 30  # 勾选「30 天内免登录」时的有效期
@@ -117,6 +119,7 @@ def register(username: str, password: str, confirm: str, code: str) -> dict:
       row = conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
   except sqlite3.IntegrityError:
     raise ValueError("用户名已被注册") from None
+  users_sheet.notify()  # 后台同步到 Google 表格，不影响注册
   return _user(row)
 
 

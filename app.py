@@ -2,13 +2,15 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma
+from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, users_sheet
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 
 st.set_page_config(page_title="Rako 工作台", page_icon="assets/logo.svg", layout="wide")
 st.logo("assets/logo-wide.svg", size="large")
 st.html(Path(__file__).parent / "assets" / "motion.css")
+
+users_sheet.start()  # 后台把注册用户同步到 Google 表格；没配置表格 ID 时什么也不做
 
 # 登录 / 退出时把令牌写进浏览器 Cookie
 auth.sync_cookie()
