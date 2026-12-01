@@ -55,6 +55,8 @@ gpt = st.Page(mod_gpt.render_ui, title="ChatGPT 检测", icon=":material/network
 split = st.Page(mod_split.render_ui, title="分流测试", icon=":material/alt_route:", url_path="split")
 # 站外网址，点了在新标签页打开（地址直接写在这里会和 mod_ai 重复，统一用它的常量）
 fingerprint = st.Page(mod_ai.FINGERPRINT_URL, title="模型指纹检测", icon=":material/fingerprint:")
+# 作品集是 nginx 直接提供的静态页，不是 Streamlit 页面，只能放完整网址跳转；入口只给站长看（/cv 本身仍是公开的）
+cv = st.Page("https://rako.im/cv", title="作品集", icon=":material/badge:")
 
 
 def home():
@@ -65,5 +67,5 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
 main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, dam, figma, expand, compress, account]
-more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn, claude, claude_lower, gpt, split, fingerprint]  # 收进「更多」下拉菜单
+more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn, claude, claude_lower, gpt, split, fingerprint, *([cv] if is_owner else [])]  # 收进「更多」下拉菜单
 st.navigation({"": main, "更多": more}, position="top").run()

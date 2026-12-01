@@ -97,6 +97,37 @@ class PcAccessTests(unittest.TestCase):
         self.assertEqual(self._pc_pages(None), [("电脑开关", False, "hidden")])
 
 
+class CvEntryTests(unittest.TestCase):
+    """「更多」里的作品集入口只有 longhui 能看到"""
+
+    def _cv_entries(self, username):
+        user = {"username": username} if username else None
+        script = (
+            "from unittest import mock\n"
+            "import streamlit as st\n"
+            "from modules import auth\n"
+            "from modules.baozun_dam import app as dam\n"
+            "def nav(pages, **kw):\n"
+            "    st.session_state['cv'] = [(g, p.title, p.external_url) for g, ps in pages.items()\n"
+            "                              for p in ps if p.is_external and p.external_url.endswith('/cv')]\n"
+            "    return mock.Mock()\n"
+            f"with mock.patch.object(auth, 'current_user', return_value={user!r}), \\\n"
+            "     mock.patch.object(dam, 'get_dam_api'), mock.patch.object(st, 'navigation', nav):\n"
+            f"    exec(compile(open({APP!r}, encoding='utf-8').read(), {APP!r}, 'exec'),"
+            f" {{'__file__': {APP!r}, '__name__': '__main__'}})\n"
+        )
+        app = AppTest.from_string(script).run(timeout=30)
+        self.assertEqual(len(app.exception), 0, app.exception)
+        return app.session_state["cv"]
+
+    def test_owner_sees_it(self):
+        self.assertEqual(self._cv_entries("longhui"), [("更多", "作品集", "https://rako.im/cv")])
+
+    def test_others_do_not(self):
+        for name in ("MR WANG", "longhui2", "Longhui", None):
+            self.assertEqual(self._cv_entries(name), [], name)
+
+
 class FontsPageTests(unittest.TestCase):
     def test_download_link_is_baidu_pan(self):
         from modules.mod_fonts import FONT_DOWNLOAD_URL
