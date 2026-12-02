@@ -1,4 +1,40 @@
-/* Figma 插件页（/figma）：占位卡片，颜色用 motion.css 的变量 */
-.figma-soon { padding: clamp(3rem, 10vw, 7rem) 1.5rem; border-radius: 24px; background: var(--soft); color: var(--ink); text-align: center; }
-.figma-soon strong { font-size: clamp(2.25rem, 6vw, 4rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
-.figma-soon p { margin: 0.75rem 0 0; font-size: 1rem; color: var(--muted); }
+/* Figma 插件页（/figma）：与 /ai 同一套黑白、粗体大字、浅灰圆角卡片；颜色只用 motion.css 的变量 */
+.st-key-fg-hero { padding: 0.75rem 0 1rem; gap: 0.6rem; }
+.fg-eyebrow { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.st-key-fg-hero h1 {
+  font-size: clamp(1.9rem, 3vw, 2.5rem) !important; font-weight: 800 !important;
+  letter-spacing: -0.03em; line-height: 1.2; padding: 0.1rem 0 0.3rem !important;
+}
+.fg-lead { margin: 0; max-width: 40rem; font-size: 1rem; line-height: 1.7; color: var(--text-2); }
+.fg-lead b { color: var(--ink); }
+.fg-meta { margin: 0; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.st-key-fg-download button { min-height: 3rem; padding: 0 1.6rem; border-radius: 999px; font-weight: 700; }
+
+.fg-step { display: flex; align-items: baseline; gap: 1rem; margin: 2rem 0 0.5rem; }
+.fg-step .fg-num { font-size: 3.25rem; font-weight: 800; line-height: 0.9; letter-spacing: -0.06em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fg-step span:last-child { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+
+.fg-grid, .fg-flow { display: grid; gap: 1rem; }
+.fg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fg-flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fg-grid > div { border: 1.5px solid var(--line); border-radius: 18px; padding: 1.1rem 1.25rem; color: var(--ink); }
+.fg-flow > div { background: var(--soft); border-radius: 18px; padding: 1.2rem 1.25rem; color: var(--ink); }
+.fg-grid b, .fg-flow b { font-size: 1.02rem; }
+.fg-grid p, .fg-flow p { color: var(--text-2); font-size: 0.88rem; margin: 0.35rem 0 0; line-height: 1.6; }
+.fg-flow i {
+  display: block; width: 1.7rem; height: 1.7rem; line-height: 1.7rem; margin-bottom: 0.7rem; border-radius: 50%;
+  background: var(--solid); color: var(--on-solid); text-align: center; font-style: normal; font-size: 0.8rem; font-weight: 700;
+}
+
+.st-key-fg-faq { gap: 0.5rem; }
+.fg-note { color: var(--muted); font-size: 0.85rem; margin: 1.5rem 0 0; }
+.fg-note a { color: var(--ink); }
+
+@media (max-width: 900px) {
+  .fg-grid, .fg-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .fg-grid, .fg-flow { grid-template-columns: minmax(0, 1fr); }
+  .fg-step .fg-num { font-size: 2.6rem; }
+  .fg-step span:last-child { font-size: 1.35rem; }
+}
