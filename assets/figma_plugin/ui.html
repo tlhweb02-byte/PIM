@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Figma2PSD-Pro</title>
+  <!-- 引入 ag-psd 库进行在线 PSD 打包合成（31.x 起完整支持 TySh 文本图层写入） -->
+  <script src="https://cdn.jsdelivr.net/npm/ag-psd@31.0.2/dist/bundle.js"></script>
+  <style>
+    :root {
+      --bg: var(--figma-color-bg, #ffffff);
+      --text: var(--figma-color-text, #333333);
+      --border: var(--figma-color-border, #e5e5e5);
+      --brand: var(--figma-color-bg-brand, #18a0fb);
+      --brand-hover: var(--figma-color-bg-brand-hover, #0d8de3);
+      --secondary-bg: var(--figma-color-bg-secondary, #f5f5f5);
+    }
+    
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    h2 {
+      font-size: 14px;
+      margin-top: 0;
+      margin-bottom: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 500;
+      color: #666;
+    }
+
+    select, input[type="text"] {
+      width: 100%;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      box-sizing: border-box;
+      font-size: 12px;
+      outline: none;
+    }
+
+    select:focus {
+      border-color: var(--brand);
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .row .form-group {
+      flex: 1;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      background-color: var(--brand);
+      color: white;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn:hover {
+      background-color: var(--brand-hover);
+    }
+
+    .btn:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+
+    .artboard-list {
+      max-height: 168px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 0;
+    }
+
+    .artboard-item, .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-weight: normal;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .artboard-item:hover {
+      background: var(--secondary-bg);
+    }
+
+    .artboard-item span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .list-header label {
+      margin: 0;
+    }
+
+    .check-row {
+      padding: 0;
+      margin-bottom: 12px;
+    }
+
+    .empty-state {
+      padding: 20px;
+      text-align: center;
+      background: var(--secondary-bg);
+      border-radius: 8px;
+      color: #777;
+      margin-bottom: 14px;
+    }
+
+    .progress-container {
+      margin-top: 14px;
+      display: none;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background-color: #e0e0e0;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--brand);
+      transition: width 0.2s;
+    }
+
+    .status-text {
+      font-size: 11px;
+      color: #666;
+      margin-top: 4px;
+      word-break: break-all;
+    }
+
+    .footer-tip {
+      margin-top: 16px;
+      font-size: 11px;
+      color: #888;
+      line-height: 1.4;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>🎨 Figma2PSD-Pro <span style="font-weight:400;color:#888;font-size:11px">v1.5.1</span></h2>
+
+  <div id="selection-container">
+    <div class="empty-state" id="empty-state">
+      请在 Figma 中选择需要导出的画板 (Frame / Component / Group)
+    </div>
+
+    <div class="form-group" id="artboard-select-group" style="display: none;">
+      <div class="list-header">
+        <label>目标导出画板（可多选，每个画板导出一个 PSD）：</label>
+        <label class="check-row" style="margin:0"><input type="checkbox" id="select-all" checked> 全选</label>
+      </div>
+      <div class="artboard-list" id="artboard-list"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="form-group">
+      <label for="scale-select">导出倍率：</label>
+      <select id="scale-select">
+        <option value="1">1x (原始尺寸)</option>
+        <option value="2" selected>2x (高清)</option>
+        <option value="3">3x (超清)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="mode-select">图层结构：</label>
+      <select id="mode-select">
+        <option value="hierarchical">保持组/文件夹层级</option>
+        <option value="flat">平铺为独立图层</option>
+      </select>
+    </div>
+  </div>
+
+  <label class="check-row"><input type="checkbox" id="zip-check"> 打包成一个 ZIP 下载（浏览器拦截多个文件下载时勾选）</label>
+
+  <button class="btn" id="export-btn" disabled>导出 PSD 文件</button>
+
+  <div class="progress-container" id="progress-container">
+    <div class="status-text" id="status-text">准备导出...</div>
+    <a href="#" id="diag-link" style="display:none;font-size:11px;">下载诊断日志（导出结果不对时发给开发者）</a>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+  </div>
+
+  <div class="footer-tip">
+    💡 文本图层使用原生 PSD TySh 描述符（Photoshop 中可双击编辑），并附带栅格预览像素。<br>
+    🧩 组/组件实例/画板命名以「-合并」结尾时，导出时将整组栅格化为一张位图图层（图层名自动去掉「-合并」）。<br>
+    🔄 Photoshop 编辑文字前会提示「更新文字图层」，可用项目中的 photoshop-scripts/update-text-layers.jsx 批量预先更新（见 README）。
+  </div>
+
+  <script>
+    const artboardList = document.getElementById('artboard-list');
+    const selectAll = document.getElementById('select-all');
+    const zipCheck = document.getElementById('zip-check');
+    const artboardGroup = document.getElementById('artboard-select-group');
+    const emptyState = document.getElementById('empty-state');
+    const exportBtn = document.getElementById('export-btn');
+    const scaleSelect = document.getElementById('scale-select');
+    const modeSelect = document.getElementById('mode-select');
+    const progressContainer = document.getElementById('progress-container');
+    const progressFill = document.getElementById('progress-fill');
+    const statusText = document.getElementById('status-text');
+
+    let currentArtboards = [];
+
+    // ---- 批量导出队列：一次只处理一个画板，生成并下载后再处理下一个（避免内存叠加）----
+    let batch = null; // { queue: [{id,name}], index, scale, mode, zip, files: [], failed: [], usedNames: Set }
+
+    function getCheckedIds() {
+      return Array.from(artboardList.querySelectorAll('input[type=checkbox]:checked')).map(el => el.value);
+    }
+
+    function refreshExportButton() {
+      const n = getCheckedIds().length;
+      exportBtn.disabled = !!batch || n === 0;
+      exportBtn.textContent = n > 1 ? `导出 ${n} 个 PSD 文件` : '导出 PSD 文件';
+      const boxes = artboardList.querySelectorAll('input[type=checkbox]');
+      selectAll.checked = boxes.length > 0 && n === boxes.length;
+      selectAll.indeterminate = n > 0 && n < boxes.length;
+    }
+
+    selectAll.addEventListener('change', () => {
+      artboardList.querySelectorAll('input[type=checkbox]').forEach(el => { el.checked = selectAll.checked; });
+      refreshExportButton();
+    });
+
+    function batchPrefix() {
+      if (!batch || batch.queue.length <= 1) return '';
+      const item = batch.queue[batch.index];
+      return `画板 ${batch.index + 1}/${batch.queue.length}「${item ? item.name : ''}」 `;
+    }
+
+    function uniqueFileName(name) {
+      const base = (name || 'export').replace(/[/\\?%*:|"<>]/g, '_');
+      let fileName = base + '.psd';
+      let n = 2;
+      while (batch.usedNames.has(fileName)) fileName = `${base} (${n++}).psd`;
+      batch.usedNames.add(fileName);
+      return fileName;
+    }
+
+    function startNextInBatch() {
+      if (!batch) return;
+      if (batch.index >= batch.queue.length) {
+        finishBatch();
+        return;
+      }
+      const item = batch.queue[batch.index];
+      progressFill.style.width = '0%';
+      statusText.textContent = batchPrefix() + '准备抓取图层信息...';
+      parent.postMessage({
+        pluginMessage: { type: 'export-psd', nodeId: item.id, scale: batch.scale, exportMode: batch.mode }
+      }, '*');
+    }
+
+    function advanceBatch() {
+      batch.index++;
+      // 连续下载之间稍作间隔，降低浏览器把多次下载合并/拦截的概率
+      setTimeout(startNextInBatch, batch.zip ? 0 : 400);
+    }
+
+    let diagLog = [];
+    const diagLink = document.getElementById('diag-link');
+    diagLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      downloadBlob(new Blob(['Figma2PSD-Pro v1.5.1\n' + diagLog.join('\n\n')], { type: 'text/plain' }), 'Figma2PSD-诊断日志.txt');
+    });
+
+    function finishBatch() {
+      const b = batch;
+      diagLink.style.display = diagLog.length ? 'inline' : 'none';
+      if (b.zip && b.files.length) {
+        const zipName = b.files.length === 1 ? null : `Figma2PSD-${b.files.length}个画板.zip`;
+        if (zipName) downloadBlob(buildZip(b.files), zipName);
+        else downloadBlob(new Blob([b.files[0].data], { type: 'application/x-photoshop' }), b.files[0].name);
+      }
+      const ok = b.queue.length - b.failed.length;
+      progressFill.style.width = '100%';
+      statusText.textContent = b.failed.length
+        ? `⚠️ 完成 ${ok}/${b.queue.length} 个，失败：${b.failed.join('；')}`
+        : (b.queue.length > 1 ? `✅ ${ok} 个 PSD 全部导出成功！` : '✅ PSD 导出成功！');
+      batch = null;
+      refreshExportButton();
+    }
+
+    // 监听来自 Figma Plugin code.js 的消息
+    window.onmessage = async (event) => {
+      const msg = event.data.pluginMessage;
+      if (!msg) return;
+
+      if (msg.type === 'selection-changed') {
+        currentArtboards = msg.artboards;
+        if (msg.hasSelection && currentArtboards.length > 0) {
+          emptyState.style.display = 'none';
+          artboardGroup.style.display = 'block';
+          // 保留之前取消勾选的状态；新出现的画板默认勾选
+          const unchecked = new Set(Array.from(artboardList.querySelectorAll('input[type=checkbox]:not(:checked)')).map(el => el.value));
+          artboardList.innerHTML = '';
+          currentArtboards.forEach((ab) => {
+            const row = document.createElement('label');
+            row.className = 'artboard-item';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.value = ab.id;
+            cb.dataset.name = ab.name;
+            cb.checked = !unchecked.has(ab.id);
+            cb.addEventListener('change', refreshExportButton);
+            const text = document.createElement('span');
+            text.textContent = `${ab.name} (${ab.width}x${ab.height})`;
+            text.title = text.textContent;
+            row.appendChild(cb);
+            row.appendChild(text);
+            artboardList.appendChild(row);
+          });
+          refreshExportButton();
+        } else {
+          emptyState.style.display = 'block';
+          artboardGroup.style.display = 'none';
+          artboardList.innerHTML = '';
+          if (!batch) exportBtn.disabled = true;
+        }
+      } else if (msg.type === 'diagnostics') {
+        diagLog.push(msg.text);
+      } else if (msg.type === 'status') {
+        progressContainer.style.display = 'block';
+        statusText.textContent = batchPrefix() + msg.status;
+      } else if (msg.type === 'progress') {
+        progressContainer.style.display = 'block';
+        const percent = Math.round((msg.current / msg.total) * 100);
+        progressFill.style.width = `${percent}%`;
+        statusText.textContent = batchPrefix() + `[${msg.current}/${msg.total}] 正在导出: ${msg.layerName}`;
+      } else if (msg.type === 'export-data') {
+        if (!batch) {
+          // 非按钮触发（如测试脚本直接发送数据）：按单个文件处理
+          batch = { queue: [{ id: 'single', name: msg.artboardName }], index: 0, zip: false, files: [], failed: [], usedNames: new Set() };
+        }
+        statusText.textContent = batchPrefix() + '正在打包合成 PSD 文件...';
+        progressFill.style.width = '95%';
+        try {
+          const result = await generatePsdFile(msg);
+          const fileName = uniqueFileName(result.name);
+          if (batch.zip) batch.files.push({ name: fileName, data: result.data });
+          else downloadBlob(new Blob([result.data], { type: 'application/x-photoshop' }), fileName);
+        } catch (err) {
+          console.error('合成 PSD 失败详情:', err);
+          batch.failed.push(`${batch.queue[batch.index].name}（${err.message || err}）`);
+        }
+        advanceBatch();
+      } else if (msg.type === 'error') {
+        if (batch) {
+          // 单个画板失败不中断整批，记录后继续下一个
+          batch.failed.push(`${batch.queue[batch.index].name}（${msg.message}）`);
+          advanceBatch();
+        } else {
+          alert(msg.message);
+          progressContainer.style.display = 'none';
+          refreshExportButton();
+        }
+      }
+    };
+
+    // 触发导出按钮
+    exportBtn.addEventListener('click', () => {
+      const ids = getCheckedIds();
+      if (!ids.length || batch) return;
+
+      const nameById = new Map(currentArtboards.map(ab => [ab.id, ab.name]));
+      batch = {
+        queue: ids.map(id => ({ id, name: nameById.get(id) || id })),
+        index: 0,
+        scale: parseFloat(scaleSelect.value),
+        mode: modeSelect.value,
+        zip: zipCheck.checked,
+        files: [],
+        failed: [],
+        usedNames: new Set()
+      };
+      exportBtn.disabled = true;
+      diagLog = [];
+      diagLink.style.display = 'none';
+      progressContainer.style.display = 'block';
+      startNextInBatch();
+    });
+
+    function downloadBlob(blob, fileName) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      // 延迟释放：立即 revoke 时，连续下载中后面的文件可能拿不到数据
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    // ---- 最小 ZIP 打包（仅存储，不压缩；PSD 已是压缩数据，无需再压缩）----
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[n] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function buildZip(files) {
+      const enc = new TextEncoder();
+      const parts = [];
+      const central = [];
+      let offset = 0;
+      const now = new Date();
+      const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+      const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+      for (const f of files) {
+        const data = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data);
+        const name = enc.encode(f.name);
+        const crc = crc32(data);
+        const local = new DataView(new ArrayBuffer(30));
+        local.setUint32(0, 0x04034b50, true);
+        local.setUint16(4, 20, true);
+        local.setUint16(6, 0x0800, true); // 文件名为 UTF-8（中文文件名）
+        local.setUint16(8, 0, true);      // 存储，不压缩
+        local.setUint16(10, dosTime, true);
+        local.setUint16(12, dosDate, true);
+        local.setUint32(14, crc, true);
+        local.setUint32(18, data.length, true);
+        local.setUint32(22, data.length, true);
+        local.setUint16(26, name.length, true);
+        local.setUint16(28, 0, true);
+        parts.push(local.buffer, name, data);
+
+        const cen = new DataView(new ArrayBuffer(46));
+        cen.setUint32(0, 0x02014b50, true);
+        cen.setUint16(4, 20, true);
+        cen.setUint16(6, 20, true);
+        cen.setUint16(8, 0x0800, true);
+        cen.setUint16(10, 0, true);
+        cen.setUint16(12, dosTime, true);
+        cen.setUint16(14, dosDate, true);
+        cen.setUint32(16, crc, true);
+        cen.setUint32(20, data.length, true);
+        cen.setUint32(24, data.length, true);
+        cen.setUint16(28, name.length, true);
+        cen.setUint32(42, offset, true);
+        central.push(cen.buffer, name);
+        offset += 30 + name.length + data.length;
+      }
+      const centralSize = central.reduce((n, b) => n + (b.byteLength !== undefined ? b.byteLength : b.length), 0);
+      const end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true);
+      end.setUint16(8, files.length, true);
+      end.setUint16(10, files.length, true);
+      end.setUint32(12, centralSize, true);
+      end.setUint32(16, offset, true);
+      return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+    }
+
+    const ALLOWED_AG_PSD_MODES = new Set([
+      'normal', 'pass through', 'darken', 'multiply', 'color burn', 'linear burn',
+      'darker color', 'lighten', 'screen', 'color dodge', 'linear dodge',
+      'lighter color', 'overlay', 'soft light', 'hard light', 'vivid light',
+      'linear light', 'pin light', 'hard mix', 'difference', 'exclusion',
+      'subtract', 'divide', 'hue', 'saturation', 'color', 'luminosity'
+    ]);
+
+    function sanitizeBlendMode(blendMode, isGroup) {
+      if (!blendMode) return 'normal';
+      let mode = String(blendMode).toLowerCase().trim();
+      
+      if (mode === 'passthrough' || mode === 'pass-through') mode = 'pass through';
+      if (mode === 'colorburn' || mode === 'color-burn') mode = 'color burn';
+      if (mode === 'linearburn' || mode === 'linear-burn') mode = 'linear burn';
+      if (mode === 'darkercolor' || mode === 'darker-color') mode = 'darker color';
+      if (mode === 'colordodge' || mode === 'color-dodge') mode = 'color dodge';
+      if (mode === 'lineardodge' || mode === 'linear-dodge') mode = 'linear dodge';
+      if (mode === 'lightercolor' || mode === 'lighter-color') mode = 'lighter color';
+      if (mode === 'softlight' || mode === 'soft-light') mode = 'soft light';
+      if (mode === 'hardlight' || mode === 'hard-light') mode = 'hard light';
+      if (mode === 'vividlight' || mode === 'vivid-light') mode = 'vivid light';
+      if (mode === 'linearlight' || mode === 'linear-light') mode = 'linear light';
+      if (mode === 'pinlight' || mode === 'pin-light') mode = 'pin light';
+      if (mode === 'hardmix' || mode === 'hard-mix') mode = 'hard mix';
+
+      if (!ALLOWED_AG_PSD_MODES.has(mode)) {
+        return 'normal';
+      }
+
+      if (!isGroup && mode === 'pass through') {
+        return 'normal';
+      }
+
+      return mode;
+    }
+
+    function base64ToCanvasOnly(base64Str, layerName) {
+      return new Promise((resolve) => {
+        if (!base64Str) {
+          const emptyCanvas = document.createElement('canvas');
+          emptyCanvas.width = 1;
+          emptyCanvas.height = 1;
+          resolve({ canvas: emptyCanvas, w: 1, h: 1 });
+          return;
+        }
+
+        const img = new Image();
+        img.onload = () => {
+          const w = img.width;
+          const h = img.height;
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          resolve({ canvas: canvas, w: w, h: h });
+        };
+
+        img.onerror = (err) => {
+          const emptyCanvas = document.createElement('canvas');
+          emptyCanvas.width = 1;
+          emptyCanvas.height = 1;
+          resolve({ canvas: emptyCanvas, w: 1, h: 1 });
+        };
+
+        img.src = 'data:image/png;base64,' + base64Str;
+      });
+    }
+
+    // 检测 PNG 预览里文字的实际像素边界（ink bounds），返回相对 canvas 左上角的
+    // { top, left, right, bottom }（right/bottom 为含端点的最大坐标）。
+    // PNG 预览是 Figma 的逐像素渲染，因此 ink bottom 即文字实际底部 ——
+    // 对无 descender 的文本（数字/大写/CJK）ink bottom ≈ 基线。
+    function detectTextInk(canvas) {
+      try {
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        const data = ctx.getImageData(0, 0, w, h).data;
+        let top = h, left = w, right = -1, bottom = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const a = data[(y * w + x) * 4 + 3];
+            if (a > 0) {
+              if (y < top) top = y;
+              if (y > bottom) bottom = y;
+              if (x < left) left = x;
+              if (x > right) right = x;
+            }
+          }
+        }
+        if (bottom < 0) return null; // 全透明
+        return { top, left, right, bottom };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function intersectRect(a, b) {
+      if (!a) return b;
+      if (!b) return a;
+      const x = Math.max(a.x, b.x);
+      const y = Math.max(a.y, b.y);
+      const r = Math.min(a.x + a.width, b.x + b.width);
+      const btm = Math.min(a.y + a.height, b.y + b.height);
+      return { x: x, y: y, width: Math.max(0, r - x), height: Math.max(0, btm - y) };
+    }
+
+    function rectContains(outer, inner) {
+      return inner.x >= outer.x && inner.y >= outer.y &&
+        inner.x + inner.width <= outer.x + outer.width &&
+        inner.y + inner.height <= outer.y + outer.height;
+    }
+
+    /**
+     * 生成 ag-psd 图层蒙版（文档坐标，蒙版外区域 defaultColor=0 即隐藏）。
+     * - clip：clipsContent 画板的裁切矩形
+     * - maskInfo：Figma 蒙版节点的渲染像素 { canvas, x, y, luminance }
+     * - layerRect：普通图层自身像素范围（用于判断是否需要蒙版、缩小蒙版尺寸）
+     * 返回 { mask } / { none: true }（无需蒙版）/ { empty: true }（完全被裁掉）
+     */
+    function buildLayerMask(clip, maskInfo, layerRect) {
+      if (!clip && !maskInfo) return { none: true };
+      let area = maskInfo
+        ? { x: maskInfo.x, y: maskInfo.y, width: maskInfo.canvas.width, height: maskInfo.canvas.height }
+        : null;
+      if (clip) area = intersectRect(area, clip);
+      if (layerRect) {
+        if (!maskInfo && rectContains(clip, layerRect)) return { none: true };
+        area = intersectRect(area, layerRect);
+      }
+      const w = Math.round(area.width);
+      const h = Math.round(area.height);
+      if (w <= 0 || h <= 0) return { empty: true };
+
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      const octx = out.getContext('2d');
+      const img = octx.createImageData(w, h);
+      const src = maskInfo
+        ? maskInfo.canvas.getContext('2d').getImageData(area.x - maskInfo.x, area.y - maskInfo.y, w, h).data
+        : null;
+      for (let i = 0; i < w * h; i++) {
+        let v = 255;
+        if (src) {
+          const a = src[i * 4 + 3];
+          v = maskInfo.luminance
+            ? Math.round((0.299 * src[i * 4] + 0.587 * src[i * 4 + 1] + 0.114 * src[i * 4 + 2]) * a / 255)
+            : a;
+        }
+        // ag-psd 取红色通道作为蒙版灰度；alpha 必须为 255，避免预乘导致数值失真
+        img.data[i * 4] = v;
+        img.data[i * 4 + 1] = v;
+        img.data[i * 4 + 2] = v;
+        img.data[i * 4 + 3] = 255;
+      }
+      octx.putImageData(img, 0, 0);
+      return {
+        mask: { left: area.x, top: area.y, right: area.x + w, bottom: area.y + h, defaultColor: 0, canvas: out }
+      };
+    }
+
+    function to255(v) {
+      return v <= 1 ? Math.round(v * 255) : Math.round(v);
+    }
+
+    /** 由 run 样式（text.ts 中的 PsdTextRun）构建 ag-psd 文字样式 */
+    function buildTextStyle(run) {
+      const c = run.color || { r: 0, g: 0, b: 0, a: 1 };
+      const color = { r: to255(c.r), g: to255(c.g), b: to255(c.b) };
+      const hasLeading = typeof run.leading === 'number' && run.leading > 0;
+      return {
+        font: {
+          name: run.fontName || 'ArialMT',
+          script: run.fontScript || 0,
+          type: run.fontType || 0,
+          synthetic: 0
+        },
+        fontSize: run.fontSize || 16,
+        autoLeading: !hasLeading,
+        leading: hasLeading ? run.leading : 0,
+        tracking: run.tracking || 0,
+        fauxBold: false,
+        fauxItalic: false,
+        underline: !!run.underline,
+        strikethrough: !!run.strikethrough,
+        fontCaps: run.fontCaps || 0,
+        autoKerning: true,
+        kerning: 0,
+        baselineShift: 0,
+        fillColor: color,
+        strokeColor: color,
+        fillFlag: true,
+        strokeFlag: false,
+        fillFirst: true,
+        horizontalScale: 1,
+        verticalScale: 1,
+        ligatures: true,
+        baselineDirection: 2,
+        styleRunAlignment: 2,
+        language: 0,
+        noBreak: false,
+        yUnderline: 1,
+        outlineWidth: 1,
+        characterDirection: 0,
+        hindiNumbers: false,
+        kashida: 1,
+        diacriticPos: 2
+      };
+    }
+
+    async function generatePsdFile(data) {
+      if (typeof agPsd === 'undefined') {
+        throw new Error('ag-psd 库未能成功加载');
+      }
+
+      const { artboardName, rootCompositePngBase64, layers, scale } = data;
+      const exportScale = (typeof scale === 'number' && scale > 0) ? scale : 1;
+
+      const { canvas: compositeCanvas } = await base64ToCanvasOnly(rootCompositePngBase64, 'RootComposite');
+      // 文档尺寸以主线程计算的画板尺寸为准（合成图按画板布局框导出）。
+      // Figma 导出的像素尺寸可能因小数取整与之相差 1px，而 ag-psd 要求合成图与文档等大，
+      // 尺寸不一致时重绘到文档尺寸的画布上，避免整个导出失败。
+      const docWidth = data.width || compositeCanvas.width;
+      const docHeight = data.height || compositeCanvas.height;
+      let rootCanvas = compositeCanvas;
+      if (compositeCanvas.width !== docWidth || compositeCanvas.height !== docHeight) {
+        rootCanvas = document.createElement('canvas');
+        rootCanvas.width = docWidth;
+        rootCanvas.height = docHeight;
+        rootCanvas.getContext('2d').drawImage(compositeCanvas, 0, 0);
+      }
+
+      const layerMap = new Map();
+      const rootChildren = [];
+      const positionReport = []; // 文字图层位置对比报告
+      let textIndex = 0; // TySh TextIndex：PS 原生文件中每个文字图层依次编号，不能全部为 0
+
+      for (const layer of layers) {
+        // 同一 id 只处理一次：重复 id 会顶掉已有的组，使组内图层全部丢失
+        if (layerMap.has(layer.id)) { console.warn('跳过重复 id 的图层:', layer.name, layer.id); continue; }
+        if (layer.isGroup) {
+          const groupObj = {
+            name: layer.name,
+            hidden: layer.visible === false,
+            blendMode: sanitizeBlendMode(layer.blendMode, true),
+            opened: true,
+            left: 0,
+            top: 0,
+            right: docWidth,
+            bottom: docHeight,
+            children: []
+          };
+          if (typeof layer.opacity === 'number' && layer.opacity < 0.99) {
+            groupObj.opacity = layer.opacity;
+          }
+
+          // 组蒙版：clipsContent 裁切 和/或 Figma 蒙版节点
+          let maskInfo = null;
+          if (layer.maskPngBase64) {
+            const res = await base64ToCanvasOnly(layer.maskPngBase64, layer.name + '_mask');
+            maskInfo = { canvas: res.canvas, x: layer.maskX || 0, y: layer.maskY || 0, luminance: !!layer.maskLuminance };
+          }
+          const m = buildLayerMask(layer.clip || null, maskInfo, null);
+          if (m.mask) groupObj.mask = m.mask;
+          else if (m.empty) groupObj.hidden = true;
+
+          layerMap.set(layer.id, groupObj);
+        } else if (layer.kind === 'text' && layer.textData) {
+          const td = layer.textData;
+          const left = Math.round(layer.x);
+          const top = Math.round(layer.y);
+          const right = left + Math.round(layer.width);
+          const bottom = top + Math.round(layer.height);
+
+          // ---- 文本定位（已对照真实 PS 导出文件验证）----
+          // Photoshop 对 point 文本用 TySh transform 的平移量作为"基线原点"：
+          //   基线 y = 框顶 + 基线偏移（渲染像素）
+          // 而 TySh 描述符里的 text.left/top/right/bottom 在真实 PS 文件中全部为 0，
+          // 写入图层边界会导致 Photoshop 重新排版时产生水平偏移。
+          const fontSizeScaled = td.fontSizeScaled || ((td.fontSize || 16) * exportScale); // 渲染像素字号
+          const ascentRatio = (typeof td.ascentRatio === 'number' && td.ascentRatio > 0)
+            ? td.ascentRatio
+            : 0.88;
+          const descentRatio = (typeof td.descentRatio === 'number' && td.descentRatio > 0 && td.descentRatio < 1)
+            ? td.descentRatio
+            : 0.2;
+          const shapeType = td.shapeType === 'box' ? 'box' : 'point';
+
+          // 用字体度量估算的基线（对比报告用）
+          const estimatedBaselineY = top + Math.round(fontSizeScaled * ascentRatio);
+
+          // ---- 精确基线：用 PNG 预览检测文字实际像素边界（Figma 逐像素渲染）----
+          // 文本 PNG 按文本框（useAbsoluteBounds）导出，PNG 左上角 = 文本框左上角。
+          let textCanvas = null;
+          if (layer.pngBase64) {
+            const res = await base64ToCanvasOnly(layer.pngBase64, layer.name);
+            textCanvas = res.canvas;
+          }
+          const ink = textCanvas ? detectTextInk(textCanvas) : null;
+
+          // PNG 坐标原点：主线程按渲染范围（字形实际范围）导出文本 PNG，原点是 renderX/renderY，
+          // 不是文本框左上角。若误按框顶换算，大字号文本会整体上移"框顶到字形顶部"的距离。
+          const useRenderOrigin = !!textCanvas &&
+            typeof layer.renderX === 'number' && typeof layer.renderY === 'number';
+          const pngLeft = useRenderOrigin ? layer.renderX : left;
+          const pngTop = useRenderOrigin ? layer.renderY : top;
+
+          let baselineY = estimatedBaselineY;
+          let baselineMethod = 'font-metrics';
+          // 实测基线应落在字形范围内（首行字形顶部之下、PNG 底部附近之上），否则视为测量异常
+          const measuredOk = typeof td.baselineY === 'number' && (!ink ||
+            (td.baselineY > pngTop + ink.top && td.baselineY < pngTop + ink.bottom + fontSizeScaled * 0.5));
+          if (measuredOk) {
+            // 最精确：主线程在 Figma 中实测的首行基线
+            baselineY = td.baselineY;
+            baselineMethod = 'figma-measure';
+          } else if (shapeType === 'point' && !td.multiLine && layer.glyphBox) {
+            // 备用方案 1：Figma 提供的精确字形范围（小数精度）。字形底部 = 基线 + 超出量：
+            //   含 g j p q y：超出 descender 深度；含中文：中文字形约低于基线 0.08em；
+            //   含圆底字形（0 3 5 6 8 9 C O S 等）：视觉补偿约 0.018em；其余平底字形贴住基线。
+            // 用同一设计的 Figma 渲染与 PS 原稿对照标定，误差 < 0.4px。
+            const txt = td.text || '';
+            const glyphBottom = layer.glyphBox.y + layer.glyphBox.height;
+            let overshoot = 0;
+            if (/[gjpqy]/.test(txt)) overshoot = fontSizeScaled * descentRatio;
+            else if (/[\u3000-\u9fff\uff00-\uffef\uac00-\ud7af]/.test(txt)) overshoot = fontSizeScaled * 0.08;
+            else if (/[035689CGJOQSUabcdeostu@&%$]/.test(txt)) overshoot = fontSizeScaled * 0.018;
+            baselineY = Math.round((glyphBottom - overshoot) * 100) / 100;
+            baselineMethod = 'glyph-bounds';
+          } else if (ink && shapeType === 'point') {
+            if (td.multiLine) {
+              // 多行文本：transform 基线是"首行"基线，ink.bottom 是末行底部，不能用；
+              // 改为 首行视觉顶部(ink.top) + 视觉顶部到基线的距离
+              baselineY = pngTop + ink.top + Math.round(fontSizeScaled * ascentRatio);
+              baselineMethod = 'ink-top';
+            } else {
+              // ink bottom 即文字实际底部：无 descender 文本（数字/大写）≈ 基线；
+              // 含 descender 文本（g j p q y）的 ink bottom = 基线 + descender 深度。
+              const hasDescender = /[gjpqy]/.test(td.text || '');
+              const descenderPx = Math.round(fontSizeScaled * descentRatio);
+              baselineY = hasDescender ? (pngTop + ink.bottom - descenderPx) : (pngTop + ink.bottom);
+              baselineMethod = 'ink-detect';
+            }
+          }
+
+          // 水平锚点：左对齐=文本框左边，居中=中心，右对齐=右边。
+          // Figma 自动宽度文本框恰好包住字符前进宽度，与 PS 对齐锚点语义一致；
+          // 不用 ink 边界（会把字形左侧留白算进偏移，导致文字整体右移 1~2px）。
+          const just = td.align || 'left';
+          // 用未取整的文本框，避免居中锚点被四舍五入产生 0.5px 偏差
+          const tb = layer.textBox || { x: left, y: top, width: right - left, height: bottom - top };
+          let anchorX = tb.x;
+          if (just === 'center') anchorX = Math.round((tb.x + tb.width / 2) * 100) / 100;
+          else if (just === 'right') anchorX = Math.round((tb.x + tb.width) * 100) / 100;
+
+          // 位置对比报告
+          positionReport.push({
+            name: layer.name,
+            text: (td.text || '').slice(0, 24),
+            figmaBox: { x: left, y: top, w: right - left, h: bottom - top },
+            ink: ink,
+            estimatedBaselineY: estimatedBaselineY,
+            usedBaselineY: baselineY,
+            baselineMethod: shapeType === 'box' ? 'box' : baselineMethod,
+            anchorX: anchorX
+          });
+
+          // Figma 固定宽度 + 自动高度文本：框高恰好等于 Figma 排版高度，PS 行距算法略有差异时
+          // 末行会被文本框截掉（不可见），因此 box 底部留出余量（顶部对齐，不影响位置）
+          // PS 段落文本的首行基线 = 文本框顶 + 字体 ascent；Figma 则是 框顶 + 半行距 + ascent。
+          // 有实测基线时由基线反推 PS 文本框顶部，使两边首行位置一致。
+          let boxTop = top;
+          if (shapeType === 'box' && measuredOk) {
+            const asc = (typeof td.fontAscentRatio === 'number' && td.fontAscentRatio > 0) ? td.fontAscentRatio : ascentRatio;
+            boxTop = Math.round((td.baselineY - fontSizeScaled * asc) * 100) / 100;
+          }
+          const boxBottom = boxTop + (bottom - top) + ((shapeType === 'box' && td.autoHeight)
+            ? Math.max(2, Math.round(fontSizeScaled * 0.5))
+            : 0);
+
+          const defaultRun = {
+            fontName: td.fontName,
+            fontScript: td.fontScript,
+            fontType: td.fontType,
+            fontSize: td.fontSize,
+            color: td.color,
+            tracking: td.letterSpacing,
+            leading: td.lineHeight,
+            underline: td.underline,
+            strikethrough: td.strikethrough,
+            fontCaps: td.fontCaps
+          };
+          const hasLeading = typeof td.lineHeight === 'number' && td.lineHeight > 0;
+
+          const textObj = {
+            text: td.text,
+            // 关键：box 文本 transform 必须用单位阵 [1,0,0,1,0,0]！
+            // 若 transform 平移量写 (left,top) 且 boxBounds 也写绝对坐标，Photoshop
+            // 会把两者叠加成 2 倍偏移（实测 box-B 渲染到 (144,1404) 而非 (72,702)）。
+            left: shapeType === 'box' ? left : 0,
+            top: shapeType === 'box' ? boxTop : 0,
+            right: shapeType === 'box' ? right : 0,
+            bottom: shapeType === 'box' ? boxBottom : 0,
+            transform: shapeType === 'box'
+              ? [1, 0, 0, 1, 0, 0]
+              : [1, 0, 0, 1, anchorX, baselineY],
+            shapeType: shapeType,
+            antiAlias: 'sharp',
+            gridding: 'none',
+            orientation: 'horizontal',
+            index: textIndex++,
+            style: buildTextStyle(defaultRun),
+            paragraphStyle: {
+              // point 文本不支持两端对齐，退回左对齐
+              justification: (shapeType === 'point' && just === 'justify-all') ? 'left' : just,
+              firstLineIndent: 0,
+              startIndent: 0,
+              endIndent: 0,
+              spaceBefore: 0,
+              spaceAfter: 0,
+              autoHyphenate: true,
+              hyphenatedWordSize: 6,
+              preHyphen: 2,
+              postHyphen: 2,
+              consecutiveHyphens: 8,
+              zone: 36,
+              wordSpacing: [0.8, 1, 1.33],
+              letterSpacing: [0, 0, 0],
+              glyphSpacing: [1, 1, 1],
+              autoLeading: hasLeading ? 1 : 1.2,
+              leadingType: 0,
+              hanging: false,
+              burasagari: false,
+              kinsokuOrder: 0,
+              everyLineComposer: false
+            }
+          };
+
+          // box 文本：给出精确文本框边界（文档坐标），并设置垂直对齐
+          if (shapeType === 'box') {
+            textObj.boxBounds = [left, boxTop, right, boxBottom];
+            if (td.textAlignVertical === 'center') {
+              // 垂直居中对齐：box 文本需要 leading 撑开
+              textObj.paragraphStyle.leadingType = 2;
+            }
+          } else {
+            textObj.pointBase = [0, 0];
+            // 与 PS 原生文件一致，写入相对文字原点（锚点, 基线）的排版框 bounds 与字形框 boundingBox。
+            // PS 原生点文本都带这两项；缺失时 PS 只能完全依赖重排结果。
+            const px = v => ({ value: Math.round(v * 1000) / 1000, units: 'Pixels' });
+            const rel = r => ({
+              left: px(r.x - anchorX), top: px(r.y - baselineY),
+              right: px(r.x + r.width - anchorX), bottom: px(r.y + r.height - baselineY)
+            });
+            textObj.bounds = rel(tb);
+            if (layer.glyphBox) textObj.boundingBox = rel(layer.glyphBox);
+          }
+
+          // 多样式 run：混合字体/字号/颜色/字距/装饰，以及拉丁字体中的 ￥/中文 回退到 CJK 字体
+          if (td.styleRuns && td.styleRuns.length) {
+            textObj.styleRuns = td.styleRuns.map(run => ({
+              length: run.length,
+              style: buildTextStyle(run)
+            }));
+          }
+
+          const textLayerObj = {
+            name: layer.name,
+            hidden: layer.visible === false,
+            blendMode: sanitizeBlendMode(layer.blendMode, false),
+            left: left,
+            top: top,
+            right: right,
+            bottom: bottom,
+            text: textObj
+          };
+
+          // 文字填充透明度（Figma fill opacity）在 PS 文字样式中无对应字段，叠加到图层不透明度
+          const fillAlpha = (td.color && typeof td.color.a === 'number') ? td.color.a : 1;
+          const layerOpacity = (typeof layer.opacity === 'number' ? layer.opacity : 1) * fillAlpha;
+          if (layerOpacity < 0.99) {
+            textLayerObj.opacity = layerOpacity;
+          }
+
+          // 文本图层同时附带栅格预览像素（Photoshop 文本图层本身既含像素也含 TySh）
+          if (textCanvas) {
+            textLayerObj.canvas = textCanvas;
+            textLayerObj.left = pngLeft;
+            textLayerObj.top = pngTop;
+            textLayerObj.right = pngLeft + textCanvas.width;
+            textLayerObj.bottom = pngTop + textCanvas.height;
+          } else {
+            // 文本像素缺失时仍提供正确尺寸的透明画布，保证图层记录边界有效
+            const emptyCanvas = document.createElement('canvas');
+            emptyCanvas.width = Math.max(1, right - left);
+            emptyCanvas.height = Math.max(1, bottom - top);
+            textLayerObj.canvas = emptyCanvas;
+          }
+
+          const m = buildLayerMask(layer.clip || null, null, {
+            x: textLayerObj.left, y: textLayerObj.top,
+            width: textLayerObj.right - textLayerObj.left, height: textLayerObj.bottom - textLayerObj.top
+          });
+          if (m.empty) continue;
+          if (m.mask) textLayerObj.mask = m.mask;
+
+          layerMap.set(layer.id, textLayerObj);
+        } else {
+          if (!layer.pngBase64) continue;
+          const { canvas } = await base64ToCanvasOnly(layer.pngBase64, layer.name);
+
+          const left = Math.round(layer.x);
+          const top = Math.round(layer.y);
+          const right = left + canvas.width;
+          const bottom = top + canvas.height;
+
+          const m = buildLayerMask(layer.clip || null, null, {
+            x: left, y: top, width: canvas.width, height: canvas.height
+          });
+          if (m.empty) continue; // 完全落在裁切区域外，Figma 中不可见
+
+          const layerObj = {
+            name: layer.name,
+            hidden: layer.visible === false,
+            blendMode: sanitizeBlendMode(layer.blendMode, false),
+            left: left,
+            top: top,
+            right: right,
+            bottom: bottom,
+            canvas: canvas
+          };
+          if (m.mask) layerObj.mask = m.mask;
+
+          if (typeof layer.opacity === 'number' && layer.opacity < 0.99) {
+            layerObj.opacity = layer.opacity;
+          }
+
+          layerMap.set(layer.id, layerObj);
+        }
+      }
+
+      for (const layer of layers) {
+        const currentObj = layerMap.get(layer.id);
+        if (!currentObj) continue;
+
+        if (layer.parentId && layerMap.has(layer.parentId)) {
+          const parentGroup = layerMap.get(layer.parentId);
+          if (parentGroup.children) {
+            parentGroup.children.push(currentObj);
+          }
+        } else {
+          rootChildren.push(currentObj);
+        }
+      }
+
+      const psdData = {
+        width: docWidth,
+        height: docHeight,
+        canvas: rootCanvas,
+        imageResources: {
+          resolutionInfo: {
+            horizontalResolution: 72 * exportScale,
+            horizontalResolutionUnit: 'PPI',
+            widthUnit: 'Inches',
+            verticalResolution: 72 * exportScale,
+            verticalResolutionUnit: 'PPI',
+            heightUnit: 'Inches'
+          }
+        },
+        children: rootChildren
+      };
+
+      // noBackground: 让最底层图层保持普通图层（不自动转换为锁定背景层）
+      const psdBuffer = agPsd.writePsd(psdData, { generateThumbnail: true, noBackground: true });
+
+      // ---- 文字位置对比报告（Figma 原始位置 vs 写入 PSD 的基线）----
+      if (positionReport.length > 0) {
+        console.log('========== 文字位置对比报告 ==========');
+        for (const r of positionReport) {
+          const inkStr = r.ink
+            ? `ink(t=${r.ink.top},b=${r.ink.bottom},l=${r.ink.left},r=${r.ink.right})`
+            : 'ink=无像素';
+          const delta = r.usedBaselineY - r.estimatedBaselineY;
+          console.log(
+            `[${r.name}] "${r.text}"\n` +
+            `  Figma框: (${r.figmaBox.x},${r.figmaBox.y}) ${r.figmaBox.w}x${r.figmaBox.h}\n` +
+            `  ${inkStr}\n` +
+            `  基线: 度量估算=${r.estimatedBaselineY} 实际使用=${r.usedBaselineY} (方法=${r.baselineMethod}, 差值=${delta >= 0 ? '+' : ''}${delta}px)\n` +
+            `  水平锚点X=${r.anchorX}`
+          );
+        }
+        console.log('======================================');
+      }
+
+      return { name: artboardName, data: new Uint8Array(psdBuffer) };
+    }
+  </script>
+</body>
+</html>
