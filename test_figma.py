@@ -1,6 +1,7 @@
 """Figma 插件页测试（离线）：python -m unittest test_figma"""
 import io
 import json
+import re
 import unittest
 import zipfile
 
@@ -8,52 +9,86 @@ from streamlit.testing.v1 import AppTest
 
 from modules import mod_figma
 
+SECRET = re.compile(rb"AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|github_pat_\w{20,}|figd_[\w-]{20,}")
+
 
 class ZipTests(unittest.TestCase):
-    def setUp(self):
-        self.name, self.data = mod_figma.build_zip.__wrapped__()
-        self.zip = zipfile.ZipFile(io.BytesIO(self.data))
-
-    def test_name_has_version(self):
-        self.assertEqual(self.name, f"Figma2PSD-Pro-v{mod_figma.plugin_info()['version']}.zip")
+    def _zip(self, slug):
+        name, data = mod_figma.build_zip.__wrapped__(slug)
+        return name, zipfile.ZipFile(io.BytesIO(data))
 
     def test_contents_in_one_folder(self):
-        names = set(self.zip.namelist())
-        self.assertEqual(names, {
-            "Figma2PSD-Pro/manifest.json", "Figma2PSD-Pro/code.js", "Figma2PSD-Pro/ui.html",
-            "Figma2PSD-Pro/photoshop-scripts/update-text-layers.jsx", "Figma2PSD-Pro/安装说明.txt",
-        })
+        for slug, p in mod_figma.PLUGINS.items():
+            with self.subTest(slug=slug):
+                _, z = self._zip(slug)
+                want = {f"{p['name']}/{arc}" for _, arc in p["files"]} | {f"{p['name']}/安装说明.txt"}
+                self.assertEqual(set(z.namelist()), want)
 
     def test_manifest_points_to_packed_files(self):
-        m = json.loads(self.zip.read("Figma2PSD-Pro/manifest.json"))
-        self.assertEqual(m["editorType"], ["figma"])
-        for key in ("main", "ui"):
-            self.assertIn(f"Figma2PSD-Pro/{m[key]}", self.zip.namelist())
+        for slug, p in mod_figma.PLUGINS.items():
+            with self.subTest(slug=slug):
+                _, z = self._zip(slug)
+                m = json.loads(z.read(f"{p['name']}/manifest.json"))
+                self.assertEqual(m["editorType"], ["figma"])
+                for key in ("main", "ui"):
+                    self.assertIn(f"{p['name']}/{m[key]}", z.namelist())
 
-    def test_files_identical_to_source(self):
-        for src, arc in mod_figma.FILES:
-            self.assertEqual(self.zip.read(f"Figma2PSD-Pro/{arc}"), (mod_figma.PLUGIN_DIR / src).read_bytes())
+    def test_files_identical_to_stored(self):
+        for slug, p in mod_figma.PLUGINS.items():
+            for src, arc in p["files"]:
+                with self.subTest(slug=slug, file=src):
+                    _, z = self._zip(slug)
+                    self.assertEqual(z.read(f"{p['name']}/{arc}"), (mod_figma.PLUGINS_DIR / slug / src).read_bytes())
 
-    def test_version_matches_ui(self):
-        v = mod_figma.plugin_info()["version"]
-        self.assertIn(f"v{v}", (mod_figma.PLUGIN_DIR / "ui.html").read_text(encoding="utf-8"))
+    def test_zip_name(self):
+        self.assertEqual(self._zip("figma2psd")[0], f"Figma2PSD-Pro-v{mod_figma.plugin_info('figma2psd')['version']}.zip")
+        self.assertRegex(self._zip("product-image")[0], r"^Product-Image-Generator-\d{8}\.zip$")
 
-    def test_no_tokens_packed(self):
-        for n in self.zip.namelist():
-            text = self.zip.read(n).decode("utf-8", "ignore")
-            for bad in ("ghp_", "figd_", "github_pat_"):
-                self.assertNotIn(bad, text, n)
+    def test_psd_version_matches_ui(self):
+        v = mod_figma.plugin_info("figma2psd")["version"]
+        self.assertIn(f"v{v}", (mod_figma.PLUGINS_DIR / "figma2psd" / "ui.html").read_text(encoding="utf-8"))
+
+    def test_no_secrets_stored_or_packed(self):
+        # 本仓库公开：入库文件和压缩包里都不能有密钥
+        for slug, p in mod_figma.PLUGINS.items():
+            _, z = self._zip(slug)
+            for n in z.namelist():
+                self.assertIsNone(SECRET.search(z.read(n)), n)
+            for f in (mod_figma.PLUGINS_DIR / slug).iterdir():
+                self.assertIsNone(SECRET.search(f.read_bytes()), f)
+
+    def test_product_inputs_empty(self):
+        ui = (mod_figma.PLUGINS_DIR / "product-image" / "ui.html").read_text(encoding="utf-8")
+        for field in ("spreadsheet-id", "api-key"):
+            m = re.search(rf'<input\b[^>]*\bid="{field}"[^>]*>', ui)
+            self.assertIsNotNone(m, field)
+            self.assertIn('value=""', m.group(0))
+
+
+class ScrubTests(unittest.TestCase):
+    def test_scrub(self):
+        raw = (b'<input type="text" id="spreadsheet-id" value="fake-sheet-id" placeholder="x">'
+               b'<input type="text" id="api-key" value="AIzaFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE000" placeholder="y">'
+               b'<input type="text" id="wall-marker" value="keep">')
+        out = mod_figma.scrub(raw)
+        self.assertIn(b'id="spreadsheet-id" value=""', out)
+        self.assertIn(b'id="api-key" value=""', out)
+        self.assertIn(b'value="keep"', out)
+        self.assertNotIn(b"AIza", out)
 
 
 class PageTests(unittest.TestCase):
-    def test_page_renders_with_download(self):
-        app = AppTest.from_string("from modules.mod_figma import render_ui\nrender_ui()").run(timeout=30)
-        self.assertEqual(len(app.exception), 0)
-        self.assertEqual(app.title[0].value, "Figma 插件")
-        self.assertEqual(len(app.expander), len(mod_figma.FAQ))
-        html = "".join(h.proto.body for h in app.get("html"))
-        self.assertNotIn("敬请期待", html)
-        self.assertIn("Import plugin from manifest", html)
+    def test_pages_render_with_download(self):
+        for fn, slug in (("render_psd", "figma2psd"), ("render_product", "product-image")):
+            with self.subTest(slug=slug):
+                app = AppTest.from_string(f"from modules.mod_figma import {fn}\n{fn}()").run(timeout=30)
+                self.assertEqual(len(app.exception), 0)
+                p = mod_figma.PLUGINS[slug]
+                self.assertEqual(app.title[0].value, p["nav"])
+                self.assertEqual(len(app.expander), len(p["faq"]))
+                body = "".join(h.proto.body for h in app.get("html"))
+                self.assertIn("Import plugin from manifest", body)
+                self.assertEqual("github.com/" in body, p["public"])  # 私有仓库不放源码链接
 
 
 if __name__ == "__main__":

@@ -25,7 +25,6 @@ PAGES = {
     "modules.mod_claude": "Claude 检测",
     "modules.mod_gpt": "ChatGPT 检测",
     "modules.mod_split": "分流测试",
-    "modules.mod_figma": "Figma 插件",
 }
 
 
@@ -148,6 +147,8 @@ class NavGroupTests(unittest.TestCase):
         nav = app.session_state["nav"]
         self.assertEqual(nav[":material/radar: 环境检测"], ["Claude 检测", "Claude 检测", "ChatGPT 检测", "分流测试", "模型指纹检测"])
         self.assertEqual(nav[":material/photo_library: 浣客生图"], ["素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
+        self.assertEqual(nav[":material/extension: Figma 插件"], ["Figma 转 PSD", "商品图片生成器"])
+        self.assertNotIn("Figma 插件", nav[""])
         self.assertFalse([t for t in nav["更多"] if "检测" in t or t == "分流测试"])
 
 

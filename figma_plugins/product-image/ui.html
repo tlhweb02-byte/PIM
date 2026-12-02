@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 16px;
+      background-color: #f5f5f5;
+    }
+    .container { max-width: 100%; }
+    h1 { font-size: 18px; margin-bottom: 16px; color: #333; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; margin-bottom: 4px; font-weight: 500; color: #555; },
+    input, select, textarea {
+      width: 100%; padding: 8px 12px; border: 1px solid #ddd;
+      border-radius: 4px; font-size: 14px; box-sizing: border-box;
+    }
+    textarea { height: 60px; resize: vertical; }
+    input[readonly] { background-color: #f0f0f0; }
+    .button-group { display: flex; gap: 8px; margin-top: 12px; }
+    button {
+      padding: 8px 16px; border: none; border-radius: 4px;
+      font-size: 14px; cursor: pointer; flex: 1;
+    }
+    .primary { background-color: #18a0fb; color: white; }
+    .secondary { background-color: #e0e0e0; color: #333; }
+    .product-list {
+      margin-top: 8px; max-height: 260px; overflow-y: auto;
+      border: 1px solid #ddd; border-radius: 4px; background-color: white;
+    }
+    .product-item {
+      padding: 10px; border-bottom: 1px solid #eee; cursor: pointer;
+    }
+    .product-item:hover { background-color: #f0f0f0; }
+    .product-item.selected { background-color: #e3f2fd; }
+    .product-name { font-weight: 500; margin-bottom: 2px; }
+    .product-info { font-size: 11px; color: #666; }
+    .status {
+      margin-top: 12px; padding: 8px; border-radius: 4px; font-size: 12px; text-align: center;
+    }
+    .status.success { background-color: #e8f5e9; color: #2e7d32; }
+    .status.error { background-color: #ffebee; color: #c62828; }
+    .status.info { background-color: #e3f2fd; color: #1565c0; }
+    .section-title {
+      font-size: 14px; font-weight: 600; margin: 16px 0 8px 0;
+      color: #333; border-bottom: 1px solid #eee; padding-bottom: 5px;
+    }
+    .instructions {
+      background-color: #f8f9fa; padding: 10px; border-radius: 4px;
+      margin-bottom: 12px; font-size: 12px; line-height: 1.4;
+    }
+    .field-hint {
+      font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;
+    }
+    .result-box {
+      margin-top: 8px; padding: 8px; background-color: #e8f5e9;
+      border-radius: 4px; font-size: 12px; color: #2e7d32; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>商品图片生成器</h1>
+
+    <div class="instructions">
+      <strong>使用说明：</strong><br>
+      1. 输入Google Sheets配置信息，点击"获取数据"加载商品<br>
+      2. 在Figma中选中要更新的商品卡（组件实例）<br>
+      3. 选择商品后点击"应用到选中元素"<br>
+      4. 会自动：切换变体、更新文案、替换图片<br>
+      5. 按表格行顺序填充：自动布局按子项顺序，每组填完再进入下一组
+    </div>
+
+    <div class="form-group">
+      <label for="spreadsheet-id">Google Sheets ID</label>
+      <input type="text" id="spreadsheet-id" value="" placeholder="输入Spreadsheet ID">
+    </div>
+    <div class="form-group">
+      <label for="api-key">Google Sheets API Key</label>
+      <input type="text" id="api-key" value="" placeholder="输入API Key">
+    </div>
+    <div class="form-group">
+      <label for="wall-marker">原大组关键字（兼容保留，不影响排序）</label>
+      <input type="text" id="wall-marker" value="商品排墙" placeholder="如：商品排墙">
+      <div class="field-hint">自动布局按子项顺序填充；自由布局按上到下、左到右。各容器整组填完后进入下一组（无需关键字）</div>
+    </div>
+    <div class="form-group">
+      <label style="display:inline-flex;align-items:center;gap:8px;font-weight:500;">
+        <input type="checkbox" id="price-symbol" style="width:auto;margin:0;">
+        给价格加 ￥ 符号（到手价 / 原价 / 立省价）
+      </label>
+      <div class="field-hint">表格里价格是纯数字时可取消勾选，保持纯数字不改动</div>
+    </div>
+
+    <div class="button-group">
+      <button class="primary" id="fetch-data">获取数据</button>
+      <button class="secondary" id="process-all">批量处理(全部)</button>
+    </div>
+    <div id="status" class="status info">准备就绪</div>
+
+    <div class="section-title">商品列表</div>
+    <div class="product-list" id="product-list"><div class="product-info">暂无数据，请先获取</div></div>
+
+    <div class="section-title">产品信息（来自表格）</div>
+    <div class="form-group">
+      <label for="product-name">中文名称 (H列)</label>
+      <input type="text" id="product-name" readonly>
+    </div>
+    <div class="form-group">
+      <label for="component-instance">组件示例 (I列-变体)</label>
+      <input type="text" id="component-instance" readonly>
+    </div>
+    <div class="form-group">
+      <label for="product-price">到手价 (J列)</label>
+      <input type="text" id="product-price" readonly>
+    </div>
+    <div class="form-group">
+      <label for="product-original">原价 (K列)</label>
+      <input type="text" id="product-original" readonly>
+    </div>
+    <div class="form-group">
+      <label for="product-sellpoint">卖点 (M列)</label>
+      <textarea id="product-sellpoint" readonly></textarea>
+    </div>
+    <div class="form-group">
+      <label for="product-image">商品图URL (L列)</label>
+      <textarea id="product-image" readonly placeholder="图片URL"></textarea>
+    </div>
+
+    <div class="button-group">
+      <button class="primary" id="apply-changes">应用到选中元素</button>
+      <button class="secondary" id="cancel">取消</button>
+    </div>
+    <div id="result" class="result-box" style="display:none;"></div>
+  </div>
+
+  <script>
+    let products = [];
+    let selectedProduct = null;
+
+    const spreadsheetIdInput = document.getElementById('spreadsheet-id');
+    const apiKeyInput = document.getElementById('api-key');
+    const wallMarkerInput = document.getElementById('wall-marker');
+    const priceSymbolInput = document.getElementById('price-symbol');
+    const fetchDataButton = document.getElementById('fetch-data');
+    const processAllButton = document.getElementById('process-all');
+    const statusDiv = document.getElementById('status');
+    const productList = document.getElementById('product-list');
+    const applyButton = document.getElementById('apply-changes');
+    const cancelButton = document.getElementById('cancel');
+    const resultBox = document.getElementById('result');
+
+    const productNameInput = document.getElementById('product-name');
+    const componentInstanceInput = document.getElementById('component-instance');
+    const productPriceInput = document.getElementById('product-price');
+    const productOriginalInput = document.getElementById('product-original');
+    const productSellpointInput = document.getElementById('product-sellpoint');
+    const productImageInput = document.getElementById('product-image');
+
+    function updateStatus(message, type = 'info') {
+      statusDiv.textContent = message;
+      statusDiv.className = `status ${type}`;
+    }
+
+    function updateProductDetails(product) {
+      if (product) {
+        productNameInput.value = product.name || '';
+        componentInstanceInput.value = product.componentInstance || '';
+        productPriceInput.value = product.price || '';
+        productOriginalInput.value = product.originalPrice || '';
+        productSellpointInput.value = product.sellingPoint || '';
+        productImageInput.value = product.imageUrl || '';
+      } else {
+        productNameInput.value = '';
+        componentInstanceInput.value = '';
+        productPriceInput.value = '';
+        productOriginalInput.value = '';
+        productSellpointInput.value = '';
+        productImageInput.value = '';
+      }
+    }
+
+    function renderProductList() {
+      productList.innerHTML = '';
+      if (products.length === 0) {
+        productList.innerHTML = '<div class="product-info">暂无数据，请先获取</div>';
+        return;
+      }
+      products.forEach((product) => {
+        const item = document.createElement('div');
+        item.className = 'product-item';
+        const price = product.price ? `¥${product.price}` : '';
+        const original = product.originalPrice ? `(原价¥${product.originalPrice})` : '';
+        item.innerHTML = `
+          <div class="product-name">${product.fullName || product.name || product.id}</div>
+          <div class="product-info">${product.componentInstance || ''}</div>
+          <div class="product-info">${price} ${original}</div>
+        `;
+        item.addEventListener('click', () => {
+          document.querySelectorAll('.product-item').forEach(el => el.classList.remove('selected'));
+          item.classList.add('selected');
+          selectedProduct = product;
+          updateProductDetails(product);
+        });
+        productList.appendChild(item);
+      });
+    }
+
+    fetchDataButton.addEventListener('click', () => {
+      const spreadsheetId = spreadsheetIdInput.value.trim();
+      const apiKey = apiKeyInput.value.trim();
+      if (!spreadsheetId || !apiKey) { updateStatus('请填写Spreadsheet ID和API Key', 'error'); return; }
+      updateStatus('正在获取数据...', 'info');
+      parent.postMessage({ pluginMessage: { type: 'fetch-data', spreadsheetId, apiKey } }, '*');
+    });
+
+    applyButton.addEventListener('click', () => {
+      if (!selectedProduct) { updateStatus('请先选择一个商品', 'error'); return; }
+      updateStatus('正在应用更改...', 'info');
+      resultBox.style.display = 'none';
+      parent.postMessage({ pluginMessage: { type: 'process-product', product: selectedProduct, priceSymbol: priceSymbolInput.checked } }, '*');
+    });
+
+    processAllButton.addEventListener('click', () => {
+      if (products.length === 0) { updateStatus('没有可处理的商品数据', 'error'); return; }
+      const wallMarker = (wallMarkerInput.value || '').trim() || '商品排墙';
+      updateStatus(`正在处理全部 ${products.length} 个商品...`, 'info');
+      parent.postMessage({ pluginMessage: { type: 'process-all-products', products, wallMarker, priceSymbol: priceSymbolInput.checked } }, '*');
+    });
+
+    cancelButton.addEventListener('click', () => {
+      parent.postMessage({ pluginMessage: { type: 'cancel' } }, '*');
+    });
+
+    // ===== 图片加载：<img> + canvas 缩放压缩后转 base64（兼容Figma UI环境）=====
+    function loadImageToBase64(url) {
+      return new Promise((resolve) => {
+        if (!url) { resolve(null); return; }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            // 缩放到最大边不超过 1000px，避免base64过大
+            const MAX = 1000;
+            let w = img.naturalWidth, h = img.naturalHeight;
+            if (w > MAX || h > MAX) {
+              const ratio = Math.min(MAX / w, MAX / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            // 转JPEG（带透明背景会变黑，先填充白色背景再转JPEG）
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            const base64 = dataUrl.split(',')[1] || '';
+            resolve(base64);
+          } catch (e) {
+            console.error('canvas转换失败:', e);
+            resolve(null);
+          }
+        };
+        img.onerror = () => { console.error('图片加载失败:', url); resolve(null); };
+        img.src = url;
+      });
+    }
+
+    window.onmessage = (event) => {
+      const msg = event.data.pluginMessage;
+      if (msg.type === 'ready') {
+        updateStatus('插件已准备就绪', 'success');
+      } else if (msg.type === 'data-loaded') {
+        products = msg.products;
+        renderProductList();
+        updateStatus(`已加载 ${products.length} 个商品`, 'success');
+      } else if (msg.type === 'result') {
+        updateStatus(msg.message, 'success');
+        resultBox.style.display = 'block';
+        resultBox.textContent = msg.message;
+      } else if (msg.type === 'error') {
+        updateStatus(msg.message, 'error');
+      } else if (msg.type === 'load-image') {
+        // 收到主代码请求：把图片URL转成base64回传
+        loadImageToBase64(msg.url).then((base64) => {
+          parent.postMessage({ pluginMessage: { type: 'image-loaded', url: msg.url, base64 } }, '*');
+        });
+      }
+    };
+
+    renderProductList();
+  </script>
+</body>
+</html>

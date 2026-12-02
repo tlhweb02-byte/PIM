@@ -40,8 +40,9 @@ dam = st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/ph
 cutout = st.Page(members_only(mod_dam_tools.render_cutout), title="一键抠图", icon=":material/content_cut:", url_path="cutout")
 layer_split = st.Page(members_only(mod_dam_tools.render_layers), title="图层拆分", icon=":material/layers:", url_path="layers")
 upscale = st.Page(members_only(mod_dam_tools.render_upscale), title="高清放大", icon=":material/hd:", url_path="upscale")
-# 插件下载页是公开页，不需要登录
-figma = st.Page(mod_figma.render_ui, title="Figma 插件", icon=":material/extension:", url_path="figma")
+# Figma 插件介绍和下载页是公开页，不需要登录；收在导航「Figma 插件」下拉菜单
+figma_psd = st.Page(mod_figma.render_psd, title="Figma 转 PSD", icon=":material/layers:", url_path="figma")
+figma_product = st.Page(mod_figma.render_product, title="商品图片生成器", icon=":material/storefront:", url_path="figma-product")
 fonts = st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/font_download:", url_path="fonts")
 stats = st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats")
 # 电脑开关只给站长用：站长在「更多」里能看到；未登录访问 /pc 只显示登录页；其他账号没有这个页面
@@ -71,8 +72,9 @@ def home():
 account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
-main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, expand, figma, cv, account]
+main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), ai, expand, cv, account]
 checks = [claude, claude_lower, gpt, split, fingerprint]  # 「环境检测」下拉菜单，同样是悬停展开
 create = [dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
+plugins = [figma_psd, figma_product]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（同环境检测）
 more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
-st.navigation({"": main, ":material/radar: 环境检测": checks, ":material/photo_library: 浣客生图": create, "更多": more}, position="top").run()
+st.navigation({"": main, ":material/radar: 环境检测": checks, ":material/photo_library: 浣客生图": create, ":material/extension: Figma 插件": plugins, "更多": more}, position="top").run()

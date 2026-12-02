@@ -38,3 +38,10 @@
   .fg-step .fg-num { font-size: 2.6rem; }
   .fg-step span:last-child { font-size: 1.35rem; }
 }
+
+/* 准备工作（商品图片生成器）：三张浅灰卡片 */
+.fg-prep { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fg-prep > div { background: var(--soft); border-radius: 18px; padding: 1.2rem 1.25rem; color: var(--ink); }
+.fg-prep b { font-size: 1.02rem; }
+.fg-prep p { color: var(--text-2); font-size: 0.88rem; margin: 0.35rem 0 0; line-height: 1.6; }
+@media (max-width: 900px) { .fg-prep { grid-template-columns: minmax(0, 1fr); } }

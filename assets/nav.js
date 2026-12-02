@@ -76,6 +76,7 @@
     // 菜单里的页面：对应的导航按钮高亮
     document.documentElement.toggleAttribute("data-create", /^\/(dam|cutout|layers|upscale|compress)\/?$/.test(location.pathname));
     document.documentElement.toggleAttribute("data-check", /^\/(claude|gpt|split)\/?$/i.test(location.pathname));
+    document.documentElement.toggleAttribute("data-figma", /^\/figma(-product)?\/?$/.test(location.pathname));
   };
   const queue = () => {
     if (queued) return;
@@ -88,12 +89,12 @@
   new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
-// 导航「环境检测」「浣客生图」：鼠标移上去展开菜单，移开收起；浣客生图点一下直接进素材生成页。
+// 导航「环境检测」「浣客生图」「Figma 插件」：鼠标移上去展开菜单，移开收起；浣客生图点一下直接进素材生成页。
 // 触屏和键盘仍是 Streamlit 自带的点一下展开（浣客生图的菜单里多一项素材生成）。
 (() => {
   if (window.__rakoHover) return;
   window.__rakoHover = true;
-  const ICONS = ["radar", "photo_library"]; // 用按钮上的图标认菜单，与 app.py 里的分组名一致
+  const ICONS = ["radar", "photo_library", "extension"]; // 用按钮上的图标认菜单，与 app.py 里的分组名一致
   const BODY = '[data-testid="stTopNavPopoverBody"]';
   const selector = (icon) => `header [data-testid="stTopNavSection"]:has([aria-label^="${icon} "])`;
   const button = (icon) => document.querySelector(selector(icon));

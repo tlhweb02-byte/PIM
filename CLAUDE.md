@@ -121,7 +121,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、AI 服务 `/ai`、环境检测（悬停菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测）、浣客生图（悬停菜单，点按钮进素材生成：一键抠图、图层拆分、高清放大、图片压缩）、智能扩图（用户要求排在浣客生图后面）、Figma 插件 `/figma`、作品集 `/cv`（所有人可见）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、AI 服务 `/ai`、环境检测（悬停菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测）、浣客生图（悬停菜单，点按钮进素材生成：一键抠图、图层拆分、高清放大、图片压缩）、智能扩图（用户要求排在浣客生图后面）、Figma 插件（悬停菜单：Figma 转 PSD `/figma`、商品图片生成器 `/figma-product`）、作品集 `/cv`（所有人可见）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
@@ -141,10 +141,12 @@
 - 首页粒子（`assets/particles.js`，用户要求细腻）：WebGL2 画约 2 万个小圆点（手机 7000），不支持时退回 Canvas 2D 小方点（1 万 / 3000）；不要改回少而大的带光晕粒子。取点是格子加抖动（疏密均匀），不要改成纯随机；平均帧长超过 24ms 会自动少画（最少 35%）。文件每次打开首页都现读，改线上文件会立刻生效，先在副本里试。内置浏览器没有 WebGL，测着色器用无头 Chromium（`--use-angle=swiftshader`）。
 - 首页左右交替（用户要求，手法参考 91ais.com，代码自己写）：桌面端单数屏文案在右、粒子在左，`particles.js` 的 `leftSide()` 与 `home.css` 的 `.st-key-home-sec-1/3/5/7` 要一致；769px 以下不交替。衔接靠四点，不要拆掉：滚动进度带惯性；粒子各自动身（靠近目的地一侧先走），收成一股横穿屏幕边飞边变形，不整块平移、不炸开；约 9% 的粒子是常驻尘埃，不变形；文案按离屏幕中线的距离淡出（`--home-show`，默认 1）。每屏高 116vh 是留给横穿的路程。「减少动态效果」时不横穿，直接换形态。
 - 首页左右两个「AI」联动（用户要求）：左边标题的「AI」先是黑色，右边粒子「AI」分出粒子流飞过去，从右往左点亮，之后留少量细流，滚到第二屏归零、回来重播。`particles.js` 的 `link()` 在第一屏容器上写 `--ai-charge` / `--ai-pulse`，`home.css` 据此显示；默认值 0 就是黑色，去掉脚本里的赋值左边会一直黑。开了「减少动态效果」时直接彩色、不飞粒子。
-- `/figma`（Figma 插件介绍和下载，`modules/mod_figma.py` + `assets/figma.css`）：不需要登录，导航排在智能扩图后面（用户要求）。提供用户自己的插件 Figma2PSD-Pro（Figma 画板导出分层 PSD），源码在 GitHub 公开仓库 `tlhweb02-byte/FigmaPSD`。
-  - 插件文件放在 `figma_plugin/`（仓库里已构建好的 `manifest.json`、`code.js`、`ui.html` 和 PS 脚本），版本和来源提交记在 `SOURCE.json`；页面下载时在内存里打成 ZIP（`Figma2PSD-Pro/` 文件夹 + 安装说明），按文件修改时间缓存。不要在服务器上构建插件（没有 node 依赖）。
-  - 插件更新后：`sudo -u tlhweb tools/sync_figma_plugin.sh`（公开仓库，不需要令牌）→ 跑 `test_figma` → `systemctl restart pim` → 提交。脚本会检查 `ui.html` 与 `src/ui.html` 一致，不一致说明插件仓库忘了 `npm run build`。
-  - 只能在 Figma 桌面版导入（未上架插件市场）；插件运行时要从 cdn.jsdelivr.net 加载 ag-psd，这些都写在页面「常见问题」里。
+- **Figma 插件**（`modules/mod_figma.py` + `assets/figma.css`）：导航里是下拉菜单（用户要求，排在智能扩图后面），两个插件各一页介绍和下载，不需要登录。都是用户自己做的插件。
+  - `/figma` Figma 转 PSD（Figma2PSD-Pro，画板导出分层 PSD），GitHub **公开**仓库 `tlhweb02-byte/FigmaPSD`；`/figma-product` 商品图片生成器（Product Image Generator，从 Google 表格填 Figma 商品卡），GitHub **私有**仓库 `tlhweb02-byte/ProductImageGenerator-order-fixed`，页面上不放源码链接。
+  - 菜单与「环境检测」同一套：`app.py` 的分组 `:material/extension: Figma 插件`，`nav.js` 的 `ICONS` 靠图标 `extension` 认按钮、`data-figma` 高亮，`motion.css` 用 order 12 排位。改网址要同步 `nav.js`。
+  - 插件文件在 `figma_plugins/<插件>/`（各仓库里已构建好的产物），版本和来源提交记在 `SOURCE.json`；各插件的文案、文件清单都在 `mod_figma.PLUGINS`。下载时在内存里打成 ZIP（插件名文件夹 + 安装说明），按文件修改时间缓存。不要在服务器上构建插件。
+  - **商品图片生成器原版界面预填了用户的 Google 表格 ID 和 API Key，本仓库是公开的**：入库前由同步脚本、打包时再由 `scrub()` 清空这两个输入框（用户选择清空，使用的人填自己的）。不要把原版 `ui.html` 直接放进来，`test_figma` 会检查。
+  - 插件更新后：`sudo -u tlhweb .venv/bin/python tools/sync_figma_plugins.py figma2psd`（公开仓库）；私有仓库要临时给只读令牌，从标准输入传进环境变量，不要写进文件或命令行：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py product-image`。然后跑 `test_figma` → `systemctl restart pim` → 提交。
   - 测试：`test_figma`（离线）。
 - `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，有自己的深浅切换（见下）。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里）。
   - 内容来自 Figma「2026年度作品集」，文案逐字照搬。标题和手写签名是从 Figma 导出的 SVG 轮廓（原字体没有网页授权，不要换成字体文件），图片按图层导出成 WebP；只取画板里看得见的部分（图层里有超出画板的旧内容）。
