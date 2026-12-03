@@ -32,7 +32,7 @@ class FooterTests(unittest.TestCase):
         self.assertNotIn("<", (site_footer.ASSETS / "footer.css").read_text(encoding="utf-8"))
 
     def test_renders(self):
-        app = AppTest.from_string("from modules import site_footer\nsite_footer.render()").run(timeout=30)
+        app = AppTest.from_string("from modules import site_footer\nsite_footer.render(with_style=True)").run(timeout=30)
         self.assertEqual(len(app.exception), 0)
         body = "".join(h.proto.body for h in app.get("html"))
         self.assertIn('class="sf"', body)

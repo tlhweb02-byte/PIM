@@ -47,6 +47,13 @@ def footer_html():
             f'<p>Rako 工作台 · 设计与 AI 工具</p><p>© {year} rako.im 版权所有</p></div></div></footer>')
 
 
-def render():
+def style():
+    """页脚样式。app.py 在导航之前调用一次：样式元素排在页面最前面，切换页面时不会被新页面的内容顶掉。
+    若跟页脚一起放在页面末尾，切页时 Streamlit 会先清掉旧页面内容，剩下的旧页脚没了样式，在页顶闪一下（用户反馈像截图）。"""
     st.html(ASSETS / "footer.css")
+
+
+def render(with_style=False):
+    if with_style:  # 单独渲染页脚（测试）时连样式一起出
+        style()
     st.html(footer_html())

@@ -10,6 +10,7 @@ from modules.baozun_dam import tools as mod_dam_tools
 st.set_page_config(page_title="Rako 工作台", page_icon="assets/logo.svg", layout="wide")
 st.logo("assets/logo-wide.svg", size="large")
 st.html(Path(__file__).parent / "assets" / "motion.css")
+site_footer.style()  # 页脚样式放在页面最前面常驻：切换页面时不会被清掉，过期的旧页脚才能被隐藏（assets/footer.css）
 
 users_sheet.start()  # 后台把注册用户同步到 Google 表格；没配置表格 ID 时什么也不做
 

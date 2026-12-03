@@ -8,6 +8,10 @@ html[data-theme="dark"] { --sf-bg: #000000; --sf-head: #FFFFFF; --sf-text: #D4D4
 [data-testid="stMainBlockContainer"]:has(.sf) { padding-bottom: 0 !important; }
 [data-testid="stElementContainer"]:has(> * .sf), [data-testid="stElementContainer"]:has(.sf) { margin-top: clamp(4rem, 8vw, 6rem); }
 
+/* 切换页面时 Streamlit 先清掉旧页面的内容、新页面还没出来，只剩旧页脚孤零零排在最前面（先挪到第一个、随后才标成过期 data-stale，所以不看过期标记），
+   会在页顶闪一下（用户反馈像截图）。此时把它藏起来；同一页里点按钮重跑时页脚前面还有内容，不受影响 */
+[data-testid="stElementContainer"]:first-child:has(.sf) { display: none !important; }
+
 /* 撑满正文区宽度：抵消 Streamlit 正文区的左右留白（窄于 864px 是 1rem，否则 5rem，升级 Streamlit 后要核对）。
    不用 100vw：它含滚动条，会横向多出一截 */
 .sf { position: relative; z-index: 2; transition: background-color 0.3s ease, color 0.3s ease; width: calc(100% + 2rem); margin-left: -1rem; background: var(--sf-bg); color: var(--sf-text);

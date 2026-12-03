@@ -186,6 +186,7 @@
 - **深色 / 浅色开关**（用户要求）：按钮在导航最右侧，默认深色（用户要求，不跟随系统），只有点过开关才存浏览器 `rako_theme`，选过浅色的人保持浅色。`assets/nav.js` 写进入口页 `<head>`，给 `<html>` 加 `data-theme`，并接管 `matchMedia("(prefers-color-scheme: …)")`，让 Streamlit 的 System 主题实时跟着换，不刷新页面（升级 Streamlit 后要看一下是否仍生效）。
   - 自写样式一律用 `motion.css` 里的颜色变量，**不要写死颜色**；Streamlit 自带控件的颜色在 `.streamlit/config.toml` 的 `[theme.light]` / `[theme.dark]`，不要在 `[theme]` 里加回 `base` 和颜色。
 - **全站页脚**（用户要求，2026-12-03，样式参考 pszhuli.com 的页脚）：`modules/site_footer.py` + `assets/footer.css`，`app.py` 在 `st.navigation(...).run()` 之后调用，每个页面底部都有。跟随网站深浅（用户要求）：浅色是浅灰底深色字、Logo 原样，深色是黑底浅色字、Logo 反白，颜色在 `footer.css` 顶部两段变量里，撑满正文区宽度（负边距抵消 Streamlit 正文区左右留白：窄于 864px 是 1rem，否则 5rem，升级 Streamlit 后要核对；不要改成 `100vw` 或 `cqw`，都含滚动条会横向溢出），有页脚的页面去掉正文底部留白。左边几列站内链接（设计工具、Figma 插件、环境检测、关于我们、联系我们，电话取 `mod_ai.PHONE`），右边反白 Logo 和版权。不放电脑开关、VPN 订阅、账号；没有 ICP 备案号（香港服务器），不要编。改页面网址要同步 `COLUMNS`，`test_footer` 会核对。
+  - **页脚样式由 `app.py` 在导航之前调用 `site_footer.style()` 加载，不要挪回 `render()` 里**（用户反馈，2026-12-03）：切换页面时 Streamlit 先清掉旧页面内容，新页面出来前只剩旧页脚排在第一个，样式若跟页脚放在页尾会一起被清掉，页顶闪出一块没样式、发虚的链接列表（像截图）。`footer.css` 里 `stElementContainer:first-child:has(.sf)` 把这时的旧页脚藏起来；不要加 `data-stale` 条件，旧页脚先挪到第一个、几毫秒后才标成过期。
 - **导航图标和颜色统一**（用户要求，2026-12-03）：图标都用线性（描边）风格、互不重复，不用 `hd`、`font_download` 这类实心字块图标；「更多」也有图标（`apps`，分组名 `:material/apps: 更多`）。颜色在 `motion.css`：普通链接、下拉按钮、下拉菜单里的项未选中都是 `--text-2`、图标与文字同色，悬停 / 展开 / 当前页是 `--ink`（Streamlit 默认链接灰、下拉按钮黑，不要删这几条覆盖）。下拉按钮的图标大小规则按 `aria-label$=" icon"` 匹配所有分组，新增分组不用再补。
 - 「图片生成」页面已经下架，不在导航里（`modules/baozun_expand/generate_app.py` 还保留着）。
 
