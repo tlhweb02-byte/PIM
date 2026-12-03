@@ -32,32 +32,32 @@ def members_only(render):
 
 
 # 每个页面有独立网址，可直接访问，例如 /compress
-excel = st.Page(mod_07_excel.render_ui, title="表格转化", icon=":material/table_chart:", url_path="excel")
+excel = st.Page(mod_07_excel.render_ui, title="表格转化", icon=":material/table:", url_path="excel")
 compress = st.Page(mod_05_compress.render_ui, title="图片压缩", icon=":material/compress:", url_path="compress")
-expand = st.Page(mod_baozun_expand.render_ui, title="智能扩图", icon=":material/open_in_full:", url_path="expand")
-dam = st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/photo_library:", url_path="dam")
+expand = st.Page(mod_baozun_expand.render_ui, title="智能扩图", icon=":material/expand_content:", url_path="expand")
+dam = st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/image:", url_path="dam")
 # 宝尊 DAM 的图像处理工具：都扣宝尊额度，只给登录用户
 cutout = st.Page(members_only(mod_dam_tools.render_cutout), title="一键抠图", icon=":material/content_cut:", url_path="cutout")
 layer_split = st.Page(members_only(mod_dam_tools.render_layers), title="图层拆分", icon=":material/layers:", url_path="layers")
-upscale = st.Page(members_only(mod_dam_tools.render_upscale), title="高清放大", icon=":material/hd:", url_path="upscale")
+upscale = st.Page(members_only(mod_dam_tools.render_upscale), title="高清放大", icon=":material/zoom_in:", url_path="upscale")
 # Figma 插件介绍和下载页是公开页，不需要登录；收在导航「Figma 插件」下拉菜单
-figma_psd = st.Page(mod_figma.render_psd, title=mod_figma.PLUGINS["figma2psd"]["nav"], icon=":material/layers:", url_path="figma")
-figma_product = st.Page(mod_figma.render_product, title=mod_figma.PLUGINS["product-image"]["nav"], icon=":material/storefront:", url_path="figma-product")
-fonts = st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/font_download:", url_path="fonts")
+figma_psd = st.Page(mod_figma.render_psd, title=mod_figma.PLUGINS["figma2psd"]["nav"], icon=":material/drive_file_move:", url_path="figma")
+figma_product = st.Page(mod_figma.render_product, title=mod_figma.PLUGINS["product-image"]["nav"], icon=":material/grid_view:", url_path="figma-product")
+fonts = st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/text_fields:", url_path="fonts")
 stats = st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats")
 # 电脑开关只给站长用：站长在「更多」里能看到；未登录访问 /pc 只显示登录页；其他账号没有这个页面
 is_owner = bool(user) and user["username"] == mod_pc.OWNER
 pc = st.Page(mod_pc.render_ui if is_owner else auth.render_login, title="电脑开关", icon=":material/power_settings_new:",
              url_path="pc", visibility="visible" if is_owner else "hidden")
 vpn_render = mod_vpn.render_ui if mod_vpn.is_public() else members_only(mod_vpn.render_ui)
-vpn = st.Page(vpn_render, title="VPN 订阅", icon=":material/vpn_key:", url_path="vpn")
+vpn = st.Page(vpn_render, title="VPN 订阅", icon=":material/key:", url_path="vpn")
 
 # AI 服务是对外的介绍页，不需要登录
 ai = st.Page(mod_ai.render_ui, title="AI 服务", icon=":material/auto_awesome:", url_path="ai")
 # 检测类页面全部在访客浏览器里完成，不需要登录；网址区分大小写，小写 /claude 也能打开同一页
 claude = st.Page(mod_claude.render_ui, title="Claude 检测", icon=":material/network_check:", url_path="Claude")
 claude_lower = st.Page(mod_claude.render_ui, title="Claude 检测", icon=":material/network_check:", url_path="claude", visibility="hidden")
-gpt = st.Page(mod_gpt.render_ui, title="ChatGPT 检测", icon=":material/network_check:", url_path="gpt")
+gpt = st.Page(mod_gpt.render_ui, title="ChatGPT 检测", icon=":material/network_ping:", url_path="gpt")
 split = st.Page(mod_split.render_ui, title="分流测试", icon=":material/alt_route:", url_path="split")
 # 站外网址，点了在新标签页打开（地址直接写在这里会和 mod_ai 重复，统一用它的常量）
 fingerprint = st.Page(mod_ai.FINGERPRINT_URL, title="模型指纹检测", icon=":material/fingerprint:")
@@ -77,5 +77,6 @@ checks = [claude, claude_lower, gpt, split, fingerprint]  # 「环境检测」�
 create = [dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
 plugins = [figma_psd, figma_product]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（同环境检测）
 more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
-st.navigation({"": main, ":material/radar: 环境检测": checks, ":material/photo_library: 浣客生图": create, ":material/extension: Figma 插件": plugins, "更多": more}, position="top").run()
+# 导航图标统一用线性（描边）风格、互不重复（用户要求）：不要用 hd、font_download 这类实心字块图标
+st.navigation({"": main, ":material/radar: 环境检测": checks, ":material/photo_library: 浣客生图": create, ":material/extension: Figma 插件": plugins, ":material/apps: 更多": more}, position="top").run()
 site_footer.render()  # 全站页脚：每个页面底部（modules/site_footer.py）

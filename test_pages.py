@@ -150,7 +150,7 @@ class NavGroupTests(unittest.TestCase):
         self.assertEqual(nav[":material/photo_library: 浣客生图"], ["素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
         self.assertEqual(nav[":material/extension: Figma 插件"], ["浣客·图层搬家", "浣客·妙笔排图"])
         self.assertNotIn("Figma 插件", nav[""])
-        self.assertFalse([t for t in nav["更多"] if "检测" in t or t == "分流测试"])
+        self.assertFalse([t for t in nav[":material/apps: 更多"] if "检测" in t or t == "分流测试"])
 
 
 class BrandNameTests(unittest.TestCase):

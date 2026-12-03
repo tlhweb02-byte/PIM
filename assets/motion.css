@@ -54,13 +54,24 @@ header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavS
 header .rc-overflow-item-rest { order: 101 !important; } /* 窗口窄、放不下时的折叠按钮，排在账号左边 */
 header .rc-overflow-item:has(a[href$="/expand"]) { order: 11 !important; }
 header .rc-overflow-item:has(a[href$="/cv"]) { order: 13 !important; }
-header [data-testid="stTopNavSection"]:has(:is([aria-label^="photo_library"], [aria-label^="radar"], [aria-label^="extension"])) p { display: flex; align-items: center; }
-header [data-testid="stTopNavSection"] :is([aria-label^="photo_library"], [aria-label^="radar"], [aria-label^="extension"]) { font-size: 1.15em; line-height: 1 !important; margin-right: 0.5rem; }
+/* 下拉按钮（环境检测、浣客生图、Figma 插件、更多）的图标：与普通链接的图标一样大、一样的间距 */
+header [data-testid="stTopNavSection"]:has([aria-label$=" icon"]) p { display: flex; align-items: center; }
+header [data-testid="stTopNavSection"] [aria-label$=" icon"] { font-size: 1.15em; line-height: 1 !important; margin-right: 0.5rem; }
+/* 导航一排颜色统一（用户要求）：Streamlit 默认普通链接是灰的、下拉按钮是黑的，现在未选中的都用 --text-2，图标与文字同色；
+   悬停、展开、当前页用 --ink。下拉菜单里的项（stTopNavDropdownLink）同样处理 */
+:is(header, [data-testid="stTopNavPopoverBody"]) :is([data-testid="stTopNavLink"], [data-testid="stTopNavDropdownLink"]), header [data-testid="stTopNavSection"] { color: var(--text-2) !important; }
+:is(header, [data-testid="stTopNavPopoverBody"]) :is([data-testid="stTopNavLink"], [data-testid="stTopNavDropdownLink"]) :is(span, p, [data-testid="stIconMaterial"]),
+header [data-testid="stTopNavSection"] :is(p, span, svg) { color: inherit !important; }
+:is(header, [data-testid="stTopNavPopoverBody"]) :is([data-testid="stTopNavLink"], [data-testid="stTopNavDropdownLink"]):is(:hover, [aria-current="page"]),
+header [data-testid="stTopNavSection"]:is(:hover, [aria-expanded="true"]) { color: var(--ink) !important; }
 html[data-create-hover] [data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"]:has(a[href$="/dam"]) { display: none; }
 /* 正在看菜单里的页面时，菜单按钮和其他导航项一样高亮（data-create、data-check、data-figma 由 nav.js 设置） */
 html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]),
 html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="radar"]),
 html[data-figma] header [data-testid="stTopNavSection"]:has([aria-label^="extension"]) { background: rgba(173, 173, 173, 0.25); }
+html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]),
+html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="radar"]),
+html[data-figma] header [data-testid="stTopNavSection"]:has([aria-label^="extension"]) { color: var(--ink) !important; }
 html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]) p,
 html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="radar"]) p,
 html[data-figma] header [data-testid="stTopNavSection"]:has([aria-label^="extension"]) p { font-weight: 600; }
