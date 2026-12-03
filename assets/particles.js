@@ -414,13 +414,14 @@
   }
 
   // ---------- 滚动进度：屏幕中线走到哪两个章节中心之间，0..章节数-1 ----------
-  let sections = [];
+  let sections = [], secOff = []; // secOff：各章节中心离屏幕中线的距离（px），窄屏粒子跟着滚动用
   const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
   function progress() {
     sections = [...document.querySelectorAll(SECTION_SELECTOR)];
     if (sections.length < 2) return 0;
     const mid = Hh / 2, last = sections.length - 1;
     const centers = sections.map((s) => { const r = s.getBoundingClientRect(); return r.top + r.height / 2; });
+    secOff = centers.map((c) => c - mid);
     // 文案离屏幕中线越远越淡（home.css 的 --home-show）；首屏之上、末屏之下不变淡
     sections.forEach((s, i) => {
       const d = centers[i] - mid, rest = (i === 0 && d >= 0) || (i === last && d <= 0);
@@ -601,6 +602,10 @@
     const cxA = spot(a), cxB = spot(b), dir = narrow ? swing : cxA < cxB ? 1 : cxA > cxB ? -1 : 0;
     // 窄屏文案靠上（home.css），粒子放在下半屏偏上，大小也受高度约束（平板竖屏不溢出）
     const cy = narrow ? Hh * 0.64 : Hh * 0.54;
+    // 窄屏：图形跟着手指滚动（按章节实际位置的 0.4 倍视差），不然一滑只有文字在动、粒子像钉在原地（用户反馈）；
+    // 过渡时粒子从上一屏的位置流到下一屏的位置，有了上下的路程
+    const follow = narrow ? 0.4 : 0;
+    const cyA = cy + (secOff[a] || 0) * follow, cyB = cy + (secOff[b] || 0) * follow;
     const scale = narrow ? Math.min(W * 0.38, Hh * 0.24) : Math.min(W * 0.24, Hh * 0.42);
     const fade = narrow ? 0.6 : 1;
 
@@ -648,8 +653,8 @@
         gz = (y0 * n + z0 * c) * tight;
         gx += scatter[j] * mid * 0.22; gy += scatter[j + 1] * mid * 0.16; gz += scatter[j + 2] * mid * 0.2;
       }
-      const cx = cxA + (cxB - cxA) * ti + swing * mid * W * 0.24; // 窄屏：弧线向一侧鼓出
-      const cyi = cy - mid * Hh * (narrow ? 0.07 : 0); // 窄屏：途中略微上浮，顺着页面滚动方向
+      const cx = cxA + (cxB - cxA) * ti + swing * mid * W * 0.18; // 窄屏：弧线向一侧鼓出
+      const cyi = cyA + (cyB - cyA) * ti;
 
       if (reduceMotion) { pos[j] = gx; pos[j + 1] = gy; pos[j + 2] = gz; }
       else { // 弹簧阻尼：平滑游向目标
