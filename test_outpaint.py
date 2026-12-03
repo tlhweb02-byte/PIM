@@ -248,5 +248,42 @@ class PageTests(unittest.TestCase):
     self.assertFalse(at.text_input)
 
 
+class StageTests(unittest.TestCase):
+  """拖拽预览：前端回传的四边比例"""
+
+  def test_parse_edges(self):
+    from modules.baozun_expand import stage
+    self.assertEqual(stage.parse_edges({"top": 12.4, "bottom": 0, "left": -5, "right": 999, "id": "x"}),
+                     {"top": 12, "bottom": 0, "left": 0, "right": stage.MAX_PCT})
+    self.assertIsNone(stage.parse_edges({"top": 1, "bottom": 1, "left": 1}))
+    self.assertIsNone(stage.parse_edges({"top": "1", "bottom": 1, "left": 1, "right": 1}))
+    self.assertIsNone(stage.parse_edges({"top": True, "bottom": 1, "left": 1, "right": 1}))
+    self.assertIsNone(stage.parse_edges(None))
+
+  def test_edges_of_canvas_round_trip(self):
+    from modules.baozun_expand import stage
+    c = exp.compute_canvas(400, 300, (1, 1), 0.2, "靠下")
+    e = stage.edges_of_canvas(c, 400, 300)
+    pct = {k: round(v * 100) for k, v in e.items()}
+    back = exp.compute_canvas(400, 300, edges={k: v / 100 for k, v in pct.items()})
+    self.assertEqual((back["bg_w"], back["bg_h"]), (c["bg_w"], c["bg_h"]))
+
+  def test_drag_switches_to_four_edges(self):
+    from modules.baozun_expand import stage
+    state = {"exp_ratio": "1:1", stage.KEY: {"edges": {"top": 30, "bottom": 0, "left": 10, "right": 10, "id": "a1"}}}
+    with mock.patch.object(stage.st, "session_state", state):
+      stage._on_edges()
+    self.assertEqual(state["exp_ratio"], "四边")
+    self.assertEqual([state[f"exp_edge_{k}"] for k in stage.SIDES], [30, 0, 10, 10])
+    self.assertEqual(state["exp_stage_ack"], "a1")
+
+  def test_bad_drag_value_ignored(self):
+    from modules.baozun_expand import stage
+    state = {"exp_ratio": "1:1", stage.KEY: {"edges": "oops"}}
+    with mock.patch.object(stage.st, "session_state", state):
+      stage._on_edges()
+    self.assertEqual(state["exp_ratio"], "1:1")
+
+
 if __name__ == "__main__":
   unittest.main()

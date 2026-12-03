@@ -1,4 +1,4 @@
-"""智能扩图页面：选比例和原图位置 → 预览 → 生成。
+"""智能扩图页面：选比例或在预览图上拖动扩展范围 → 生成。
 
 任务状态存在 session_state 里：提交成功后立刻记下宝尊的任务编号，
 页面中途被打断（用户点了别的控件）也只会继续查结果，不会重复提交扣费。
@@ -11,6 +11,7 @@ from PIL import Image, ImageOps
 
 from modules import trial
 
+from . import stage
 from .baozun_api import BaozunExpandAPI, LoginRequired
 
 RATIOS = {"原比例": None, "1:1": (1, 1), "3:4": (3, 4), "4:3": (4, 3), "9:16": (9, 16), "16:9": (16, 9), "四边": "edges", "自定义": "custom"}
@@ -195,6 +196,11 @@ def _run_job(job, status):
   return urls
 
 
+def _reset_edges():
+  for k in stage.SIDES:
+    st.session_state[f"exp_edge_{k}"] = 0
+
+
 def render_ui():
   st.title("智能扩图", anchor=False)
   state = st.session_state
@@ -216,10 +222,12 @@ def render_ui():
     ratio = RATIOS.get(ratio_name or "原比例")
     custom = edges = None
     if ratio == "edges":
-      c1, c2 = st.columns(2)
-      edges = {k: col.slider(label, min_value=0, max_value=100, value=0, step=5, format="%d%%",
-                             key=f"exp_edge_{k}") / 100
-               for k, label, col in (("top", "上", c1), ("bottom", "下", c2), ("left", "左", c1), ("right", "右", c2))}
+      # 四边比例直接在左侧预览上拖（stage.py），这里只显示数值和归零按钮
+      edges = {k: state.get(f"exp_edge_{k}", 0) / 100 for k in stage.SIDES}
+      c1, c2 = st.columns([3, 1], vertical_alignment="center")
+      c1.caption("上 {top:.0%} · 下 {bottom:.0%} · 左 {left:.0%} · 右 {right:.0%}".format(**edges)
+                 + ("" if any(edges.values()) else "　在左侧图上拖动虚线框的边或角"))
+      c2.button("归零", key="exp_edge_reset", width="stretch", on_click=_reset_edges, disabled=not any(edges.values()))
       pad = 0.0
     elif ratio == "custom":
       c1, c2 = st.columns(2)
@@ -264,11 +272,9 @@ def render_ui():
         dam_error = outpaint.check(ow, oh, canvas)
         k = outpaint.fit_scale(canvas)
         note = f"画布超过 4096，会先缩到 {k:.0%}" if k < 1 else "使用原图"
-      # 竖图预览限制高度约 480px，避免撑出屏幕
-      tall = canvas["bg_h"] > canvas["bg_w"]
-      st.image(layout_preview(image, canvas),
-               width=round(480 * canvas["bg_w"] / canvas["bg_h"]) if tall else "stretch",
-               caption=f"{ow} × {oh} → {canvas['bg_w']} × {canvas['bg_h']} · {note}")
+      # 可拖拽的预览：拖边 / 角改扩展范围，拖原图挪位置（松手后切到「四边」）
+      stage.render(image, ow, oh, canvas)
+      st.caption(f"{ow} × {oh} → {canvas['bg_w']} × {canvas['bg_h']} · {note}")
       if dam_error:
         st.error(dam_error)
 

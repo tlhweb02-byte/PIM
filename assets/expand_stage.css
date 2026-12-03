@@ -1,0 +1,26 @@
+/* 智能扩图拖拽预览（组件在 shadow DOM 里，颜色变量从页面的 motion.css 继承） */
+.xs { font-family: inherit; color: var(--text-2, #52525B); user-select: none; -webkit-user-select: none; }
+.ws { position: relative; overflow: hidden; border-radius: 12px; background: var(--soft, #F5F5F5); touch-action: none; }
+/* 扩展区（AI 生成的部分）：斜纹底 + 虚线框 */
+.cv {
+  position: absolute; box-sizing: border-box; border: 1.5px dashed var(--ink, #111111); border-radius: 2px;
+  background: repeating-linear-gradient(45deg, var(--soft-3, #E4E4E7) 0 8px, var(--soft-2, #EFEFEF) 8px 16px);
+}
+.im { position: absolute; display: block; cursor: move; box-shadow: 0 0 0 1px var(--line-2, #D4D4D8); touch-action: none; }
+.hd {
+  position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border-radius: 50%;
+  border: 2px solid var(--ink, #111111); background: var(--surface, #FFFFFF); touch-action: none;
+}
+/* 触屏手指粗：点击区放大到 36px */
+.hd::before { content: ""; position: absolute; inset: -11px; }
+.hd-n, .hd-s { width: 26px; height: 10px; margin: -5px 0 0 -13px; border-radius: 5px; cursor: ns-resize; }
+.hd-w, .hd-e { width: 10px; height: 26px; margin: -13px 0 0 -5px; border-radius: 5px; cursor: ew-resize; }
+.hd-nw, .hd-se { cursor: nwse-resize; }
+.hd-ne, .hd-sw { cursor: nesw-resize; }
+.hd:hover, .hd:focus-visible { background: var(--ink, #111111); outline: none; }
+.lb, .sz {
+  position: absolute; transform: translate(-50%, -50%); padding: 1px 6px; border-radius: 6px; pointer-events: none;
+  font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--ink, #111111); background: var(--glass-solid, rgba(255, 255, 255, 0.92));
+}
+.sz { transform: none; left: 8px; top: auto; bottom: 8px; color: var(--text-2, #52525B); }
+.tip { margin-top: 6px; font-size: 13px; color: var(--muted, #71717A); }
