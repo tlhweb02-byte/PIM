@@ -71,13 +71,40 @@ def _canvas_cards():
     return f'<div class="fg-wall fg-wall-canvas"><div class="fg-wall-tag">跑价格</div>{_mini_cards()}</div>'
 
 
+def _ps_layers(rows, label="Photoshop 图层面板"):
+    """仿 Photoshop 真实的图层面板（深灰界面）：顶部「图层 / 通道 / 路径」页签、类型筛选、混合模式与不透明度、
+    锁定与填充，图层行左侧是眼睛列，组带展开三角和文件夹图标，文字图层是「T」缩略图，像素图层是图像缩略图，
+    底部是链接、fx、蒙版、调整图层、新建组、新建图层、删除一排按钮。
+    rows：(类型, 名称, 层级, 是否选中)，类型为 open（展开的组）、group（折叠的组）、text、img1～img8（缩略图配色）。"""
+    out = []
+    for kind, name, depth, on in rows:
+        if kind in ("open", "group"):
+            lead = (f'<i class="fg-ms fg-psl-tri">{"expand_more" if kind == "open" else "chevron_right"}</i>'
+                    f'<i class="fg-ms fg-psl-dir">folder</i>')
+        elif kind == "text":
+            lead = '<i class="fg-psl-th fg-psl-tt">T</i>'
+        else:
+            lead = f'<i class="fg-psl-th fg-psl-ti fg-card-{kind[3:]}"></i>'
+        out.append(f'<li class="fg-psl-d{depth}{" on" if on else ""}"><i class="fg-ms fg-psl-eye">visibility</i>'
+                   f'<span class="fg-psl-name">{lead}<span>{_esc(name)}</span></span></li>')
+    ms = lambda *names: "".join(f'<i class="fg-ms">{n}</i>' for n in names)
+    return (f'<div class="fg-psl" role="img" aria-label="{_esc(label)}">'
+            f'<div class="fg-psl-tabs"><b>图层</b><span>通道</span><span>路径</span><i class="fg-ms">menu</i></div>'
+            f'<div class="fg-psl-bar"><span class="fg-psl-dd">{ms("search")}类型{ms("expand_more")}</span>'
+            f'<span class="fg-psl-ic">{ms("image", "contrast", "title", "crop_square", "filter_none")}</span><em class="fg-psl-tog"></em></div>'
+            f'<div class="fg-psl-bar"><span class="fg-psl-dd fg-psl-blend">正常{ms("expand_more")}</span>'
+            f'<span class="fg-psl-kv">不透明度:<b>100%</b>{ms("expand_more")}</span></div>'
+            f'<div class="fg-psl-bar"><span class="fg-psl-kv">锁定:<span class="fg-psl-ic">{ms("texture", "brush", "open_with", "crop_free", "lock")}</span></span>'
+            f'<span class="fg-psl-kv">填充:<b>100%</b>{ms("expand_more")}</span></div>'
+            f'<ul>{"".join(out)}</ul>'
+            f'<div class="fg-psl-foot">{ms("link")}<i class="fg-psl-fx">fx</i>{ms("vignette", "contrast", "folder", "add_box", "delete")}</div></div>')
+
+
 def _ps_panel():
-    rows = [("folder_open", "主图 · 夏季上新", 0, ""), ("folder_open", "价格区", 1, ""), ("title", "¥599", 2, "t"),
-            ("title", "到手价", 2, "t"), ("folder", "卖点标签", 1, ""), ("title", "双面羊毛 轻暖防滑", 1, "t"),
-            ("image", "商品图", 1, "img"), ("image", "背景", 1, "img")]
-    items = "".join(f'<li class="fg-lv{d} {c}">{_icon(i)}<span>{_esc(n)}</span></li>' for i, n, d, c in rows)
-    return (f'<div class="fg-ps"><div class="fg-ps-head"><b>图层</b><span>Photoshop</span></div>'
-            f'<ul>{items}</ul><div class="fg-ps-foot">{_icon("title")} 文字图层可以直接改</div></div>')
+    rows = [("open", "主图 · 夏季上新", 0, False), ("open", "价格区", 1, False), ("text", "¥599", 2, True),
+            ("text", "到手价", 2, False), ("group", "卖点标签", 1, False), ("text", "双面羊毛 轻暖防滑", 1, False),
+            ("img1", "商品图", 1, False), ("img6", "背景", 1, False)]
+    return _ps_layers(rows, "Photoshop 图层面板：导出后的分层 PSD")
 
 
 def _vis_text():
@@ -96,11 +123,11 @@ def _tree(rows):
 def _vis_tree():
     figma = [("crop_square", "主图 · 夏季上新", 0), ("crop_free", "价格区", 1), ("title", "¥599", 2), ("title", "到手价", 2),
              ("widgets", "卖点标签（组件）", 1), ("image", "商品图", 1), ("layers", "插画-合并", 1)]
-    ps = [("folder_open", "主图 · 夏季上新", 0), ("folder_open", "价格区", 1), ("title", "¥599", 2), ("title", "到手价", 2),
-          ("folder", "卖点标签", 1), ("image", "商品图", 1), ("image", "插画", 1)]
+    ps = [("open", "主图 · 夏季上新", 0, False), ("open", "价格区", 1, False), ("text", "¥599", 2, True),
+          ("text", "到手价", 2, False), ("group", "卖点标签", 1, False), ("img1", "商品图", 1, False), ("img4", "插画", 1, False)]
     return (f'<div class="fg-vis fg-vis-tree"><div class="fg-tree"><h5>Figma 图层</h5>{_tree(figma)}</div>'
             f'<div class="fg-arrow">{_icon("arrow_forward")}</div>'
-            f'<div class="fg-tree fg-tree-ps"><h5>Photoshop 图层</h5>{_tree(ps)}</div></div>')
+            f'<div class="fg-tree-ps">{_ps_layers(ps)}<p>导出后在 Photoshop 里打开</p></div></div>')
 
 
 def _vis_files():
