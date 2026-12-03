@@ -1,5 +1,5 @@
 {
-  "name": "Product Image Generator",
+  "name": "浣客·妙笔排图",
   "id": "product-image-generator",
   "api": "1.0.0",
   "main": "dist/code.js",

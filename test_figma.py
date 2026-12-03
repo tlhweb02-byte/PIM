@@ -41,12 +41,25 @@ class ZipTests(unittest.TestCase):
                     self.assertEqual(z.read(f"{p['name']}/{arc}"), (mod_figma.PLUGINS_DIR / slug / src).read_bytes())
 
     def test_zip_name(self):
-        self.assertEqual(self._zip("figma2psd")[0], f"Figma2PSD-Pro-v{mod_figma.plugin_info('figma2psd')['version']}.zip")
-        self.assertRegex(self._zip("product-image")[0], r"^Product-Image-Generator-\d{8}\.zip$")
+        for slug, p in mod_figma.PLUGINS.items():
+            with self.subTest(slug=slug):
+                self.assertEqual(self._zip(slug)[0], f"{p['name']}-v{mod_figma.plugin_info(slug)['version']}.zip")
 
-    def test_psd_version_matches_ui(self):
-        v = mod_figma.plugin_info("figma2psd")["version"]
-        self.assertIn(f"v{v}", (mod_figma.PLUGINS_DIR / "figma2psd" / "ui.html").read_text(encoding="utf-8"))
+    def test_name_matches_manifest(self):
+        # Figma 菜单里显示的是 manifest 的名字，安装步骤和文件夹名要与它一致
+        for slug, p in mod_figma.PLUGINS.items():
+            with self.subTest(slug=slug):
+                m = json.loads((mod_figma.PLUGINS_DIR / slug / "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual(m["name"], p["name"])
+                self.assertIn(p["name"], p["use"])
+
+    def test_version_matches_ui(self):
+        for slug, p in mod_figma.PLUGINS.items():
+            with self.subTest(slug=slug):
+                v = mod_figma.plugin_info(slug)["version"]
+                self.assertRegex(v, r"^\d+\.\d+\.\d+$")
+                ui = next(s for s, a in p["files"] if a.endswith("ui.html"))
+                self.assertIn(f"v{v}", (mod_figma.PLUGINS_DIR / slug / ui).read_text(encoding="utf-8"))
 
     def test_no_secrets_stored_or_packed(self):
         # 本仓库公开：入库文件和压缩包里都不能有密钥

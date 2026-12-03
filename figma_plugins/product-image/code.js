@@ -17,10 +17,14 @@ function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), 
 function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
 function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
-// Product Image Generator Figma Plugin - Main Code
+// 浣客·妙笔排图（Product Image Generator）Figma Plugin - Main Code
+// 版本号：每次调整后更新，并同步 ui.html 标题和 CHANGELOG.md
+var PLUGIN_VERSION = 'v1.2.2';
 figma.showUI(__html__, {
   width: 420,
-  height: 640
+  height: 680,
+  // 让界面跟随 Figma 浅色/深色主题（注入 --figma-color-* 变量）
+  themeColors: true
 });
 
 // Google Sheets API configuration
@@ -484,6 +488,44 @@ function applyImageBytes(node, bytes) {
   }
 }
 
+// ===== 切变体前后保留产品图：swapComponent 会把 #商品图 重置成变体默认图 =====
+function findImageNodes(node) {
+  var result = [];
+  var walk = function walk(n) {
+    if ((n.name || '').trim() === '#商品图') result.push(n);
+    if (n.children) {
+      for (var k = 0; k < n.children.length; k++) walk(n.children[k]);
+    }
+  };
+  try {
+    walk(node);
+  } catch (e) {
+    console.error('查找#商品图失败:', e);
+  }
+  return result;
+}
+function snapshotImageFills(node) {
+  return findImageNodes(node).map(function (n) {
+    try {
+      return n.fills === figma.mixed ? null : JSON.parse(JSON.stringify(n.fills));
+    } catch (e) {
+      return null;
+    }
+  });
+}
+function restoreImageFills(node, snapshot) {
+  if (!snapshot || snapshot.length === 0) return;
+  var nodes = findImageNodes(node);
+  for (var k = 0; k < nodes.length && k < snapshot.length; k++) {
+    if (!snapshot[k]) continue;
+    try {
+      nodes[k].fills = snapshot[k];
+    } catch (e) {
+      console.error('恢复产品图失败:', e);
+    }
+  }
+}
+
 // ===== 主代码直接下载图片为字节数组（不经过UI/base64，保留PNG）=====
 function downloadImageBytes(_x7) {
   return _downloadImageBytes.apply(this, arguments);
@@ -555,6 +597,8 @@ var WALL_MARKER = '商品排墙';
 // 是否给价格（到手价/原价/立省价）加人民币符号 ￥。
 // 表格里是纯数字时保持 false（多加 ¥）；可在 UI 的「给价格加 ￥ 符号」勾选框中控制。
 var PRICE_SYMBOL = false;
+// 是否跳过产品图（只跑价格和文案）：由 UI 的「批量处理(只跑价格/文案)」按钮设置
+var SKIP_IMAGE = false;
 
 // ===== 判断节点是否为"新的商品卡"实例 =====
 function isCard(n) {
@@ -666,21 +710,25 @@ function processSingleCardWithImage(_x0, _x1) {
 } // ===== 处理单个产品（用户选了具体位置）=====
 function _processSingleCardWithImage() {
   _processSingleCardWithImage = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee7(card, product) {
-    var switched, textUpdated, imgUpdated, bytes;
+    var switched, textUpdated, imgUpdated, bytes, imgSnapshot;
     return _regenerator().w(function (_context8) {
       while (1) switch (_context8.n) {
         case 0:
+          // 切变体前记下当前产品图，切完恢复（否则会被重置成变体默认图）
+          imgSnapshot = snapshotImageFills(card);
           _context8.n = 1;
           return switchVariant(card, product);
         case 1:
           switched = _context8.v;
+          if (switched) restoreImageFills(card, imgSnapshot);
           _context8.n = 2;
           return updateTextContent(card, product);
         case 2:
           textUpdated = _context8.v;
           // 图片：主代码 fetch 下载为 Uint8Array，再应用到 #商品图（不转JPG，保留PNG透明）
           imgUpdated = 0;
-          if (!product.imageUrl) {
+          // 只跑价格/文案模式：不下载、不替换产品图
+          if (SKIP_IMAGE || !product.imageUrl) {
             _context8.n = 4;
             break;
           }
@@ -724,7 +772,8 @@ function _processProduct() {
           return _context9.a(2, {
             switched: 0,
             textUpdated: 0,
-            imgUpdated: 0
+            imgUpdated: 0,
+            error: '请先在 Figma 中选中要处理的商品卡，再点击应用'
           });
         case 1:
           node = selection[0];
@@ -753,6 +802,10 @@ function _processAllInOrder() {
             break;
           }
           figma.notify('请先选中包含商品卡的"跑价格"组');
+          figma.ui.postMessage({
+            type: 'error',
+            message: '请先在 Figma 中选中包含商品卡的"跑价格"组，再点击批量处理'
+          });
           return _context0.a(2);
         case 1:
           // 支持多选：把选中范围内所有"画板/自动布局"分组里的商品卡一并收集，按绝对坐标排序
@@ -762,6 +815,10 @@ function _processAllInOrder() {
             break;
           }
           figma.notify('未找到"新的商品卡"实例，请选中"跑价格"组');
+          figma.ui.postMessage({
+            type: 'error',
+            message: '选中范围内没有找到"新的商品卡"实例，请确认选中的是"跑价格"组'
+          });
           return _context0.a(2);
         case 2:
           if (cards.length !== products.length) {
@@ -776,6 +833,11 @@ function _processAllInOrder() {
             _context0.n = 6;
             break;
           }
+          figma.ui.postMessage({
+            type: 'progress',
+            current: i + 1,
+            total: count
+          });
           _context0.n = 4;
           return processSingleCardWithImage(cards[i], products[i]);
         case 4:
@@ -788,7 +850,7 @@ function _processAllInOrder() {
           _context0.n = 3;
           break;
         case 6:
-          summary = "\u5DF2\u5904\u7406 ".concat(count, " \u4E2A\u5546\u54C1\u5361\uFF08\u53D8\u4F53\xD7").concat(totalSwitched, ", \u6587\u6848\xD7").concat(totalText, ", \u56FE\xD7").concat(totalImg, "\uFF09");
+          summary = "已处理 ".concat(count, " 个商品卡（变体×").concat(totalSwitched, ", 文案×").concat(totalText, SKIP_IMAGE ? "，未处理产品图）" : ", 图×".concat(totalImg, "）"));
           figma.notify(summary);
           figma.ui.postMessage({
             type: 'result',
@@ -829,10 +891,19 @@ figma.ui.onmessage = /*#__PURE__*/function () {
             break;
           }
           if (typeof msg.priceSymbol === 'boolean') PRICE_SYMBOL = msg.priceSymbol;
+          SKIP_IMAGE = msg.skipImage === true;
           _context.n = 3;
           return processProduct(msg.product);
         case 3:
           result = _context.v;
+          if (result && result.error) {
+            figma.ui.postMessage({
+              type: 'error',
+              message: result.error
+            });
+            _context.n = 7;
+            break;
+          }
           parts = [];
           if (result.switched) parts.push("\u53D8\u4F53\xD7".concat(result.switched));
           if (result.textUpdated) parts.push("\u6587\u6848\xD7".concat(result.textUpdated));
@@ -840,7 +911,7 @@ figma.ui.onmessage = /*#__PURE__*/function () {
           figma.notify(parts.length > 0 ? "\u5B8C\u6210: ".concat(parts.join(' / ')) : '未更新任何内容');
           figma.ui.postMessage({
             type: 'result',
-            message: parts.join(' / ')
+            message: parts.length > 0 ? "\u5B8C\u6210\uFF1A".concat(parts.join(' / ')) : '未更新任何内容：请检查选中的商品卡和表格数据'
           });
           _context.n = 7;
           break;
@@ -855,6 +926,7 @@ figma.ui.onmessage = /*#__PURE__*/function () {
             if (m) WALL_MARKER = m;
           }
           if (typeof msg.priceSymbol === 'boolean') PRICE_SYMBOL = msg.priceSymbol;
+          SKIP_IMAGE = msg.skipImage === true;
           _context.n = 5;
           return processAllInOrder(msg.products);
         case 5:
@@ -885,7 +957,8 @@ figma.ui.onmessage = /*#__PURE__*/function () {
   };
 }();
 figma.ui.postMessage({
-  type: 'ready'
+  type: 'ready',
+  version: PLUGIN_VERSION
 });
 /******/ })()
 ;

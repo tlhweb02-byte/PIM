@@ -60,7 +60,8 @@ class PageTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(app.title[0].value, "Rako 工作台")
         # 首页每个章节都有标题，并带粒子脚本
-        self.assertEqual([h.value for h in app.header], ["浣客 :rainbow[AI] 服务", "表格转化", "图片压缩", "智能扩图", "素材生成", "品牌字体", "数据统计"])
+        self.assertEqual([h.value for h in app.header], ["浣客 :rainbow[AI] 服务", "环境检测", "浣客生图", "图片压缩", "智能扩图",
+                                                       "Figma 插件", "作品集", "表格转化", "品牌字体", "数据统计"])
 
 
 class PcAccessTests(unittest.TestCase):
@@ -147,7 +148,7 @@ class NavGroupTests(unittest.TestCase):
         nav = app.session_state["nav"]
         self.assertEqual(nav[":material/radar: 环境检测"], ["Claude 检测", "Claude 检测", "ChatGPT 检测", "分流测试", "模型指纹检测"])
         self.assertEqual(nav[":material/photo_library: 浣客生图"], ["素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
-        self.assertEqual(nav[":material/extension: Figma 插件"], ["Figma 转 PSD", "商品图片生成器"])
+        self.assertEqual(nav[":material/extension: Figma 插件"], ["浣客·图层搬家", "浣客·妙笔排图"])
         self.assertNotIn("Figma 插件", nav[""])
         self.assertFalse([t for t in nav["更多"] if "检测" in t or t == "分流测试"])
 

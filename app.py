@@ -41,8 +41,8 @@ cutout = st.Page(members_only(mod_dam_tools.render_cutout), title="一键抠图"
 layer_split = st.Page(members_only(mod_dam_tools.render_layers), title="图层拆分", icon=":material/layers:", url_path="layers")
 upscale = st.Page(members_only(mod_dam_tools.render_upscale), title="高清放大", icon=":material/hd:", url_path="upscale")
 # Figma 插件介绍和下载页是公开页，不需要登录；收在导航「Figma 插件」下拉菜单
-figma_psd = st.Page(mod_figma.render_psd, title="Figma 转 PSD", icon=":material/layers:", url_path="figma")
-figma_product = st.Page(mod_figma.render_product, title="商品图片生成器", icon=":material/storefront:", url_path="figma-product")
+figma_psd = st.Page(mod_figma.render_psd, title=mod_figma.PLUGINS["figma2psd"]["nav"], icon=":material/layers:", url_path="figma")
+figma_product = st.Page(mod_figma.render_product, title=mod_figma.PLUGINS["product-image"]["nav"], icon=":material/storefront:", url_path="figma-product")
 fonts = st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/font_download:", url_path="fonts")
 stats = st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats")
 # 电脑开关只给站长用：站长在「更多」里能看到；未登录访问 /pc 只显示登录页；其他账号没有这个页面

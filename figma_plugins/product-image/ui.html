@@ -1,233 +1,672 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
+  <meta charset="utf-8">
+  <title>浣客·妙笔排图</title>
   <style>
+    /* ===== 设计令牌：优先使用 Figma 注入的主题变量（themeColors），浅色值作兜底 ===== */
+    :root {
+      --bg: var(--figma-color-bg, #ffffff);
+      --bg-subtle: var(--figma-color-bg-secondary, #f5f5f5);
+      --bg-hover: var(--figma-color-bg-hover, #f0f0f0);
+      --bg-selected: var(--figma-color-bg-selected, #e5f4ff);
+      --bg-brand: var(--figma-color-bg-brand, #0d99ff);
+      --bg-brand-hover: var(--figma-color-bg-brand-hover, #007be5);
+      --bg-success: var(--figma-color-bg-success-tertiary, #e3f6e8);
+      --bg-danger: var(--figma-color-bg-danger-tertiary, #fde8e8);
+      --bg-info: var(--figma-color-bg-brand-tertiary, #e5f4ff);
+      --text: var(--figma-color-text, #1e1e1e);
+      --text-secondary: var(--figma-color-text-secondary, #5c5c5c);
+      --text-tertiary: var(--figma-color-text-tertiary, #757575);
+      --text-onbrand: var(--figma-color-text-onbrand, #ffffff);
+      --text-brand: var(--figma-color-text-brand, #007be5);
+      --text-success: var(--figma-color-text-success, #14763a);
+      --text-danger: var(--figma-color-text-danger, #c4221a);
+      --border: var(--figma-color-border, #e6e6e6);
+      --border-strong: var(--figma-color-border-strong, #b3b3b3);
+      --border-selected: var(--figma-color-border-selected, #0d99ff);
+      --focus: var(--figma-color-border-selected, #0d99ff);
+
+      --radius-sm: 4px;
+      --radius: 6px;
+      --radius-lg: 8px;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 24px;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      --dur-fast: 120ms;
+      --dur: 180ms;
+    }
+
+    :root.figma-dark { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
     body {
-      font-family: 'Inter', sans-serif;
-      margin: 0;
-      padding: 16px;
-      background-color: #f5f5f5;
+      font-family: var(--font);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 100%; }
-    h1 { font-size: 18px; margin-bottom: 16px; color: #333; }
-    .form-group { margin-bottom: 12px; }
-    label { display: block; margin-bottom: 4px; font-weight: 500; color: #555; },
-    input, select, textarea {
-      width: 100%; padding: 8px 12px; border: 1px solid #ddd;
-      border-radius: 4px; font-size: 14px; box-sizing: border-box;
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
     }
-    textarea { height: 60px; resize: vertical; }
-    input[readonly] { background-color: #f0f0f0; }
-    .button-group { display: flex; gap: 8px; margin-top: 12px; }
-    button {
-      padding: 8px 16px; border: none; border-radius: 4px;
-      font-size: 14px; cursor: pointer; flex: 1;
+    svg.icon { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ===== 布局 ===== */
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    .header {
+      position: sticky; top: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+      padding: var(--space-3) var(--space-4);
+      background: var(--bg); border-bottom: 1px solid var(--border);
     }
-    .primary { background-color: #18a0fb; color: white; }
-    .secondary { background-color: #e0e0e0; color: #333; }
-    .product-list {
-      margin-top: 8px; max-height: 260px; overflow-y: auto;
-      border: 1px solid #ddd; border-radius: 4px; background-color: white;
+    .header h1 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; }
+    .brand { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+    .logo-mark { width: 24px; height: 24px; flex: none; fill: var(--text); }
+    .logo-mark-sm { width: 16px; height: 16px; fill: currentColor; }
+    .wordmark { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 12px; letter-spacing: -0.2px; }
+    .wordmark b { font-weight: 800; }
+    .wordmark b + span { font-weight: 500; color: var(--text-secondary); margin-left: -6px; }
+    .version {
+      font-size: 12px; font-weight: 500; color: var(--text-secondary);
+      padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px;
+      font-variant-numeric: tabular-nums;
     }
-    .product-item {
-      padding: 10px; border-bottom: 1px solid #eee; cursor: pointer;
+    main { flex: 1; padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+
+    .card {
+      border: 1px solid var(--border); border-radius: var(--radius-lg);
+      background: var(--bg); padding: var(--space-3);
     }
-    .product-item:hover { background-color: #f0f0f0; }
-    .product-item.selected { background-color: #e3f2fd; }
-    .product-name { font-weight: 500; margin-bottom: 2px; }
-    .product-info { font-size: 11px; color: #666; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+    .card-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 12px; font-weight: 600; }
+    .step {
+      display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 999px;
+      background: var(--bg-subtle); color: var(--text-secondary); font-size: 11px; font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .meta { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .hint { color: var(--text-secondary); margin: 0 0 var(--space-2); }
+
+    /* ===== 折叠区（渐进披露）===== */
+    details > summary {
+      list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--space-2);
+      min-height: 28px; padding: var(--space-1) var(--space-2); margin: 0 calc(-1 * var(--space-2));
+      border-radius: var(--radius); color: var(--text-secondary); font-weight: 500;
+      transition: background-color var(--dur-fast) ease;
+    }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary:hover { background: var(--bg-hover); }
+    details > summary .chev { transition: transform var(--dur) ease; }
+    details[open] > summary .chev { transform: rotate(90deg); }
+    details > summary .summary-meta { margin-left: auto; color: var(--text-tertiary); font-weight: 400; }
+    .details-body { padding-top: var(--space-2); display: flex; flex-direction: column; gap: var(--space-3); }
+
+    /* ===== 表单 ===== */
+    .field { display: flex; flex-direction: column; gap: var(--space-1); }
+    .field label { font-weight: 500; color: var(--text); }
+    .input {
+      width: 100%; min-height: 32px; padding: 6px 10px;
+      font: inherit; font-size: 12px; color: var(--text);
+      background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius);
+      transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+    }
+    .input:hover { border-color: var(--text-tertiary); }
+    .input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+    .input[aria-invalid="true"] { border-color: var(--text-danger); }
+    .field-hint { color: var(--text-secondary); }
+    .field-error { display: none; align-items: center; gap: var(--space-1); color: var(--text-danger); }
+    .field-error.show { display: flex; }
+    .field-error svg.icon { width: 14px; height: 14px; }
+
+    .check {
+      display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer;
+      padding: var(--space-2); margin: 0 calc(-1 * var(--space-2)); border-radius: var(--radius);
+    }
+    .check:hover { background: var(--bg-hover); }
+    .check input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--bg-brand); cursor: pointer; flex: none; }
+    .check-title { font-weight: 500; }
+    .check-desc { display: block; color: var(--text-secondary); }
+
+    /* ===== 按钮 ===== */
+    .btn {
+      position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+      min-height: 32px; padding: 6px 12px; border-radius: var(--radius);
+      font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, opacity var(--dur-fast) ease, transform var(--dur-fast) ease;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:focus-visible, details > summary:focus-visible, .link-btn:focus-visible {
+      outline: 2px solid var(--focus); outline-offset: 2px;
+    }
+    .product-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--bg-brand); color: var(--text-onbrand); }
+    .btn-primary:hover:not(:disabled) { background: var(--bg-brand-hover); }
+    .btn-secondary { background: var(--bg); color: var(--text); border-color: var(--border-strong); }
+    .btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
+    .btn-block { width: 100%; }
+    .btn .spinner { display: none; }
+    .btn.is-loading .spinner { display: inline-block; }
+    .btn.is-loading .btn-icon { display: none; }
+
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+    .action {
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px;
+      min-height: 60px; padding: var(--space-2) var(--space-3); text-align: left;
+    }
+    .action-title { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+    .action-desc { font-weight: 400; opacity: 0.85; }
+    .btn-secondary .action-desc { color: var(--text-secondary); opacity: 1; }
+
+    .link-btn {
+      display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; padding: 2px 6px;
+      background: none; border: none; border-radius: var(--radius-sm); cursor: pointer;
+      font: inherit; color: var(--text-secondary);
+    }
+    .link-btn:hover { background: var(--bg-hover); color: var(--text); }
+
+    .spinner {
+      width: 14px; height: 14px; border-radius: 50%; flex: none;
+      border: 2px solid currentColor; border-right-color: transparent;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== 状态条 ===== */
     .status {
-      margin-top: 12px; padding: 8px; border-radius: 4px; font-size: 12px; text-align: center;
+      display: flex; align-items: flex-start; gap: var(--space-2);
+      padding: var(--space-2) var(--space-3); border-radius: var(--radius);
+      background: var(--bg-subtle); color: var(--text);
     }
-    .status.success { background-color: #e8f5e9; color: #2e7d32; }
-    .status.error { background-color: #ffebee; color: #c62828; }
-    .status.info { background-color: #e3f2fd; color: #1565c0; }
-    .section-title {
-      font-size: 14px; font-weight: 600; margin: 16px 0 8px 0;
-      color: #333; border-bottom: 1px solid #eee; padding-bottom: 5px;
+    .status .status-icon { display: inline-flex; margin-top: 1px; }
+    .status .status-body { flex: 1; min-width: 0; }
+    .status.info { background: var(--bg-info); }
+    .status.info .status-icon { color: var(--text-brand); }
+    .status.loading { background: var(--bg-info); }
+    .status.loading .status-icon { color: var(--text-brand); }
+    .status.success { background: var(--bg-success); }
+    .status.success .status-icon { color: var(--text-success); }
+    .status.error { background: var(--bg-danger); }
+    .status.error .status-icon { color: var(--text-danger); }
+    .progress { height: 4px; margin-top: var(--space-2); border-radius: 999px; background: var(--border); overflow: hidden; display: none; }
+    .progress.show { display: block; }
+    .progress-bar { height: 100%; width: 100%; background: var(--bg-brand); transform-origin: left; transform: scaleX(0); transition: transform var(--dur) ease; }
+
+    /* ===== 商品列表 ===== */
+    .search { position: relative; margin-bottom: var(--space-2); }
+    .search svg.icon { position: absolute; left: 9px; top: 8px; color: var(--text-tertiary); pointer-events: none; }
+    .search .input { padding-left: 30px; }
+    .product-list {
+      max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--bg);
     }
-    .instructions {
-      background-color: #f8f9fa; padding: 10px; border-radius: 4px;
-      margin-bottom: 12px; font-size: 12px; line-height: 1.4;
+    .product-list:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .product-item {
+      display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: var(--space-2);
+      min-height: 44px; padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--border); cursor: pointer;
+      transition: background-color var(--dur-fast) ease;
     }
-    .field-hint {
-      font-size: 11px; color: #888; margin-top: 4px; line-height: 1.4;
+    .product-item:last-child { border-bottom: none; }
+    .product-item:hover { background: var(--bg-hover); }
+    .product-item[aria-selected="true"] { background: var(--bg-selected); box-shadow: inset 2px 0 0 var(--border-selected); }
+    .product-index { color: var(--text-tertiary); font-variant-numeric: tabular-nums; text-align: right; }
+    .product-main { min-width: 0; }
+    .product-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .product-variant { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .product-price { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .product-price .now { font-weight: 600; }
+    .product-price .was { display: block; color: var(--text-tertiary); text-decoration: line-through; }
+    .empty {
+      display: flex; flex-direction: column; align-items: center; gap: var(--space-2);
+      padding: var(--space-6) var(--space-4); color: var(--text-secondary); text-align: center;
     }
-    .result-box {
-      margin-top: 8px; padding: 8px; background-color: #e8f5e9;
-      border-radius: 4px; font-size: 12px; color: #2e7d32; text-align: center;
+    .empty svg.icon { width: 24px; height: 24px; color: var(--text-tertiary); }
+
+    /* ===== 商品详情 ===== */
+    .detail-empty { color: var(--text-secondary); padding: var(--space-2) 0; }
+    .detail { display: grid; grid-template-columns: 72px 1fr; gap: var(--space-3); }
+    .thumb {
+      width: 72px; height: 72px; border-radius: var(--radius); border: 1px solid var(--border);
+      background: var(--bg-subtle); display: grid; place-items: center; overflow: hidden; color: var(--text-tertiary);
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: contain; }
+    .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--space-3); margin: 0; min-width: 0; }
+    .kv dt { color: var(--text-secondary); white-space: nowrap; }
+    .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .kv dd.num { font-variant-numeric: tabular-nums; }
+    .kv dd.muted { color: var(--text-tertiary); }
+    .sellpoint { grid-column: 1 / -1; margin: 0; padding: var(--space-2); border-radius: var(--radius); background: var(--bg-subtle); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .img-url { grid-column: 1 / -1; color: var(--text-tertiary); overflow-wrap: anywhere; }
+    .detail-actions { margin-top: var(--space-3); }
+
+    .footer {
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+      padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border); color: var(--text-tertiary);
+    }
+    ol.steps { margin: 0; padding-left: 18px; color: var(--text-secondary); }
+    ol.steps li { margin-bottom: 2px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 1.5s !important; }
+      .btn:active:not(:disabled) { transform: none; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>商品图片生成器</h1>
+  <!-- SVG 图标（Lucide 风格，统一 2px 线宽）-->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo-mark" viewBox="154.9 155.5 714.2 714.2"><path fill-rule="evenodd" d="M 383.8 323.6 C 318.6 346.5 259.7 389.2 221.7 447.3 C 188.2 389.2 162.9 318.9 178.8 252.0 C 181.2 246.3 184.4 240.9 189.5 237.3 C 193.0 234.5 197.3 233.3 201.5 232.1 C 271.2 234.9 333.1 279.0 383.8 323.6 Z"/><path fill-rule="evenodd" d="M 640.2 323.6 C 690.9 279.0 752.8 234.9 822.5 232.1 C 826.7 233.3 831.0 234.5 834.5 237.3 C 839.6 240.9 842.8 246.3 845.2 252.0 C 861.1 318.9 835.8 389.2 802.3 447.3 C 764.3 389.2 705.4 346.5 640.2 323.6 Z"/><path fill-rule="evenodd" d="M 477.1 599.9 C 420.4 618.2 348.1 664.2 361.8 733.0 C 364.0 741.0 366.5 749.1 371.2 756.0 C 375.0 763.6 382.5 770.4 386.4 776.9 C 294.9 744.6 215.6 679.1 164.6 597.0 C 220.4 512.2 362.7 399.5 454.2 495.0 C 464.2 510.1 470.3 527.4 473.8 545.0 C 477.3 563.0 479.3 581.7 477.1 599.9 Z M 356.5 515.0 C 382.9 513.3 416.3 528.1 419.9 557.0 C 420.5 571.2 406.2 580.0 393.5 581.0 C 367.1 582.6 335.2 567.1 330.5 539.0 C 329.8 524.8 343.9 516.2 356.5 515.0 Z"/><path fill-rule="evenodd" d="M 546.9 599.9 C 544.7 581.7 546.7 563.0 550.2 545.0 C 553.7 527.4 559.8 510.1 569.8 495.0 C 661.3 399.5 803.6 512.2 859.4 597.0 C 808.4 679.1 729.1 744.6 637.6 776.9 C 641.5 770.4 649.0 763.6 652.8 756.0 C 657.5 749.1 660.0 741.0 662.2 733.0 C 675.9 664.2 603.6 618.2 546.9 599.9 Z M 667.5 515.0 C 680.1 516.2 694.2 524.8 693.5 539.0 C 688.8 567.1 656.9 582.6 630.5 581.0 C 617.8 580.0 603.5 571.2 604.1 557.0 C 607.7 528.1 641.1 513.3 667.5 515.0 Z"/><path fill-rule="evenodd" d="M 510.5 695.0 C 532.3 696.7 559.7 696.1 573.7 716.0 C 575.4 719.5 575.6 723.3 576.5 727.0 C 571.1 756.3 547.0 784.4 517.5 791.0 C 499.1 793.2 481.8 782.6 470.5 769.0 C 459.5 757.4 449.1 743.4 447.5 727.0 C 450.9 697.3 487.8 697.2 510.5 695.0 Z"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+  </svg>
 
-    <div class="instructions">
-      <strong>使用说明：</strong><br>
-      1. 输入Google Sheets配置信息，点击"获取数据"加载商品<br>
-      2. 在Figma中选中要更新的商品卡（组件实例）<br>
-      3. 选择商品后点击"应用到选中元素"<br>
-      4. 会自动：切换变体、更新文案、替换图片<br>
-      5. 按表格行顺序填充：自动布局按子项顺序，每组填完再进入下一组
-    </div>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <svg class="logo-mark" role="img" aria-label="rako.im"><use href="#logo-mark"/></svg>
+        <h1>浣客·妙笔排图</h1>
+      </div>
+      <span class="version" id="plugin-version" title="插件版本">v1.2.2</span>
+    </header>
 
-    <div class="form-group">
-      <label for="spreadsheet-id">Google Sheets ID</label>
-      <input type="text" id="spreadsheet-id" value="" placeholder="输入Spreadsheet ID">
-    </div>
-    <div class="form-group">
-      <label for="api-key">Google Sheets API Key</label>
-      <input type="text" id="api-key" value="" placeholder="输入API Key">
-    </div>
-    <div class="form-group">
-      <label for="wall-marker">原大组关键字（兼容保留，不影响排序）</label>
-      <input type="text" id="wall-marker" value="商品排墙" placeholder="如：商品排墙">
-      <div class="field-hint">自动布局按子项顺序填充；自由布局按上到下、左到右。各容器整组填完后进入下一组（无需关键字）</div>
-    </div>
-    <div class="form-group">
-      <label style="display:inline-flex;align-items:center;gap:8px;font-weight:500;">
-        <input type="checkbox" id="price-symbol" style="width:auto;margin:0;">
-        给价格加 ￥ 符号（到手价 / 原价 / 立省价）
-      </label>
-      <div class="field-hint">表格里价格是纯数字时可取消勾选，保持纯数字不改动</div>
-    </div>
+    <main>
+      <!-- 1. 数据源 -->
+      <section class="card" aria-labelledby="sec-data">
+        <div class="card-head">
+          <h2 class="card-title" id="sec-data"><span class="step" aria-hidden="true">1</span>数据源</h2>
+          <span class="meta" id="data-meta">未加载</span>
+        </div>
+        <details id="settings">
+          <summary>
+            <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg>
+            表格设置
+            <span class="summary-meta" id="settings-meta">Google Sheets</span>
+          </summary>
+          <div class="details-body">
+            <div class="field">
+              <label for="spreadsheet-id">Google Sheets ID</label>
+              <input class="input" type="text" id="spreadsheet-id" value="" placeholder="表格链接中 /d/ 后面那一段" aria-describedby="spreadsheet-id-error" autocomplete="off" spellcheck="false">
+              <div class="field-error" id="spreadsheet-id-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>请填写 Google Sheets ID</span></div>
+            </div>
+            <div class="field">
+              <label for="api-key">Google Sheets API Key</label>
+              <input class="input" type="text" id="api-key" value="" placeholder="以 AIza 开头的密钥" aria-describedby="api-key-error" autocomplete="off" spellcheck="false">
+              <div class="field-error" id="api-key-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>请填写 API Key</span></div>
+            </div>
+            <div class="field">
+              <label for="wall-marker">原大组关键字（兼容保留）</label>
+              <input class="input" type="text" id="wall-marker" value="商品排墙" placeholder="如：商品排墙" aria-describedby="wall-marker-hint">
+              <div class="field-hint" id="wall-marker-hint">不影响排序：自动布局按子项顺序，自由布局按上到下、左到右，各容器整组填完再进入下一组。</div>
+            </div>
+          </div>
+        </details>
+        <button class="btn btn-secondary btn-block" id="fetch-data" type="button" style="margin-top:8px">
+          <svg class="icon btn-icon" aria-hidden="true"><use href="#i-download"/></svg>
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn-label">获取数据</span>
+        </button>
+      </section>
 
-    <div class="button-group">
-      <button class="primary" id="fetch-data">获取数据</button>
-      <button class="secondary" id="process-all">批量处理(全部)</button>
-    </div>
-    <div id="status" class="status info">准备就绪</div>
+      <!-- 2. 批量处理 -->
+      <section class="card" aria-labelledby="sec-batch">
+        <div class="card-head">
+          <h2 class="card-title" id="sec-batch"><span class="step" aria-hidden="true">2</span>批量处理</h2>
+        </div>
+        <p class="hint">先在 Figma 中选中"跑价格"组，按表格行顺序依次填充。</p>
+        <div class="action-grid">
+          <button class="btn btn-primary action" id="process-all" type="button">
+            <span class="action-title">
+              <svg class="icon btn-icon" aria-hidden="true"><use href="#i-layers"/></svg>
+              <span class="spinner" aria-hidden="true"></span>
+              批量处理（全部）
+            </span>
+            <span class="action-desc">变体 + 价格文案 + 产品图</span>
+          </button>
+          <button class="btn btn-secondary action" id="process-all-text" type="button">
+            <span class="action-title">
+              <svg class="icon btn-icon" aria-hidden="true"><use href="#i-text"/></svg>
+              <span class="spinner" aria-hidden="true"></span>
+              只跑价格/文案
+            </span>
+            <span class="action-desc">不下载、不替换产品图</span>
+          </button>
+        </div>
+        <label class="check" style="margin-top:8px">
+          <input type="checkbox" id="price-symbol">
+          <span>
+            <span class="check-title">价格前加 ￥ 符号</span>
+            <span class="check-desc">作用于到手价 / 原价 / 立省价；表格里是纯数字时可不勾选</span>
+          </span>
+        </label>
+      </section>
 
-    <div class="section-title">商品列表</div>
-    <div class="product-list" id="product-list"><div class="product-info">暂无数据，请先获取</div></div>
+      <!-- 状态 -->
+      <div class="status info" id="status" role="status" aria-live="polite">
+        <span class="status-icon" id="status-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span>
+        <div class="status-body">
+          <div id="status-text">准备就绪</div>
+          <div class="progress" id="progress" aria-hidden="true"><div class="progress-bar" id="progress-bar"></div></div>
+        </div>
+      </div>
 
-    <div class="section-title">产品信息（来自表格）</div>
-    <div class="form-group">
-      <label for="product-name">中文名称 (H列)</label>
-      <input type="text" id="product-name" readonly>
-    </div>
-    <div class="form-group">
-      <label for="component-instance">组件示例 (I列-变体)</label>
-      <input type="text" id="component-instance" readonly>
-    </div>
-    <div class="form-group">
-      <label for="product-price">到手价 (J列)</label>
-      <input type="text" id="product-price" readonly>
-    </div>
-    <div class="form-group">
-      <label for="product-original">原价 (K列)</label>
-      <input type="text" id="product-original" readonly>
-    </div>
-    <div class="form-group">
-      <label for="product-sellpoint">卖点 (M列)</label>
-      <textarea id="product-sellpoint" readonly></textarea>
-    </div>
-    <div class="form-group">
-      <label for="product-image">商品图URL (L列)</label>
-      <textarea id="product-image" readonly placeholder="图片URL"></textarea>
-    </div>
+      <!-- 3. 商品列表 -->
+      <section class="card" aria-labelledby="sec-list">
+        <div class="card-head">
+          <h2 class="card-title" id="sec-list"><span class="step" aria-hidden="true">3</span>商品列表</h2>
+          <span class="meta" id="list-meta"></span>
+        </div>
+        <div class="search" id="search-wrap" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <label for="search" class="sr-only">搜索商品</label>
+          <input class="input" type="search" id="search" placeholder="搜索名称 / 变体" autocomplete="off">
+        </div>
+        <div class="product-list" id="product-list" role="listbox" aria-labelledby="sec-list" tabindex="0"></div>
+      </section>
 
-    <div class="button-group">
-      <button class="primary" id="apply-changes">应用到选中元素</button>
-      <button class="secondary" id="cancel">取消</button>
-    </div>
-    <div id="result" class="result-box" style="display:none;"></div>
+      <!-- 4. 单个应用 -->
+      <section class="card" aria-labelledby="sec-detail">
+        <div class="card-head">
+          <h2 class="card-title" id="sec-detail"><span class="step" aria-hidden="true">4</span>单个应用</h2>
+        </div>
+        <div id="detail"></div>
+        <div class="detail-actions">
+          <button class="btn btn-secondary btn-block" id="apply-changes" type="button">
+            <svg class="icon btn-icon" aria-hidden="true"><use href="#i-pointer"/></svg>
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">应用到选中元素</span>
+          </button>
+        </div>
+      </section>
+
+      <details class="card">
+        <summary>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg>
+          使用说明
+        </summary>
+        <div class="details-body">
+          <ol class="steps">
+            <li>确认表格设置，点击「获取数据」加载商品</li>
+            <li>批量：在 Figma 选中"跑价格"组，点击批量处理；按表格行顺序填充，自动布局按子项顺序，每组填完再进入下一组</li>
+            <li>「只跑价格/文案」：切换变体、更新价格和文案，保留现有产品图</li>
+            <li>单个：在 Figma 选中一张商品卡，在列表里点选商品后点击「应用到选中元素」</li>
+          </ol>
+        </div>
+      </details>
+    </main>
+
+    <footer class="footer">
+      <span class="wordmark" aria-label="rako.im"><svg class="logo-mark logo-mark-sm" aria-hidden="true"><use href="#logo-mark"/></svg><b>rako</b><span>.im</span></span>
+      <button class="link-btn" id="cancel" type="button">关闭插件</button>
+    </footer>
   </div>
 
   <script>
     let products = [];
     let selectedProduct = null;
+    let busyButton = null;
+    let filterText = '';
 
-    const spreadsheetIdInput = document.getElementById('spreadsheet-id');
-    const apiKeyInput = document.getElementById('api-key');
-    const wallMarkerInput = document.getElementById('wall-marker');
-    const priceSymbolInput = document.getElementById('price-symbol');
-    const fetchDataButton = document.getElementById('fetch-data');
-    const processAllButton = document.getElementById('process-all');
-    const statusDiv = document.getElementById('status');
-    const productList = document.getElementById('product-list');
-    const applyButton = document.getElementById('apply-changes');
-    const cancelButton = document.getElementById('cancel');
-    const resultBox = document.getElementById('result');
+    const $ = (id) => document.getElementById(id);
+    const spreadsheetIdInput = $('spreadsheet-id');
+    const apiKeyInput = $('api-key');
+    const wallMarkerInput = $('wall-marker');
+    const priceSymbolInput = $('price-symbol');
+    const fetchDataButton = $('fetch-data');
+    const processAllButton = $('process-all');
+    const processAllTextButton = $('process-all-text');
+    const applyButton = $('apply-changes');
+    const cancelButton = $('cancel');
+    const productList = $('product-list');
+    const searchWrap = $('search-wrap');
+    const searchInput = $('search');
+    const detailBox = $('detail');
+    const settings = $('settings');
+    const actionButtons = [fetchDataButton, processAllButton, processAllTextButton, applyButton];
 
-    const productNameInput = document.getElementById('product-name');
-    const componentInstanceInput = document.getElementById('component-instance');
-    const productPriceInput = document.getElementById('product-price');
-    const productOriginalInput = document.getElementById('product-original');
-    const productSellpointInput = document.getElementById('product-sellpoint');
-    const productImageInput = document.getElementById('product-image');
+    const ICONS = { info: 'i-info', loading: null, success: 'i-check', error: 'i-alert' };
 
-    function updateStatus(message, type = 'info') {
-      statusDiv.textContent = message;
-      statusDiv.className = `status ${type}`;
+    function svgIcon(id, cls) {
+      return `<svg class="icon${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#${id}"/></svg>`;
+    }
+    function el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined && text !== null) node.textContent = text;
+      return node;
     }
 
-    function updateProductDetails(product) {
-      if (product) {
-        productNameInput.value = product.name || '';
-        componentInstanceInput.value = product.componentInstance || '';
-        productPriceInput.value = product.price || '';
-        productOriginalInput.value = product.originalPrice || '';
-        productSellpointInput.value = product.sellingPoint || '';
-        productImageInput.value = product.imageUrl || '';
-      } else {
-        productNameInput.value = '';
-        componentInstanceInput.value = '';
-        productPriceInput.value = '';
-        productOriginalInput.value = '';
-        productSellpointInput.value = '';
-        productImageInput.value = '';
-      }
+    // ===== 状态与忙碌态 =====
+    function updateStatus(message, type = 'info') {
+      const status = $('status');
+      status.className = `status ${type}`;
+      $('status-text').textContent = message;
+      $('status-icon').innerHTML = type === 'loading'
+        ? '<span class="spinner" aria-hidden="true"></span>'
+        : svgIcon(ICONS[type] || 'i-info');
+      if (type !== 'loading') setProgress(null);
+    }
+    function setProgress(current, total) {
+      const bar = $('progress');
+      if (current == null || !total) { bar.classList.remove('show'); return; }
+      bar.classList.add('show');
+      $('progress-bar').style.transform = `scaleX(${Math.min(1, current / total)})`;
+    }
+    function setBusy(button) {
+      busyButton = button;
+      actionButtons.forEach((b) => { b.disabled = !!button; b.classList.toggle('is-loading', b === button); });
+      if (button) button.setAttribute('aria-busy', 'true');
+      else actionButtons.forEach((b) => b.removeAttribute('aria-busy'));
+    }
+
+    function formatPrice(v) {
+      if (v === undefined || v === null || v === '') return '';
+      const s = String(v).trim();
+      return /^[¥￥]/.test(s) ? s : `¥${s}`;
+    }
+
+    // ===== 表单校验（失焦时校验，提交时汇总）=====
+    function validateField(input) {
+      const ok = input.value.trim() !== '';
+      input.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      $(`${input.id}-error`).classList.toggle('show', !ok);
+      return ok;
+    }
+    [spreadsheetIdInput, apiKeyInput].forEach((input) => {
+      input.addEventListener('blur', () => { if (input.dataset.touched) validateField(input); });
+      input.addEventListener('input', () => {
+        input.dataset.touched = '1';
+        if (input.getAttribute('aria-invalid') === 'true') validateField(input);
+        updateSettingsMeta();
+      });
+    });
+    function updateSettingsMeta() {
+      const id = spreadsheetIdInput.value.trim();
+      $('settings-meta').textContent = id ? `ID …${id.slice(-6)}` : '未填写';
+    }
+
+    // ===== 商品列表 =====
+    function visibleProducts() {
+      if (!filterText) return products.map((p, i) => ({ p, i }));
+      const q = filterText.toLowerCase();
+      return products.map((p, i) => ({ p, i })).filter(({ p }) =>
+        [p.fullName, p.name, p.componentInstance, p.id].some((v) => v && String(v).toLowerCase().includes(q)));
     }
 
     function renderProductList() {
       productList.innerHTML = '';
+      $('list-meta').textContent = products.length ? `共 ${products.length} 个` : '';
+      searchWrap.hidden = products.length < 6;
       if (products.length === 0) {
-        productList.innerHTML = '<div class="product-info">暂无数据，请先获取</div>';
+        const empty = el('div', 'empty');
+        empty.innerHTML = svgIcon('i-sheet');
+        empty.appendChild(el('div', null, '还没有商品数据，先在第 1 步点击「获取数据」'));
+        productList.appendChild(empty);
         return;
       }
-      products.forEach((product) => {
-        const item = document.createElement('div');
-        item.className = 'product-item';
-        const price = product.price ? `¥${product.price}` : '';
-        const original = product.originalPrice ? `(原价¥${product.originalPrice})` : '';
-        item.innerHTML = `
-          <div class="product-name">${product.fullName || product.name || product.id}</div>
-          <div class="product-info">${product.componentInstance || ''}</div>
-          <div class="product-info">${price} ${original}</div>
-        `;
-        item.addEventListener('click', () => {
-          document.querySelectorAll('.product-item').forEach(el => el.classList.remove('selected'));
-          item.classList.add('selected');
-          selectedProduct = product;
-          updateProductDetails(product);
-        });
+      const rows = visibleProducts();
+      if (rows.length === 0) {
+        const empty = el('div', 'empty');
+        empty.innerHTML = svgIcon('i-search');
+        empty.appendChild(el('div', null, `没有匹配「${filterText}」的商品`));
+        productList.appendChild(empty);
+        return;
+      }
+      rows.forEach(({ p, i }) => {
+        const item = el('div', 'product-item');
+        item.setAttribute('role', 'option');
+        item.id = `product-${i}`;
+        item.dataset.index = String(i);
+        item.tabIndex = -1;
+        item.setAttribute('aria-selected', selectedProduct === p ? 'true' : 'false');
+
+        item.appendChild(el('span', 'product-index', String(i + 1)));
+        const main = el('div', 'product-main');
+        main.appendChild(el('div', 'product-name', p.fullName || p.name || p.id || '（未命名）'));
+        main.appendChild(el('div', 'product-variant', p.componentInstance || '无变体'));
+        item.appendChild(main);
+        const price = el('div', 'product-price');
+        if (p.price) price.appendChild(el('span', 'now', formatPrice(p.price)));
+        if (p.originalPrice) price.appendChild(el('span', 'was', formatPrice(p.originalPrice)));
+        item.appendChild(price);
+
+        item.addEventListener('click', () => selectProduct(i, true));
         productList.appendChild(item);
       });
+      const sel = productList.querySelector('[aria-selected="true"]');
+      if (sel) productList.setAttribute('aria-activedescendant', sel.id);
+      else productList.removeAttribute('aria-activedescendant');
     }
 
+    function selectProduct(index, focus) {
+      selectedProduct = products[index] || null;
+      productList.querySelectorAll('.product-item').forEach((node) => {
+        const on = node.dataset.index === String(index);
+        node.setAttribute('aria-selected', on ? 'true' : 'false');
+        if (on) {
+          productList.setAttribute('aria-activedescendant', node.id);
+          node.scrollIntoView({ block: 'nearest' });
+          if (focus) node.focus();
+        }
+      });
+      renderDetail();
+    }
+
+    // 键盘：↑↓ 切换、Home/End 跳到首尾
+    productList.addEventListener('keydown', (e) => {
+      const items = Array.from(productList.querySelectorAll('.product-item'));
+      if (items.length === 0) return;
+      let pos = items.findIndex((n) => n.getAttribute('aria-selected') === 'true');
+      if (e.key === 'ArrowDown') pos = Math.min(items.length - 1, pos + 1);
+      else if (e.key === 'ArrowUp') pos = Math.max(0, pos < 0 ? 0 : pos - 1);
+      else if (e.key === 'Home') pos = 0;
+      else if (e.key === 'End') pos = items.length - 1;
+      else return;
+      e.preventDefault();
+      selectProduct(Number(items[pos].dataset.index), true);
+    });
+
+    searchInput.addEventListener('input', () => {
+      filterText = searchInput.value.trim();
+      renderProductList();
+    });
+
+    // ===== 商品详情 =====
+    function renderDetail() {
+      detailBox.innerHTML = '';
+      const p = selectedProduct;
+      if (!p) {
+        detailBox.appendChild(el('div', 'detail-empty', '在上方列表中点选一个商品，查看表格数据后应用到 Figma 中选中的商品卡。'));
+        return;
+      }
+      const wrap = el('div', 'detail');
+      const thumb = el('div', 'thumb');
+      thumb.innerHTML = svgIcon('i-image');
+      if (p.imageUrl) {
+        const img = new Image();
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.onload = () => { thumb.innerHTML = ''; thumb.appendChild(img); };
+        img.src = p.imageUrl;
+      }
+      wrap.appendChild(thumb);
+
+      const kv = el('dl', 'kv');
+      const row = (k, v, cls) => {
+        kv.appendChild(el('dt', null, k));
+        kv.appendChild(el('dd', v ? cls || '' : 'muted', v || '—'));
+      };
+      row('中文名称', p.name);
+      row('变体', p.componentInstance);
+      row('到手价', p.price ? formatPrice(p.price) : '', 'num');
+      row('原价', p.originalPrice ? formatPrice(p.originalPrice) : '', 'num');
+      wrap.appendChild(kv);
+      if (p.sellingPoint) wrap.appendChild(el('p', 'sellpoint', p.sellingPoint));
+      wrap.appendChild(el('div', 'img-url', p.imageUrl ? `图片：${p.imageUrl}` : '图片：表格中没有图片地址'));
+      detailBox.appendChild(wrap);
+    }
+
+    // ===== 操作 =====
     fetchDataButton.addEventListener('click', () => {
-      const spreadsheetId = spreadsheetIdInput.value.trim();
-      const apiKey = apiKeyInput.value.trim();
-      if (!spreadsheetId || !apiKey) { updateStatus('请填写Spreadsheet ID和API Key', 'error'); return; }
-      updateStatus('正在获取数据...', 'info');
-      parent.postMessage({ pluginMessage: { type: 'fetch-data', spreadsheetId, apiKey } }, '*');
+      const okId = validateField(spreadsheetIdInput);
+      const okKey = validateField(apiKeyInput);
+      if (!okId || !okKey) {
+        settings.open = true;
+        (okId ? apiKeyInput : spreadsheetIdInput).focus();
+        updateStatus('表格设置不完整：请填写 Google Sheets ID 和 API Key', 'error');
+        return;
+      }
+      setBusy(fetchDataButton);
+      updateStatus('正在从 Google Sheets 获取数据…', 'loading');
+      parent.postMessage({ pluginMessage: { type: 'fetch-data', spreadsheetId: spreadsheetIdInput.value.trim(), apiKey: apiKeyInput.value.trim() } }, '*');
     });
 
     applyButton.addEventListener('click', () => {
-      if (!selectedProduct) { updateStatus('请先选择一个商品', 'error'); return; }
-      updateStatus('正在应用更改...', 'info');
-      resultBox.style.display = 'none';
+      if (!selectedProduct) {
+        updateStatus('还没有选择商品：请先在商品列表中点选一个商品', 'error');
+        productList.focus();
+        return;
+      }
+      setBusy(applyButton);
+      updateStatus(`正在应用「${selectedProduct.name || selectedProduct.fullName || ''}」…`, 'loading');
       parent.postMessage({ pluginMessage: { type: 'process-product', product: selectedProduct, priceSymbol: priceSymbolInput.checked } }, '*');
     });
 
-    processAllButton.addEventListener('click', () => {
-      if (products.length === 0) { updateStatus('没有可处理的商品数据', 'error'); return; }
+    // skipImage=true：只跑价格和文案，不处理产品图
+    function processAll(skipImage) {
+      if (products.length === 0) {
+        updateStatus('还没有商品数据：请先在第 1 步点击「获取数据」', 'error');
+        fetchDataButton.focus();
+        return;
+      }
       const wallMarker = (wallMarkerInput.value || '').trim() || '商品排墙';
-      updateStatus(`正在处理全部 ${products.length} 个商品...`, 'info');
-      parent.postMessage({ pluginMessage: { type: 'process-all-products', products, wallMarker, priceSymbol: priceSymbolInput.checked } }, '*');
-    });
+      setBusy(skipImage ? processAllTextButton : processAllButton);
+      updateStatus(skipImage
+        ? `正在只更新价格/文案（${products.length} 个商品，不换产品图）…`
+        : `正在批量处理 ${products.length} 个商品…`, 'loading');
+      parent.postMessage({ pluginMessage: { type: 'process-all-products', products, wallMarker, priceSymbol: priceSymbolInput.checked, skipImage } }, '*');
+    }
+    processAllButton.addEventListener('click', () => processAll(false));
+    processAllTextButton.addEventListener('click', () => processAll(true));
 
     cancelButton.addEventListener('click', () => {
       parent.postMessage({ pluginMessage: { type: 'cancel' } }, '*');
@@ -241,7 +680,6 @@
         img.crossOrigin = 'anonymous';
         img.onload = () => {
           try {
-            // 缩放到最大边不超过 1000px，避免base64过大
             const MAX = 1000;
             let w = img.naturalWidth, h = img.naturalHeight;
             if (w > MAX || h > MAX) {
@@ -252,15 +690,12 @@
             const canvas = document.createElement('canvas');
             canvas.width = w;
             canvas.height = h;
-            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            // 转JPEG（带透明背景会变黑，先填充白色背景再转JPEG）
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, w, h);
             ctx.drawImage(img, 0, 0, w, h);
             const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-            const base64 = dataUrl.split(',')[1] || '';
-            resolve(base64);
+            resolve(dataUrl.split(',')[1] || '');
           } catch (e) {
             console.error('canvas转换失败:', e);
             resolve(null);
@@ -272,28 +707,42 @@
     }
 
     window.onmessage = (event) => {
-      const msg = event.data.pluginMessage;
+      const msg = event.data && event.data.pluginMessage;
+      if (!msg) return;
       if (msg.type === 'ready') {
-        updateStatus('插件已准备就绪', 'success');
+        if (msg.version) $('plugin-version').textContent = msg.version;
+        updateStatus('插件已就绪：先获取数据，再在 Figma 中选中商品卡', 'info');
       } else if (msg.type === 'data-loaded') {
-        products = msg.products;
+        products = msg.products || [];
+        selectedProduct = null;
+        filterText = '';
+        searchInput.value = '';
+        setBusy(null);
         renderProductList();
-        updateStatus(`已加载 ${products.length} 个商品`, 'success');
+        renderDetail();
+        $('data-meta').textContent = `已加载 ${products.length} 个`;
+        updateStatus(products.length
+          ? `已加载 ${products.length} 个商品，可以开始批量处理`
+          : '表格里没有读取到商品，请检查表格内容和列名', products.length ? 'success' : 'error');
+      } else if (msg.type === 'progress') {
+        $('status-text').textContent = `正在处理第 ${msg.current} / ${msg.total} 个商品卡…`;
+        setProgress(msg.current, msg.total);
       } else if (msg.type === 'result') {
-        updateStatus(msg.message, 'success');
-        resultBox.style.display = 'block';
-        resultBox.textContent = msg.message;
+        setBusy(null);
+        updateStatus(msg.message || '处理完成', 'success');
       } else if (msg.type === 'error') {
-        updateStatus(msg.message, 'error');
+        setBusy(null);
+        updateStatus(msg.message || '处理失败，请重试', 'error');
       } else if (msg.type === 'load-image') {
-        // 收到主代码请求：把图片URL转成base64回传
         loadImageToBase64(msg.url).then((base64) => {
           parent.postMessage({ pluginMessage: { type: 'image-loaded', url: msg.url, base64 } }, '*');
         });
       }
     };
 
+    updateSettingsMeta();
     renderProductList();
+    renderDetail();
   </script>
 </body>
 </html>

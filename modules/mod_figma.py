@@ -1,11 +1,11 @@
 """Figma 插件页：导航「Figma 插件」下拉菜单里的两个插件，各一页介绍和下载，不需要登录。
 
-- /figma          Figma2PSD-Pro（Figma 画板导出分层 PSD），GitHub 公开仓库 tlhweb02-byte/FigmaPSD
-- /figma-product  商品图片生成器（Google 表格填商品卡），GitHub 私有仓库 tlhweb02-byte/ProductImageGenerator-order-fixed
+- /figma          浣客·图层搬家（原 Figma2PSD-Pro，Figma 画板导出分层 PSD），GitHub 公开仓库 tlhweb02-byte/FigmaPSD
+- /figma-product  浣客·妙笔排图（原 商品图片生成器，Google 表格填商品卡），GitHub 私有仓库 tlhweb02-byte/ProductImageGenerator-order-fixed
 
 插件文件放在 figma_plugins/<插件>/，是各仓库里构建好的产物，用 tools/sync_figma_plugins.py 更新；
 版本和来源提交记在 SOURCE.json。下载时在内存里打成 ZIP（解压后是一个文件夹，Figma 桌面版导入其中的 manifest.json）。
-商品图片生成器的 ui.html 原本预填了 Google 表格 ID 和 API Key，入库和打包前都用 scrub() 清空（本仓库是公开的）。
+浣客·妙笔排图的 ui.html 原本预填了 Google 表格 ID 和 API Key，入库和打包前都用 scrub() 清空（本仓库是公开的）。
 """
 import html
 import io
@@ -20,15 +20,16 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 PLUGINS_DIR = ROOT / "figma_plugins"
 
+# name 是插件 manifest.json 里的名字（Figma 菜单里显示的名字、压缩包文件夹名），插件改名后要同步，test_figma 会检查
 PLUGINS = {
     "figma2psd": {
         "url": "figma",
-        "nav": "Figma 转 PSD",
-        "name": "Figma2PSD-Pro",
+        "nav": "浣客·图层搬家",
+        "name": "浣客·图层搬家",
         "repo": "tlhweb02-byte/FigmaPSD",
         "public": True,
         "version_in": "ui.html",
-        "lead": "<b>Figma2PSD-Pro</b>：把 Figma 画板导出成分层 PSD，文字保持可编辑，设计稿交给只用 Photoshop 的同事也不用重做。",
+        "lead": "<b>浣客·图层搬家</b>（原名 Figma2PSD-Pro）：把 Figma 画板导出成分层 PSD，文字保持可编辑，设计稿交给只用 Photoshop 的同事也不用重做。",
         "needs": "需要 Figma 桌面版",
         # (figma_plugins/<插件>/ 里的文件名, 压缩包里的路径)；repo_files 是插件仓库里对应的路径，顺序一致
         "files": [("manifest.json", "manifest.json"), ("code.js", "code.js"), ("ui.html", "ui.html"),
@@ -38,12 +39,12 @@ PLUGINS = {
             ("文字可以直接改", "Figma 文字导出为 Photoshop 原生文字图层，双击就能改字；字体、字号、行距、字距和一段里的多种样式都保留。"),
             ("位置对得上", "文字基线在 Figma 里实测后写入，Photoshop 更新文字图层后与设计稿位置一致。"),
             ("图层结构完整", "画板、组、组件实例、插槽展开为 PS 图层组；容器底色、裁剪内容、蒙版、细分割线都会带上。"),
-            ("一次导出多个画板", "同时选中多个画板，每个画板各导出一个 PSD；浏览器拦截多文件下载时可打包成一个 ZIP。"),
+            ("一次导出多个画板", "同时选中多个画板，每个画板各导出一个 PSD；可打包成一个 ZIP 下载，中途可以取消。"),
             ("按需合并成一张图", "组或画板的名字以「-合并」结尾，导出时整组拍平成一张位图，图层名自动去掉后缀。"),
-            ("倍率导出不变形", "支持 1x / 2x / 3x；PSD 里的字号与 Figma 的 px 数值一致，文字和画板同比例放大。"),
+            ("倍率导出不变形", "支持 1x / 2x / 3x；PSD 里的字号与 Figma 的 px 数值一致；倍率、图层结构等设置下次打开自动沿用。"),
         ],
         "prepare": [],
-        "use": "选中要导出的画板，菜单 → Plugins → Development → Figma2PSD-Pro，在面板里勾选画板、选倍率，点导出。",
+        "use": "选中要导出的画板，菜单 → Plugins → Development → 浣客·图层搬家，选好倍率和图层结构，点「导出画板」（Ctrl / ⌘ + Enter）。",
         "faq": [
             ("Photoshop 打开时提示「更新文字图层」？",
              "这是正常的，点「更新」即可。插件写不出 Photoshop 自己的排版缓存，所以每个导出文件都会提示一次；更新后位置按 Figma 计算的结果重排。"
@@ -54,7 +55,7 @@ PLUGINS = {
             ("面板一直空白，或导出时报错？",
              "插件生成 PSD 时要从 cdn.jsdelivr.net 加载组件，这个地址打不开就会失败。换个网络或打开代理后重新运行插件。"),
             ("选了多个画板，只下载到一个文件？",
-             "浏览器或 Figma 拦截了连续下载。勾选面板里的「打包成一个 ZIP 下载」再导出。"),
+             "浏览器或 Figma 拦截了连续下载。打开面板里的「打包为 ZIP」开关再导出。"),
             ("某一层被导成了图片，没有拆开？",
              "组件实例插槽里再嵌套的图层，Figma 插件接口有时读不对，插件会把那一层容器整体导成一张图，保证内容不丢。"
              "导出后点「下载诊断日志」可以看到插件实际读到的图层。"),
@@ -63,23 +64,24 @@ PLUGINS = {
     },
     "product-image": {
         "url": "figma-product",
-        "nav": "商品图片生成器",
-        "name": "Product-Image-Generator",
+        "nav": "浣客·妙笔排图",
+        "name": "浣客·妙笔排图",
         "repo": "tlhweb02-byte/ProductImageGenerator-order-fixed",
         "public": False,
-        "version_in": "",
-        "lead": "<b>Product Image Generator</b>：从 Google 表格读取商品信息，一键填进 Figma 商品卡——切换变体、改名称价格卖点、换商品图，整面排墙按表格顺序批量完成。",
+        "version_in": "dist/ui.html",
+        "lead": "<b>浣客·妙笔排图</b>（原名商品图片生成器）：从 Google 表格读取商品信息，一键填进 Figma 商品卡——切换变体、改名称价格卖点、换商品图，整面排墙按表格顺序批量完成。",
         "needs": "需要 Figma 桌面版和 Google 表格",
-        "files": [("manifest.json", "manifest.json"), ("code.js", "dist/code.js"), ("ui.html", "dist/ui.html")],
-        "repo_files": ["manifest.json", "dist/code.js", "dist/ui.html"],
+        "files": [("manifest.json", "manifest.json"), ("code.js", "dist/code.js"), ("ui.html", "dist/ui.html"),
+                  ("CHANGELOG.md", "更新日志.md")],
+        "repo_files": ["manifest.json", "dist/code.js", "dist/ui.html", "CHANGELOG.md"],
         "scrub": ["ui.html"],
         "features": [
             ("表格直接取数", "填入 Google 表格 ID 和 API Key，读取 Products（没有就读 Sheet1）工作表，按表头名认列，列的顺序可以随意。"),
             ("自动切换变体", "按「组件示例」列，把商品卡切换成组件集里对应的变体。"),
             ("文案自动填写", "名字为 #中文名称、#到手价、#原价、#卖点、#立省价 的文字图层自动替换；立省价按原价减到手价算，可选加 ￥ 符号。"),
             ("商品图自动替换", "按「商品图」列的图片地址下载，填进名为 #商品图 的图层，透明底保留，最长边压到 1000px。"),
-            ("整面排墙批量填", "选中「跑价格」组，里面所有「新的商品卡」按自动布局顺序（自由布局按上到下、左到右）逐个填入表格各行。"),
-            ("单个商品修改", "列表里点选一个商品，点「应用到选中元素」，只改选中的那张商品卡。"),
+            ("整面排墙批量填", "选中「跑价格」组，里面所有「新的商品卡」按自动布局顺序（自由布局按上到下、左到右）逐个填入表格各行；只改价格时用「只跑价格/文案」，保留现有产品图。"),
+            ("单个商品修改", "列表里搜索、点选一个商品（支持 ↑ ↓ 键切换），点「应用到选中元素」，只改选中的那张商品卡。"),
         ],
         "prepare": [
             ("Google 表格", "工作表命名为 Products（或保留 Sheet1），第一行是表头：style（或 SKU）、名称、中文名称、组件示例、到手价、原价、商品图、卖点。"
@@ -87,7 +89,7 @@ PLUGINS = {
             ("API Key", "在 Google Cloud 控制台开启 Google Sheets API，创建一个 API Key，建议限制为只能调用 Sheets API。"),
             ("Figma 商品卡", "商品卡做成名为「新的商品卡」的组件（或组件集，变体名与「组件示例」列对应）；要替换的文字和图片图层按上面的 # 名称命名。"),
         ],
-        "use": "选中商品卡或整个「跑价格」组，菜单 → Plugins → Development → Product Image Generator，填表格 ID 和 API Key，点「获取数据」，再点「批量处理(全部)」。",
+        "use": "选中商品卡或整个「跑价格」组，菜单 → Plugins → Development → 浣客·妙笔排图，在表格设置里填表格 ID 和 API Key，点「获取数据」，再点「批量处理（全部）」或「只跑价格/文案」。",
         "faq": [
             ("点「获取数据」报错？",
              "403 一般是表格没有设为「知道链接的任何人可查看」，或这个 API Key 没开 Google Sheets API；"
@@ -136,7 +138,8 @@ def _readme(slug):
     # 第 1 步在网页上是「点按钮下载」，压缩包里换成放好文件夹
     steps = [("放好文件夹", "把本文件夹放到一个固定的位置。导入后不要移动或删除，否则 Figma 找不到插件。"), *_install(p)[1:]]
     lines = "\n".join(f"{n}. {t}：{d}" for n, (t, d) in enumerate(steps, 1))
-    return (f"{p['name']}{ver}（{p['nav']}）\n\n安装（需要 Figma 桌面版）\n{lines}\n\n{p['readme_extra']}\n\n"
+    alias = f"（{p['nav']}）" if p["nav"] != p["name"] else ""
+    return (f"{p['name']}{ver}{alias}\n\n安装（需要 Figma 桌面版）\n{lines}\n\n{p['readme_extra']}\n\n"
             f"更多说明：https://rako.im/{p['url']}\n")
 
 
