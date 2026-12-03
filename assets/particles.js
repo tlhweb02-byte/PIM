@@ -596,7 +596,9 @@
     // 粒子位置：桌面端在文案对面；窄屏（与 home.css 的断点一致）在文案下方居中并变淡
     const narrow = W <= 768;
     const spot = (i) => (narrow ? W * 0.5 : leftSide(i) ? W * 0.3 : W * 0.7);
-    const cxA = spot(a), cxB = spot(b), dir = cxA < cxB ? 1 : cxA > cxB ? -1 : 0;
+    // 窄屏两个形态在同一处，没有横穿的路程：改成拉成一股从侧边划一道弧线绕回来（左右交替），和桌面端一样是流过去的
+    const swing = narrow ? (a % 2 ? -1 : 1) : 0;
+    const cxA = spot(a), cxB = spot(b), dir = narrow ? swing : cxA < cxB ? 1 : cxA > cxB ? -1 : 0;
     // 窄屏文案靠上（home.css），粒子放在下半屏偏上，大小也受高度约束（平板竖屏不溢出）
     const cy = narrow ? Hh * 0.64 : Hh * 0.54;
     const scale = narrow ? Math.min(W * 0.38, Hh * 0.24) : Math.min(W * 0.24, Hh * 0.42);
@@ -646,7 +648,8 @@
         gz = (y0 * n + z0 * c) * tight;
         gx += scatter[j] * mid * 0.22; gy += scatter[j + 1] * mid * 0.16; gz += scatter[j + 2] * mid * 0.2;
       }
-      const cx = cxA + (cxB - cxA) * ti;
+      const cx = cxA + (cxB - cxA) * ti + swing * mid * W * 0.24; // 窄屏：弧线向一侧鼓出
+      const cyi = cy - mid * Hh * (narrow ? 0.07 : 0); // 窄屏：途中略微上浮，顺着页面滚动方向
 
       if (reduceMotion) { pos[j] = gx; pos[j + 1] = gy; pos[j + 2] = gz; }
       else { // 弹簧阻尼：平滑游向目标
@@ -660,7 +663,7 @@
       const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
       const y2 = y * cX - z1 * sX, z2 = y * sX + z1 * cX;
       const f = 3.2 / (3.2 - z2);
-      let sx = cx + x1 * scale * f, sy = cy - y2 * scale * f, near = 0;
+      let sx = cx + x1 * scale * f, sy = cyi - y2 * scale * f, near = 0;
 
       if (physics) { // 鼠标排斥，带弹性回位
         if (hover) {
