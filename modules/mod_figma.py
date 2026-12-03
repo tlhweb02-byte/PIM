@@ -55,7 +55,7 @@ PLUGINS = {
         # 介绍页文案（版式见 modules/figma_page.py）；tabs 的第一项是截图状态（ps 是页面自己画的 Photoshop 图层面板）
         "page": {
             "short": "Figma 画板一键导出分层 PSD，文字可以直接改。",
-            "hero": ("把设计稿", "原样搬进", " Photoshop"),
+            "hero": ("把 Figma 设计稿", "原样搬进", " Photoshop"),
             "sub": "一款 Figma 插件：画板一键导出为分层 PSD，文字是能直接改的原生文字图层，交给只用 Photoshop 的同事也不用重做。",
             "canvas": "artboards",
             "tabs": [("select", "选择画板", "select_all"), ("export", "批量导出", "download"), ("ps", "PS 里的效果", "layers")],

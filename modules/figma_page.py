@@ -1,7 +1,7 @@
 """Figma 插件介绍页的版式（/figma、/figma-product）：版式参考 pszhuli.com（用户要求），文案和代码都是自己写的。
 
-从上到下：首屏（大标题里的关键词套 Figma 选框、下载 + 安装步骤两个按钮）→ 深色窗口里的插件真实界面截图，
-下方页签切换（纯 CSS 单选框，不用脚本）→ 左右交替的功能行 → 准备工作 → 渐变横幅 → 适用场景 →
+从上到下：首屏（大标题里的关键词套 Figma 选框、下载 + 安装步骤两个按钮）→ 渐变横幅（痛点）→ 左右交替的功能行 →
+深色窗口里的插件真实界面截图，下方页签切换（纯 CSS 单选框，不用脚本）→ 准备工作 → 适用场景 →
 数字 → 更多能力图标墙 → 安装 → 常见问题 → 收尾下载 → 另一款插件。
 文案在 mod_figma.PLUGINS[...]["page"]；截图是 assets/figma/*.webp（tools/figma_plugin_shots.py 拍的），
 以 data URI 写进一段样式里，同一张图在页面里用多次也只传一份。样式在 assets/figma.css。
@@ -268,12 +268,13 @@ def render(slug, plugins, info, zip_name, zip_data, install_steps):
                 st.html(f'<a class="fg-btn2" href="#fg-install" target="_self">安装步骤 {_icon("arrow_downward")}</a>', width="content")
             st.html(f'<p class="fg-meta">{_esc(ver)}{" · " if ver else ""}{_esc(info["date"])} 更新 · ZIP {size} KB · '
                     f'支持 Figma 桌面版（Windows / macOS）</p>')
-        st.html(_tabs(slug, page))
+        # 第二屏直接讲痛点（用户要求）：渐变横幅提到功能行前面，插件窗口演示放到功能行后面
+        st.html(_banner(slug, page["banner"]))
         for i, row in enumerate(page["rows"]):
             st.html(_row(i, row))
+        st.html(_h2("看看实际操作", "点下面的页签切换步骤") + _tabs(slug, page))
         if p.get("prepare"):
             st.html(_prepare(p["prepare"]))
-        st.html(_banner(slug, page["banner"]))
         st.html(_scenes(page["scenes"]))
         stats = [(size if n == "{zip}" else n, u, t, d) for n, u, t, d in page["stats"]]
         st.html(_stats(page["stats_title"], stats))

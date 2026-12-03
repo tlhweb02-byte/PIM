@@ -60,7 +60,7 @@ html[data-theme="dark"] {
 .fg-meta { margin: 0; font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* ---------- 窗口截图 + 页签（单选框切换） ---------- */
-.fg-tabs { margin: -1rem auto 0; padding: 0 clamp(0rem, 3vw, 2.5rem); position: relative; }
+.fg-tabs { margin: 0 auto; padding: 0 clamp(0rem, 3vw, 2.5rem); position: relative; }
 .fg-tab-r { position: absolute; opacity: 0; pointer-events: none; }
 .fg-win { border-radius: 18px; overflow: hidden; background: var(--fg-win); border: 1px solid var(--fg-win-line); box-shadow: var(--fg-shadow); }
 .fg-win-bar { display: flex; align-items: center; gap: 0.45rem; height: 2.4rem; padding: 0 0.9rem; background: var(--fg-win-2);
