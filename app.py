@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, users_sheet
+from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, users_sheet, site_footer
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 from modules.baozun_dam import tools as mod_dam_tools
@@ -78,3 +78,4 @@ create = [dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下�
 plugins = [figma_psd, figma_product]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（同环境检测）
 more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
 st.navigation({"": main, ":material/radar: 环境检测": checks, ":material/photo_library: 浣客生图": create, ":material/extension: Figma 插件": plugins, "更多": more}, position="top").run()
+site_footer.render()  # 全站页脚：每个页面底部（modules/site_footer.py）

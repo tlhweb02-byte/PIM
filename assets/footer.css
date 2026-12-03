@@ -1,0 +1,32 @@
+/* 全站页脚（modules/site_footer.py）：浅色、深色模式都是黑底白字，颜色在下面的变量里，规则里不写死。
+   注意：本文件（包括注释）不能出现尖括号标签，否则 st.html 会丢掉整段样式。 */
+:root { --sf-bg: #000000; --sf-head: #FFFFFF; --sf-text: #D4D4D8; --sf-muted: #8A8A94; --sf-line: rgba(255, 255, 255, 0.1); --sf-hover: #FFFFFF; }
+
+/* 有页脚的页面去掉正文底部留白，页脚贴到底 */
+[data-testid="stMainBlockContainer"]:has(.sf) { padding-bottom: 0 !important; }
+[data-testid="stElementContainer"]:has(> * .sf), [data-testid="stElementContainer"]:has(.sf) { margin-top: clamp(4rem, 8vw, 6rem); }
+
+/* 撑满正文区宽度：抵消 Streamlit 正文区的左右留白（窄于 864px 是 1rem，否则 5rem，升级 Streamlit 后要核对）。
+   不用 100vw：它含滚动条，会横向多出一截 */
+.sf { position: relative; z-index: 2; width: calc(100% + 2rem); margin-left: -1rem; background: var(--sf-bg); color: var(--sf-text);
+  border-top: 1px solid var(--sf-line); }
+.sf-in { display: flex; justify-content: space-between; gap: 3rem; max-width: 1200px; margin: 0 auto; padding: 3.5rem 1.5rem 4rem; }
+.sf-cols { display: flex; flex-wrap: wrap; gap: 2.5rem clamp(2rem, 5vw, 4.5rem); }
+.sf h4 { margin: 0 0 1.6rem !important; padding: 0 !important; color: var(--sf-head) !important; font-size: 0.95rem !important; font-weight: 700 !important; }
+.sf ul { list-style: none; margin: 0 !important; padding: 0 !important; }
+.sf li { margin: 0 0 0.9rem !important; padding: 0 !important; font-size: 0.9rem; line-height: 1.4; }
+.sf a { color: var(--sf-text) !important; text-decoration: none !important; transition: color 0.2s ease; }
+.sf a:hover, .sf a:focus-visible { color: var(--sf-hover) !important; text-decoration: underline !important; text-underline-offset: 3px; }
+.sf-brand { flex: none; min-width: 220px; }
+/* Logo 是黑色图片，反白；hue-rotate 保住「.im」的蓝灰色（同导航里的 Logo） */
+.sf-brand img { display: block; height: 32px; width: auto; margin-bottom: 1.4rem; filter: invert(1) hue-rotate(180deg); }
+.sf-brand p { margin: 0 0 0.45rem; font-size: 0.82rem; color: var(--sf-muted); }
+
+@media (min-width: 864px) { .sf { width: calc(100% + 10rem); margin-left: -5rem; } }
+@media (max-width: 900px) {
+  .sf-in { flex-direction: column; gap: 2.5rem; padding: 3rem 1.5rem 3.5rem; }
+  .sf-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 1.5rem; }
+  .sf h4 { margin-bottom: 1rem !important; }
+  .sf-col:last-child { grid-column: 1 / -1; }
+  .sf-col:last-child a { white-space: nowrap; }
+}
