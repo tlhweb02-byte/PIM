@@ -149,6 +149,10 @@
   - **浣客·妙笔排图原版界面预填了用户的 Google 表格 ID 和 API Key，本仓库是公开的**：入库前由同步脚本、打包时再由 `scrub()` 清空这两个输入框（用户选择清空，使用的人填自己的）。不要把原版 `ui.html` 直接放进来，`test_figma` 会检查。
   - 插件更新后：`sudo -u tlhweb .venv/bin/python tools/sync_figma_plugins.py figma2psd`（公开仓库）；私有仓库要临时给只读令牌，从标准输入传进环境变量，不要写进文件或命令行：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py product-image`。然后跑 `test_figma` → `systemctl restart pim` → 提交。
   - 插件名以 manifest.json 的 `name` 为准（Figma 菜单里显示的名字、压缩包文件夹名），作者改名后要同步改 `PLUGINS` 的 `name` / `nav` 和 `use` 里的菜单路径；导航、首页的标题都取自 `nav`（首页 `mod_home.SECTIONS` 按标题取页，要一起改）。版本号从各插件 ui.html 里的 `vX.Y.Z` 读。
+  - **介绍页版式参考 pszhuli.com（用户要求，2026-12-03）**，代码和文案自己写，`modules/figma_page.py` + `assets/figma.css`：首屏大标题关键词套 Figma 选框、黑色「免费下载」+「安装步骤」两个按钮 → 深色窗口里的插件真实界面，下方三个页签（纯 CSS 单选框切换，不用脚本，样式只写了 0～2 三个）→ 左右交替的功能行（浅灰卡片列表，悬停展开说明）→ 渐变横幅 → 场景 → 数字 → 更多能力图标墙 → 安装 → 常见问题 → 收尾下载 → 另一款插件。文案在 `PLUGINS[...]["page"]`。
+  - 不放用户评价（没有真实评价，不编）；「数字」只写插件本身的事实（倍率、列数等），不写效率提升之类没有出处的数据。
+  - 插件界面截图在 `assets/figma/*.webp`，由 `tools/figma_plugin_shots.py` 用无头 Chromium 打开插件自己的 ui.html、喂虚构示例数据、按 Figma 深色主题拍下（服务器上没有 Chromium，在本机拍好再传）；插件界面改版后重拍。截图以 data URI 写进一段样式，同一张图页面里用多次只传一份。示意图（PS 图层面板、表格、商品卡等）是 HTML/CSS 画的。
+  - 本页专用颜色在 `figma.css` 顶部浅色 / 深色两段变量里，规则里不写死颜色；图标用 Streamlit 自带的 Material Symbols Rounded 字体（`fg-ms`，写图标名）。
   - 测试：`test_figma`（离线）。
 - `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，有自己的深浅切换（见下）。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里）。
   - 内容来自 Figma「2026年度作品集」，文案逐字照搬。标题和手写签名是从 Figma 导出的 SVG 轮廓（原字体没有网页授权，不要换成字体文件），图片按图层导出成 WebP；只取画板里看得见的部分（图层里有超出画板的旧内容）。

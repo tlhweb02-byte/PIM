@@ -35,14 +35,6 @@ PLUGINS = {
         "files": [("manifest.json", "manifest.json"), ("code.js", "code.js"), ("ui.html", "ui.html"),
                   ("update-text-layers.jsx", "photoshop-scripts/update-text-layers.jsx")],
         "repo_files": ["manifest.json", "code.js", "ui.html", "photoshop-scripts/update-text-layers.jsx"],
-        "features": [
-            ("文字可以直接改", "Figma 文字导出为 Photoshop 原生文字图层，双击就能改字；字体、字号、行距、字距和一段里的多种样式都保留。"),
-            ("位置对得上", "文字基线在 Figma 里实测后写入，Photoshop 更新文字图层后与设计稿位置一致。"),
-            ("图层结构完整", "画板、组、组件实例、插槽展开为 PS 图层组；容器底色、裁剪内容、蒙版、细分割线都会带上。"),
-            ("一次导出多个画板", "同时选中多个画板，每个画板各导出一个 PSD；可打包成一个 ZIP 下载，中途可以取消。"),
-            ("按需合并成一张图", "组或画板的名字以「-合并」结尾，导出时整组拍平成一张位图，图层名自动去掉后缀。"),
-            ("倍率导出不变形", "支持 1x / 2x / 3x；PSD 里的字号与 Figma 的 px 数值一致；倍率、图层结构等设置下次打开自动沿用。"),
-        ],
         "prepare": [],
         "use": "选中要导出的画板，菜单 → Plugins → Development → 浣客·图层搬家，选好倍率和图层结构，点「导出画板」（Ctrl / ⌘ + Enter）。",
         "faq": [
@@ -60,6 +52,40 @@ PLUGINS = {
              "组件实例插槽里再嵌套的图层，Figma 插件接口有时读不对，插件会把那一层容器整体导成一张图，保证内容不丢。"
              "导出后点「下载诊断日志」可以看到插件实际读到的图层。"),
         ],
+        # 介绍页文案（版式见 modules/figma_page.py）；tabs 的第一项是截图状态（ps 是页面自己画的 Photoshop 图层面板）
+        "page": {
+            "short": "Figma 画板一键导出分层 PSD，文字可以直接改。",
+            "hero": ("把设计稿", "原样搬进", " Photoshop"),
+            "sub": "一款 Figma 插件：画板一键导出为分层 PSD，文字是能直接改的原生文字图层，交给只用 Photoshop 的同事也不用重做。",
+            "canvas": "artboards",
+            "tabs": [("select", "选择画板", "select_all"), ("export", "批量导出", "download"), ("ps", "PS 里的效果", "layers")],
+            "rows": [
+                {"title": ("文字图层", "双击就能改"), "visual": "text", "items": [
+                    ("原生文字图层", "导出的是 Photoshop 自己的文字图层，不是拍平的图片，双击就能改字。"),
+                    ("位置对得上", "文字基线在 Figma 里实测后写入，Photoshop 更新文字图层后与设计稿对齐。"),
+                    ("样式一个不丢", "字体、字号、行距、字距，以及同一段里的多种样式都会保留。")]},
+                {"title": ("图层结构", "原样保留"), "visual": "tree", "items": [
+                    ("组和组件展开", "画板、组、组件实例、插槽展开为 PS 图层组，层级和名字不变。"),
+                    ("裁剪和蒙版", "「裁剪内容」和蒙版转成图层蒙版；容器的底色、描边单独成层。"),
+                    ("「-合并」整组拍平", "名字以「-合并」结尾的组导出成一张图，复杂插画不会拆得太碎。")]},
+                {"title": ("一次导出", "整批画板"), "visual": "files", "items": [
+                    ("每个画板一个 PSD", "同时选中多个画板，逐个生成，画板再多也不会占满内存。"),
+                    ("打包 ZIP，随时取消", "打开「打包为 ZIP」一次下载全部；批量导出中途可以取消。"),
+                    ("1x / 2x / 3x 倍率", "PSD 字号与 Figma 的 px 数值一致，放大导出文字比例不变。")]},
+            ],
+            "banner": {"title": ("交接不用再重做", "设计稿直接给 PS 用"), "shot": "export",
+                       "sub": "运营、外包、只用 Photoshop 的同事拿到的是分好层、能改字的 PSD，不是一张拍平的图。"},
+            "scenes": [("电商主图", "MAIN IMAGE"), ("详情页", "DETAIL PAGE"), ("活动海报", "POSTER"),
+                       ("店铺首页", "HOMEPAGE"), ("社媒图文", "SOCIAL POST"), ("界面设计", "UI DESIGN")],
+            "stats_title": "省下的，都是重复劳动",
+            "stats": [("0", "px", "文字位置偏差", "基线在 Figma 里实测，作者用真实画板逐段校准"),
+                      ("3", "种", "导出倍率", "1x 原始、2x 高清、3x 超清，文字比例不变"),
+                      ("{zip}", "KB", "安装包大小", "在 Figma 里本地运行，设计稿不上传")],
+            "more": {"title": ("还有这些", "贴心细节"), "sub": "导出之外的小事，插件也替你想到了。", "items": [
+                ("tune", "设置自动记忆"), ("keyboard", "快捷键导出"), ("bug_report", "诊断日志"),
+                ("auto_fix_high", "PS 批量更新"), ("contrast", "跟随深浅主题"), ("playlist_remove", "失败不中断整批")]},
+            "cta": "把时间留给设计本身",
+        },
         "readme_extra": "Photoshop 打开时提示「更新文字图层」是正常的，点「更新」即可；批量更新可运行 photoshop-scripts/update-text-layers.jsx。",
     },
     "product-image": {
@@ -75,14 +101,6 @@ PLUGINS = {
                   ("CHANGELOG.md", "更新日志.md")],
         "repo_files": ["manifest.json", "dist/code.js", "dist/ui.html", "CHANGELOG.md"],
         "scrub": ["ui.html"],
-        "features": [
-            ("表格直接取数", "填入 Google 表格 ID 和 API Key，读取 Products（没有就读 Sheet1）工作表，按表头名认列，列的顺序可以随意。"),
-            ("自动切换变体", "按「组件示例」列，把商品卡切换成组件集里对应的变体。"),
-            ("文案自动填写", "名字为 #中文名称、#到手价、#原价、#卖点、#立省价 的文字图层自动替换；立省价按原价减到手价算，可选加 ￥ 符号。"),
-            ("商品图自动替换", "按「商品图」列的图片地址下载，填进名为 #商品图 的图层，透明底保留，最长边压到 1000px。"),
-            ("整面排墙批量填", "选中「跑价格」组，里面所有「新的商品卡」按自动布局顺序（自由布局按上到下、左到右）逐个填入表格各行；只改价格时用「只跑价格/文案」，保留现有产品图。"),
-            ("单个商品修改", "列表里搜索、点选一个商品（支持 ↑ ↓ 键切换），点「应用到选中元素」，只改选中的那张商品卡。"),
-        ],
         "prepare": [
             ("Google 表格", "工作表命名为 Products（或保留 Sheet1），第一行是表头：style（或 SKU）、名称、中文名称、组件示例、到手价、原价、商品图、卖点。"
                            "表格要设为「知道链接的任何人可查看」，否则读取会报 403。"),
@@ -103,6 +121,39 @@ PLUGINS = {
             ("每次都要重新填 API Key？",
              "网站提供的版本不带任何预填的表格 ID 和 API Key，每次打开插件填一次自己的即可。"),
         ],
+        "page": {
+            "short": "Google 表格驱动，整面商品卡自动排好。",
+            "hero": ("让商品卡", "自动排好", "的 Figma 插件"),
+            "sub": "从 Google 表格读取商品信息，自动切换变体、填价格文案、换商品图，整面排墙一次跑完。",
+            "canvas": "cards",
+            "tabs": [("data", "连接表格", "table"), ("batch", "批量排图", "grid_view"), ("list", "单个应用", "ads_click")],
+            "rows": [
+                {"title": ("表格一改", "商品卡跟着变"), "visual": "sheet", "items": [
+                    ("按表头认列", "读取 Products（或 Sheet1）工作表，按表头名认列，列的顺序随意。"),
+                    ("文案自动填写", "#中文名称、#到手价、#原价、#卖点 这些文字图层自动替换。"),
+                    ("立省价自动算", "#立省价 按原价减到手价算出；价格可以选择加 ￥ 符号。")]},
+                {"title": ("整面排墙", "一次跑完"), "visual": "wall", "items": [
+                    ("按顺序逐个填", "选中「跑价格」组，自动布局按子项顺序、自由布局按上到下左到右，依次填入表格各行。"),
+                    ("只跑价格/文案", "只改价格时用这个模式：切换变体、更新文案，保留现有产品图。"),
+                    ("进度一目了然", "处理时显示「第 N / 总数」进度；出错会说明原因和下一步怎么做。")]},
+                {"title": ("变体和商品图", "自动换好"), "visual": "variant", "items": [
+                    ("自动切换变体", "按「组件示例」列，把商品卡切换成组件集里对应的变体。"),
+                    ("商品图自动替换", "下载「商品图」列的图片填进 #商品图 图层，透明底保留。"),
+                    ("切换变体不丢图", "切换变体前先记下当前产品图，切完再放回去。")]},
+            ],
+            "banner": {"title": ("大促改价", "不用一张张改"), "shot": "batch",
+                       "sub": "在表格里改好价格，回到 Figma 点一下，整面商品卡的价格和文案就都更新了。"},
+            "scenes": [("大促排墙", "PRODUCT WALL"), ("日常改价", "PRICE UPDATE"), ("新品上架", "NEW ARRIVALS"),
+                       ("活动会场", "CAMPAIGN"), ("详情页推荐", "RECOMMEND"), ("直播清单", "LIVE LIST")],
+            "stats_title": "省下的，都是重复劳动",
+            "stats": [("8", "列", "表头自动识别", "style、名称、中文名称、组件示例、价格、商品图、卖点"),
+                      ("5", "种", "文字图层自动填写", "#中文名称、#到手价、#原价、#卖点、#立省价"),
+                      ("2", "种", "批量模式", "全部处理，或只跑价格和文案")],
+            "more": {"title": ("还有这些", "贴心细节"), "sub": "批量之外，日常改单个商品也顺手。", "items": [
+                ("search", "商品搜索"), ("keyboard", "↑ ↓ 键切换"), ("hourglass_top", "处理进度条"),
+                ("currency_yuan", "价格加 ￥"), ("contrast", "跟随深浅主题"), ("help", "出错说明原因")]},
+            "cta": "把时间留给设计本身",
+        },
         "readme_extra": "使用前请准备好 Google 表格（设为知道链接的任何人可查看）和开通了 Google Sheets API 的 API Key，详见网页说明。",
     },
 }
@@ -125,7 +176,7 @@ def plugin_info(slug):
 
 def _install(p):
     return [
-        ("下载解压", "点上方按钮下载 ZIP，解压到一个固定的位置。导入后不要移动或删除这个文件夹，否则 Figma 找不到插件。"),
+        ("下载解压", "点页面上的「免费下载」，解压到一个固定的位置。导入后不要移动或删除这个文件夹，否则 Figma 找不到插件。"),
         ("导入插件", "打开 Figma 桌面版，任意设计文件里点左上角菜单 → Plugins → Development → Import plugin from manifest…"),
         ("选择清单", f"选中解压出来的「{p['name']}」文件夹里的 manifest.json，导入完成。"),
         ("开始使用", p["use"]),
@@ -164,48 +215,11 @@ def _stamp(slug):
     return tuple((PLUGINS_DIR / slug / f).stat().st_mtime_ns for f in files)
 
 
-def _section(num, title):
-    st.html(f'<div class="fg-step"><span class="fg-num">{num:02d}</span><span>{_esc(title)}</span></div>')
-
-
 def render(slug):
+    from modules import figma_page  # 版式单独一个文件
     p, info = PLUGINS[slug], plugin_info(slug)
-    st.html(ASSETS / "figma.css")
     name, data = build_zip(slug, _stamp(slug))
-
-    with st.container(key="fg-hero"):
-        st.html('<div class="fg-eyebrow">Figma 插件</div>')
-        st.title(p["nav"], anchor=False)
-        st.html(f'<p class="fg-lead">{p["lead"]}</p>')
-        st.download_button(f"下载 {p['nav']}", data, file_name=name, mime="application/zip",
-                           type="primary", icon=":material/download:", key="fg-download")
-        ver = f"v{_esc(info['version'])} · " if info.get("version") else ""
-        st.html(f'<p class="fg-meta">{ver}更新于 {_esc(info["date"])} · ZIP {len(data) / 1024:.0f} KB · 免费 · {_esc(p["needs"])}</p>')
-
-    n = 1
-    _section(n, "能做什么")
-    st.html('<div class="fg-grid">' + "".join(
-        f"<div><b>{_esc(t)}</b><p>{_esc(d)}</p></div>" for t, d in p["features"]) + "</div>")
-    if p["prepare"]:
-        n += 1
-        _section(n, "准备工作")
-        st.html('<div class="fg-prep">' + "".join(
-            f"<div><b>{_esc(t)}</b><p>{_esc(d)}</p></div>" for t, d in p["prepare"]) + "</div>")
-    n += 1
-    _section(n, "安装")
-    st.html('<div class="fg-flow">' + "".join(
-        f"<div><i>{i}</i><b>{_esc(t)}</b><p>{_esc(d)}</p></div>" for i, (t, d) in enumerate(_install(p), 1)) + "</div>")
-    n += 1
-    _section(n, "常见问题")
-    with st.container(key="fg-faq"):
-        for q, a in p["faq"]:
-            with st.expander(q):
-                st.write(a)
-
-    src = (f'源码：<a href="https://github.com/{p["repo"]}" target="_blank" rel="noopener noreferrer">GitHub</a>'
-           f'（当前版本对应提交 {_esc(info["commit"][:7])}）。' if p["public"] else "")
-    others = " · ".join(f'<a href="/{o["url"]}" target="_self">{_esc(o["nav"])}</a>' for s, o in PLUGINS.items() if s != slug)
-    st.html(f'<p class="fg-note">{src}插件在 Figma 里本地运行，设计稿不会上传到本站。另一个插件：{others}</p>')
+    figma_page.render(slug, PLUGINS, info, name, data, _install(p))
 
 
 def render_psd():

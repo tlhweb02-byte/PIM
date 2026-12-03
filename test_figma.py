@@ -90,6 +90,28 @@ class ScrubTests(unittest.TestCase):
         self.assertNotIn(b"AIza", out)
 
 
+class PageAssetTests(unittest.TestCase):
+    """介绍页用到的截图都在；样式里不能有尖括号标签（否则 st.html 丢掉整段样式）"""
+
+    def test_shots_exist(self):
+        from modules import figma_page
+        for slug, p in mod_figma.PLUGINS.items():
+            for n in figma_page.shot_names(slug, p["page"]):
+                with self.subTest(shot=n):
+                    self.assertTrue((figma_page.SHOTS / f"{n}.webp").is_file())
+
+    def test_css_has_no_tags(self):
+        self.assertNotIn("<", (mod_figma.ASSETS / "figma.css").read_text(encoding="utf-8"))
+
+    def test_page_copy_complete(self):
+        for slug, p in mod_figma.PLUGINS.items():
+            pg = p["page"]
+            with self.subTest(slug=slug):
+                self.assertEqual(len(pg["tabs"]), 3)  # 页签样式只写了 0～2 三个
+                self.assertEqual(len(pg["hero"]), 3)
+                self.assertTrue(all(r["visual"] in __import__("modules.figma_page", fromlist=["x"]).VISUALS for r in pg["rows"]))
+
+
 class PageTests(unittest.TestCase):
     def test_pages_render_with_download(self):
         for fn, slug in (("render_psd", "figma2psd"), ("render_product", "product-image")):
@@ -101,6 +123,9 @@ class PageTests(unittest.TestCase):
                 self.assertEqual(len(app.expander), len(p["faq"]))
                 body = "".join(h.proto.body for h in app.get("html"))
                 self.assertIn("Import plugin from manifest", body)
+                for part in p["page"]["hero"] + (p["page"]["cta"],):
+                    self.assertIn(part.strip(), body)
+                self.assertEqual(len([b for b in app.get("download_button")]), 2)
                 self.assertEqual("github.com/" in body, p["public"])  # 私有仓库不放源码链接
 
 

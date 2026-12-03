@@ -1,0 +1,150 @@
+"""给 Figma 插件介绍页拍插件界面截图：用无头 Chromium 打开插件自己的 ui.html，喂示例数据，截成 WebP。
+
+用法（需要本机有 chromium 或 google-chrome，服务器上没有就在别的机器上跑，再把图片拷回）：
+  python3 tools/figma_plugin_shots.py [--root /opt/pim]
+输出到 assets/figma/<插件>-<状态>.webp，介绍页（modules/mod_figma.py）引用这些文件。
+插件界面改版后重新跑一遍即可。示例数据是虚构的，不含任何真实表格或密钥。
+截图用 Figma 深色主题（themeColors 注入的 --figma-color-* 变量按 Figma 深色取值）。
+"""
+import argparse
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from PIL import Image
+
+# Figma 深色主题的颜色变量（插件 manifest 开了 themeColors，Figma 会注入这些变量）
+FIGMA_DARK = {
+    "bg": "#2c2c2c", "bg-secondary": "#383838", "bg-hover": "#383838", "bg-pressed": "#444444",
+    "bg-selected": "#394360", "bg-disabled": "#444444", "bg-brand": "#0c8ce9", "bg-brand-hover": "#0a6dc2",
+    "bg-brand-pressed": "#0a5aa3", "bg-brand-tertiary": "#1e3a52", "bg-success-tertiary": "#1d3b2a",
+    "bg-warning-tertiary": "#3d3420", "bg-danger-tertiary": "#4a2622",
+    "text": "#ffffff", "text-secondary": "#b3b3b3", "text-tertiary": "#8c8c8c", "text-disabled": "#6b6b6b",
+    "text-onbrand": "#ffffff", "text-brand": "#7cc4f8", "text-success": "#79d297", "text-warning": "#f7d15f",
+    "text-danger": "#fca397", "border": "#444444", "border-strong": "#5c5c5c", "border-selected": "#0c8ce9",
+    "icon": "#ffffff", "icon-secondary": "#b3b3b3",
+}
+
+
+def _thumb(c1, c2, shape):
+    """示例商品图：渐变底 + 简单图形（SVG data URI），不用真实商品图。"""
+    shapes = {
+        "boot": '<path d="M70 40h40v70c0 10 30 14 50 18 14 3 20 12 20 22v10H60v-40c0-30 10-50 10-80z" fill="#fff" opacity=".92"/>',
+        "bag": '<rect x="55" y="80" width="130" height="100" rx="14" fill="#fff" opacity=".92"/><path d="M90 80c0-30 60-30 60 0" stroke="#fff" stroke-width="10" fill="none"/>',
+        "cup": '<rect x="80" y="50" width="80" height="140" rx="16" fill="#fff" opacity=".92"/><rect x="74" y="40" width="92" height="22" rx="8" fill="#fff"/>',
+        "shoe": '<path d="M40 150c0-24 20-40 50-40l40-30c20 20 50 40 80 44 10 2 20 10 20 26v10H40z" fill="#fff" opacity=".92"/>',
+        "glass": '<circle cx="85" cy="120" r="34" fill="#fff" opacity=".92"/><circle cx="160" cy="120" r="34" fill="#fff" opacity=".92"/><rect x="110" y="112" width="25" height="8" fill="#fff"/>',
+        "shirt": '<path d="M80 50l40 14 40-14 40 30-20 30-16-10v100H76V100l-16 10-20-30z" fill="#fff" opacity=".92"/>',
+    }
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+           f'<stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient></defs>'
+           f'<rect width="240" height="240" fill="url(#g)"/>{shapes[shape]}</svg>')
+    from urllib.parse import quote
+    return "data:image/svg+xml;charset=utf-8," + quote(svg)
+
+
+PRODUCTS = [
+    ("A1001", "冬季羊毛短靴 经典款", "羊毛短靴", "单图款", "599", "899", "双面羊毛，轻暖防滑", ("#f6a35c", "#e8613c", "boot")),
+    ("A1002", "城市通勤托特包 大容量", "通勤托特包", "单图款", "359", "499", "可放 14 寸电脑", ("#7c9cf5", "#5160e0", "bag")),
+    ("A1003", "保温随行杯 500ml", "保温随行杯", "双图款", "129", "199", "12 小时保温", ("#57c7b2", "#2f8f86", "cup")),
+    ("A1004", "轻量缓震跑鞋 男女同款", "缓震跑鞋", "单图款", "469", "699", "回弹中底，轻至 230g", ("#f08fb2", "#c0507e", "shoe")),
+    ("A1005", "复古圆框墨镜 偏光", "圆框墨镜", "双图款", "199", "299", "UV400 偏光镜片", ("#c9a86a", "#8d6b33", "glass")),
+    ("A1006", "纯棉宽松短袖 基础款", "纯棉短袖", "单图款", "89", "129", "240g 重磅纯棉", ("#9aa5b8", "#5d6880", "shirt")),
+    ("A1007", "户外防晒衣 UPF50+", "防晒衣", "双图款", "259", "399", "冰感面料，可收纳", ("#7fd0f0", "#3a8fc7", "shirt")),
+    ("A1008", "运动双肩包 25L", "运动双肩包", "单图款", "299", "459", "独立鞋仓，防泼水", ("#a98bf0", "#6d4fd1", "bag")),
+]
+
+
+def _products():
+    return [{"id": s, "variant": s, "name": n, "fullName": f, "componentInstance": c, "price": p, "originalPrice": o,
+             "sellingPoint": sp, "imageUrl": _thumb(*img)} for s, f, n, c, p, o, sp, img in PRODUCTS]
+
+
+ARTBOARDS = [
+    {"id": "1:2", "name": "主图 · 夏季上新", "width": 800, "height": 800},
+    {"id": "1:3", "name": "详情页 · 首屏", "width": 750, "height": 1200},
+    {"id": "1:4", "name": "活动海报 · 618", "width": 1080, "height": 1920},
+    {"id": "1:5", "name": "店铺首页 Banner", "width": 1920, "height": 600},
+]
+
+# 每个截图：(插件, 状态名, 窗口高度, 注入脚本)；脚本在插件自己的脚本之后运行
+POST = "const send = (m) => window.postMessage({ pluginMessage: m }, '*');\n"
+SHOTS = [
+    ("figma2psd", "select", 640, POST + f"""
+send({{ type: 'settings', settings: {{ scale: '2', mode: 'keep', zip: true }} }});
+send({{ type: 'selection-changed', hasSelection: true, artboards: {json.dumps(ARTBOARDS, ensure_ascii=False)} }});
+setTimeout(() => {{ if (typeof refreshUI === 'function') refreshUI(); }}, 100);
+"""),
+    ("figma2psd", "export", 640, POST + f"""
+send({{ type: 'settings', settings: {{ scale: '2', mode: 'keep', zip: true }} }});
+send({{ type: 'selection-changed', hasSelection: true, artboards: {json.dumps(ARTBOARDS, ensure_ascii=False)} }});
+setTimeout(() => {{
+  document.getElementById('export-btn').click();
+  setTimeout(() => send({{ type: 'progress', current: 31, total: 48, layerName: '#到手价' }}), 50);
+}}, 100);
+"""),
+    ("product-image", "data", 680, POST + """
+document.getElementById('settings').open = true;
+document.getElementById('spreadsheet-id').value = '1aBcDeFgHiJkLmNoPqRsTuVwXyZ-示例表格';
+document.getElementById('api-key').value = '••••••••••••••••••••••••';
+document.getElementById('spreadsheet-id').dispatchEvent(new Event('input'));
+document.getElementById('api-key').dispatchEvent(new Event('input'));
+send({ type: 'ready', version: '' });
+"""),
+    ("product-image", "list", 680, POST + f"""
+send({{ type: 'data-loaded', products: {json.dumps(_products(), ensure_ascii=False)} }});
+setTimeout(() => {{
+  const first = document.querySelector('#product-list [role=option], #product-list li, #product-list > *');
+  if (first) first.click();
+  // 只留商品列表和商品详情两块（数据源、批量处理先藏起来）
+  ['sec-data', 'sec-batch'].forEach((id) => {{ const s = document.getElementById(id); const box = s && s.closest('section, .card'); if (box) box.style.display = 'none'; }});
+  const st = document.getElementById('status'); if (st) st.style.display = 'none';
+  // 示例图是 data URI，详情里显示的「图片：」地址换成短的示例网址
+  setTimeout(() => {{ document.querySelectorAll('#detail *').forEach((n) => {{
+    if (n.childElementCount === 0 && /^图片[：:]/.test(n.textContent)) n.textContent = '图片：https://img.example.com/A1001.jpg';
+  }}); }}, 50);
+}}, 100);
+"""),
+    ("product-image", "batch", 680, POST + f"""
+send({{ type: 'data-loaded', products: {json.dumps(_products(), ensure_ascii=False)} }});
+setTimeout(() => {{
+  document.getElementById('process-all').click();
+  setTimeout(() => send({{ type: 'progress', current: 5, total: 8 }}), 50);
+}}, 100);
+"""),
+]
+
+
+def _chrome():
+    for name in ("chromium", "chromium-browser", "google-chrome"):
+        if shutil.which(name):
+            return shutil.which(name)
+    raise SystemExit("找不到 chromium / google-chrome")
+
+
+def shoot(root: Path, scale=2):
+    out = root / "assets" / "figma"
+    out.mkdir(parents=True, exist_ok=True)
+    theme = ":root{" + "".join(f"--figma-color-{k}:{v};" for k, v in FIGMA_DARK.items()) + "}html,body{overflow:hidden}"
+    with tempfile.TemporaryDirectory() as tmp:
+        for slug, state, height, script in SHOTS:
+            ui = (root / "figma_plugins" / slug / "ui.html").read_text(encoding="utf-8")
+            ui = ui.replace("<html", '<html class="figma-dark"', 1).replace("</head>", f"<style>{theme}</style></head>", 1)
+            ui = ui.replace("</body>", f"<script>{script}</script></body>", 1)
+            page, png = Path(tmp) / f"{slug}-{state}.html", Path(tmp) / f"{slug}-{state}.png"
+            page.write_text(ui, encoding="utf-8")
+            subprocess.run([_chrome(), "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
+                            f"--force-device-scale-factor={scale}", f"--window-size=420,{height}",
+                            "--virtual-time-budget=4000", f"--screenshot={png}", page.as_uri()],
+                           check=True, capture_output=True, timeout=120)
+            dest = out / f"{slug}-{state}.webp"
+            Image.open(png).convert("RGB").save(dest, "WEBP", quality=82, method=6)
+            print(dest.relative_to(root), f"{dest.stat().st_size // 1024} KB")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
+    shoot(Path(ap.parse_args().root))
