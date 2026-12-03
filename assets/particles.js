@@ -593,12 +593,13 @@
     rotY += (ty - rotY) * (reduceMotion ? 1 : 0.05);
     const cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY);
 
-    // 粒子位置：桌面端在文案对面；窄屏（与 home.css 的断点一致）居中偏下并变淡
+    // 粒子位置：桌面端在文案对面；窄屏（与 home.css 的断点一致）在文案下方居中并变淡
     const narrow = W <= 768;
     const spot = (i) => (narrow ? W * 0.5 : leftSide(i) ? W * 0.3 : W * 0.7);
     const cxA = spot(a), cxB = spot(b), dir = cxA < cxB ? 1 : cxA > cxB ? -1 : 0;
-    const cy = narrow ? Hh * 0.8 : Hh * 0.54;
-    const scale = narrow ? W * 0.38 : Math.min(W * 0.24, Hh * 0.42);
+    // 窄屏文案靠上（home.css），粒子放在下半屏偏上，大小也受高度约束（平板竖屏不溢出）
+    const cy = narrow ? Hh * 0.64 : Hh * 0.54;
+    const scale = narrow ? Math.min(W * 0.38, Hh * 0.24) : Math.min(W * 0.24, Hh * 0.42);
     const fade = narrow ? 0.6 : 1;
 
     const A = SHAPES[a], B = SHAPES[b], R = 120, R2 = R * R;

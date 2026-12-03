@@ -27,8 +27,9 @@
 [class*="st-key-home-sec-"] [data-testid="stPageLink"] a { padding-left: 0; }
 
 @media (max-width: 768px) {
-  [class*="st-key-home-sec-"] { max-width: 100%; min-height: 100vh; }
-  .st-key-home-sec-0 { min-height: calc(100vh - 5rem); }
+  [class*="st-key-home-sec-"] { max-width: 100%; min-height: 100vh; justify-content: flex-start; padding: 18vh 22px 0 0; }
+  /* 窄屏文案靠上、粒子在下（particles.js 的 cy），不然文案居中、粒子贴底，上半屏空着 */
+  .st-key-home-sec-0 { min-height: calc(100vh - 5rem); padding-top: 7vh; }
 }
 
 /* 第一屏标题里的「AI」：流光文字（用户要求流光异彩、有动效）。mod_home.py 用 :rainbow 把这两个字包成 span，
