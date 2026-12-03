@@ -66,7 +66,7 @@ cv = st.Page("https://rako.im/cv", title="作品集", icon=":material/badge:")
 
 
 def home():
-  mod_home.render_ui({p.title: p for p in (ai, excel, compress, expand, dam, fonts, stats)})
+  mod_home.render_ui({p.title: p for p in (ai, claude, dam, compress, expand, figma_psd, excel, fonts, stats)})
 
 
 account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")

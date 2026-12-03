@@ -14,10 +14,10 @@
 .st-key-home-sec-0 { min-height: calc(100vh - 7rem); }
 @media (min-width: 769px) {
   [class*="st-key-home-sec-"] { --home-from: -1; translate: calc(var(--home-from) * (1 - var(--home-show, 1)) * min(28px, 1.5vw)) 0; }
-  :is(.st-key-home-sec-1, .st-key-home-sec-3, .st-key-home-sec-5, .st-key-home-sec-7) { --home-from: 1; margin-left: auto; }
+  :is(.st-key-home-sec-1, .st-key-home-sec-3, .st-key-home-sec-5, .st-key-home-sec-7, .st-key-home-sec-9) { --home-from: 1; margin-left: auto; }
 }
 /* 窄窗口：右侧文案让开章节圆点 */
-@media (min-width: 769px) and (max-width: 1024px) { :is(.st-key-home-sec-1, .st-key-home-sec-3, .st-key-home-sec-5, .st-key-home-sec-7) { margin-right: 28px; } }
+@media (min-width: 769px) and (max-width: 1024px) { :is(.st-key-home-sec-1, .st-key-home-sec-3, .st-key-home-sec-5, .st-key-home-sec-7, .st-key-home-sec-9) { margin-right: 28px; } }
 @media (prefers-reduced-motion: reduce) { [class*="st-key-home-sec-"] { translate: none; } }
 .st-key-home-sec-1 h1 { font-size: clamp(2.6rem, 5vw, 4.25rem) !important; letter-spacing: -0.035em; line-height: 1.05; }
 [class*="st-key-home-sec-"] h2 { font-size: clamp(1.9rem, 3.2vw, 2.75rem) !important; letter-spacing: -0.03em; }

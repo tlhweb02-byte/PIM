@@ -271,7 +271,8 @@ class SiteTests(Base):
     with mock.patch.object(dam_app, "get_dam_api") as warm:
       at = AppTest.from_string(script).run(timeout=30)
     self.assertEqual(len(at.exception), 0)
-    self.assertEqual(len(at.header), 7)
+    from modules import mod_home
+    self.assertEqual(len(at.header), len(mod_home.SECTIONS))  # 首页每个工具章节一个标题（网站标题屏是 h1，不算）
     self.assertFalse(at.text_input)
     warm.assert_not_called()  # 访客打开首页不预热宝尊
 

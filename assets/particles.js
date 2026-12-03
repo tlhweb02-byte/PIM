@@ -174,14 +174,80 @@
     return pts;
   }
 
-  // 顺序与首页章节一致（modules/mod_home.py 的 SECTIONS，第二个是网站标题屏的浣熊 Logo）
-  const POINTS = [chat(), raccoon(), grid(), sphere(), ring(), photo(), glyphs(), bars()].map(shuffle);
+  function radar() { // 环境检测：雷达盘（三圈刻度 + 十字线 + 扫描扇面 + 回波亮点）；第 4 个值为 1 的是扫描扇面，会一直转
+    const pts = [], RING = [0.33, 0.62, 0.92], BLIP = [[0.5, 0.28], [-0.36, 0.55], [-0.6, -0.3], [0.2, -0.7]];
+    for (let i = 0; i < N; i++) {
+      const u = Math.random();
+      let x, y, sw = 0;
+      if (u < 0.3) { // 刻度圈：按周长分配
+        const R = RING[Math.random() < 0.18 ? 0 : Math.random() < 0.4 ? 1 : 2] + rand(-0.008, 0.008), a = rand(0, Math.PI * 2);
+        x = R * Math.cos(a); y = R * Math.sin(a);
+      } else if (u < 0.36) { // 外圈短刻度
+        const a = ((Math.random() * 72) | 0) / 72 * Math.PI * 2, R = rand(0.94, 1.0);
+        x = R * Math.cos(a); y = R * Math.sin(a);
+      } else if (u < 0.44) { // 十字线
+        const v = rand(-0.92, 0.92), w = rand(-0.005, 0.005);
+        [x, y] = Math.random() < 0.5 ? [v, w] : [w, v];
+      } else if (u < 0.88) { // 扫描扇面：前沿最密，往后渐稀
+        const a = Math.random() < 0.18 ? rand(-0.025, 0) : -1.15 * Math.random() ** 1.7, R = 0.92 * Math.sqrt(Math.random());
+        x = R * Math.cos(a); y = R * Math.sin(a); sw = 1;
+      } else { // 回波亮点和圆心
+        const [bx, by] = u < 0.97 ? BLIP[(Math.random() * BLIP.length) | 0] : [0, 0], k = 0.035 * Math.sqrt(Math.random()), a = rand(0, Math.PI * 2);
+        x = bx + k * Math.cos(a); y = by + k * Math.sin(a);
+      }
+      const r2 = x * x + y * y;
+      pts.push([x * 0.95, y * 0.95, -0.12 * r2 + 0.06 + rand(-0.01, 0.01) + (sw ? 0.015 : 0), sw]);
+    }
+    return pts;
+  }
+
+  function puzzle() { // Figma 插件：拼图块（上、右凸起，左、下凹口），前后两面带厚度
+    const W = 400, H = 400;
+    return sampleMask(W, H, (g) => {
+      g.fillRect(100, 100, 200, 200);
+      g.beginPath(); g.arc(200, 82, 40, 0, Math.PI * 2); g.arc(318, 200, 40, 0, Math.PI * 2); g.fill();
+      g.globalCompositeOperation = "destination-out";
+      g.beginPath(); g.arc(100, 200, 34, 0, Math.PI * 2); g.arc(200, 300, 34, 0, Math.PI * 2); g.fill();
+    }).map(([x, y]) => {
+      const side = Math.random() < 0.78 ? (Math.random() < 0.5 ? 1 : -1) * 0.09 : rand(-0.09, 0.09);
+      return [x * 1.15 - 0.05, y * 1.15 + 0.05, side + rand(-0.006, 0.006)];
+    });
+  }
+
+  function cards() { // 作品集：三张作品卡片扇形叠放，最前一张带图片和文字行
+    const W = 300, H = 400;
+    const card = (content) => sampleMask(W, H, (g) => {
+      g.lineWidth = 12; g.lineJoin = "round";
+      g.beginPath(); g.roundRect(16, 16, 268, 368, 28); g.stroke();
+      g.lineCap = "round"; content(g);
+    });
+    const text = (g, y, w) => { g.lineWidth = 10; g.beginPath(); g.moveTo(60, y); g.lineTo(60 + w, y); g.stroke(); };
+    const back = card((g) => { text(g, 300, 170); text(g, 332, 110); });
+    const mid = card((g) => { g.lineWidth = 9; g.strokeRect(50, 50, 200, 160); text(g, 270, 180); text(g, 304, 120); });
+    const front = card((g) => {
+      g.lineWidth = 9; g.strokeRect(48, 48, 204, 176);
+      g.beginPath(); g.arc(200, 92, 18, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(56, 216); g.lineTo(118, 132); g.lineTo(160, 182); g.lineTo(190, 156); g.lineTo(244, 216); g.closePath(); g.fill();
+      text(g, 276, 180); text(g, 310, 140); text(g, 344, 90);
+    });
+    const nb = Math.round(N * 0.24), nm = Math.round(N * 0.28);
+    const put = (pts, n, ang, dx, dy, z) => pts.slice(0, n).map(([x, y]) => {
+      const c = Math.cos(ang), s = Math.sin(ang);
+      x *= 0.56; y *= 0.56;
+      return [x * c - y * s + dx, x * s + y * c + dy, z + rand(-0.015, 0.015)];
+    });
+    return [...put(back, nb, 0.24, -0.3, 0.04, -0.32), ...put(mid, nm, 0.08, -0.04, 0.01, -0.1), ...put(front, N - nb - nm, -0.08, 0.26, -0.03, 0.14)];
+  }
+
+  // 顺序与首页章节一致（modules/mod_home.py 的 SECTIONS，按顶部导航排；第二个是网站标题屏的浣熊 Logo）
+  const POINTS = [chat(), raccoon(), radar(), photo(), sphere(), ring(), puzzle(), cards(), grid(), glyphs(), bars()].map(shuffle);
+  const RADAR = 2, SWEEP = Uint8Array.from(POINTS[RADAR], (pt) => (pt[3] > 0 ? 1 : 0)); // 雷达扫描扇面上的粒子
   const SHAPES = POINTS.map((pts) => Float32Array.from({ length: N * 3 }, (_, k) => pts[(k / 3) | 0][k % 3]));
   const AI_U = Float32Array.from(POINTS[0], (pt) => pt[3]); // 「AI」字形里的粒子在流光中的位置，其余为 -1
   // 单数屏文案在右、粒子在左（与 home.css 的左右交替一致）
   const leftSide = (i) => i % 2 === 1;
   // 每个章节的视角 [绕 X, 绕 Y]：粒子在右时转向左边，在左时转向右边，始终朝着文案
-  const VIEWS = [[0.12, -0.28], [0.12, 0.22], [0.5, -0.3], [0.25, 0.2], [0.15, -0.45], [0.18, 0.35], [0.1, -0.3], [0.2, 0.45]];
+  const VIEWS = [[0.12, -0.28], [0.12, 0.22], [0.62, -0.3], [0.18, 0.35], [0.25, -0.2], [0.15, 0.45], [0.35, -0.5], [0.15, 0.4], [0.5, -0.3], [0.1, 0.3], [0.2, -0.45]];
 
   // 常驻尘埃：每 11 颗拿 1 颗散在整屏、不参与变形，只随滚动缓缓上移，把前后两屏连成一片
   const isDust = (i) => i % 11 === 5;
@@ -536,6 +602,8 @@
     const fade = narrow ? 0.6 : 1;
 
     const A = SHAPES[a], B = SHAPES[b], R = 120, R2 = R * R;
+    // 雷达扇面绕圆心转（「减少动态效果」时不转）
+    const spinA = a === RADAR, spinB = b === RADAR, sa = reduceMotion ? 0 : -time * 1.1, cS = Math.cos(sa), sS = Math.sin(sa);
     // 「AI」流光：只在气泡形态下有颜色，滚动拆解时随之褪成普通粒子
     if (!aiRgb) paint();
     const aiMix = a === 0 && aiRgb ? 1 - t : 0;
@@ -562,8 +630,13 @@
         ti = smooth(clamp01((q - wait * 0.42) / 0.58));
         mid = 4 * ti * (1 - ti); // 路程中段最大，两头为 0
       }
-      let gx = lerp(A[j], B[j], ti) + Math.sin(time * 0.7 + ph) * drift;
-      let gy = lerp(A[j + 1], B[j + 1], ti) + Math.cos(time * 0.6 + ph) * drift;
+      let ax = A[j], ay = A[j + 1], bx = B[j], by = B[j + 1];
+      if (SWEEP[i]) {
+        if (spinA) { const x0 = ax; ax = x0 * cS - ay * sS; ay = x0 * sS + ay * cS; }
+        if (spinB) { const x0 = bx; bx = x0 * cS - by * sS; by = x0 * sS + by * cS; }
+      }
+      let gx = lerp(ax, bx, ti) + Math.sin(time * 0.7 + ph) * drift;
+      let gy = lerp(ay, by, ti) + Math.cos(time * 0.6 + ph) * drift;
       let gz = lerp(A[j + 2], B[j + 2], ti);
       if (mid > 0.001) { // 途中收成一束、绕着前进方向扭转，再加一点飘散
         const turn = mid * (0.5 + bulk[i]) * (dir || 1), c = Math.cos(turn), n = Math.sin(turn), tight = 1 - 0.3 * mid;

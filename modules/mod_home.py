@@ -5,16 +5,21 @@ import streamlit as st
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
-# (标题, 一句话说明)；顺序与粒子形态一一对应（与顶部导航顺序不同）：
-# 对话气泡 /（浣熊 Logo）/ 网格 / 球体 / 圆环 / 图片 / 字形 / 柱状图（assets/particles.js 的 SHAPES）
+# (跳转的页面标题或网址, 首页上的名字, 一句话说明)；按顶部导航排序（用户要求），第一屏 AI 服务、第二屏网站标题不动。
+# 每一屏对应一个粒子形态（assets/particles.js 的 POINTS / VIEWS，顺序要一致）：
+# 对话气泡 /（浣熊 Logo）/ 雷达 / 图片 / 球体 / 圆环 / 拼图 / 卡片 / 网格 / 字形 / 柱状图
+# 不放的导航项：账号、电脑开关（只限站长）、VPN 订阅（凭口令）
 SECTIONS = [
-    ("AI 服务", "Claude、ChatGPT 远程配置，配好当场验收。"),
-    ("表格转化", "上传运营 Excel，自动生成标准清单。"),
-    ("图片压缩", "批量压缩图片与 ZIP，保留目录结构。"),
-    ("智能扩图", "AI 扩展图片背景，一次生成多张。"),
-    ("素材生成", "输入描述或参考图，AI 直接生成素材。"),
-    ("品牌字体", "Helvetica Neue 与 NowText，一键下载。"),
-    ("数据统计", "团队使用数据，按年、月、日追溯。"),
+    ("AI 服务", "AI 服务", "Claude、ChatGPT 远程配置，配好当场验收。"),
+    ("Claude 检测", "环境检测", "Claude、ChatGPT 网络环境与分流，打开就自检。"),
+    ("素材生成", "浣客生图", "素材生成、一键抠图、图层拆分、高清放大，一站出图。"),
+    ("图片压缩", "图片压缩", "批量压缩图片与 ZIP，保留目录结构。"),
+    ("智能扩图", "智能扩图", "AI 扩展图片背景，一次生成多张。"),
+    ("Figma 转 PSD", "Figma 插件", "Figma 转 PSD、商品图片生成器，免费下载。"),
+    ("https://rako.im/cv", "作品集", "设计作品与项目经历，一页看全。"),
+    ("表格转化", "表格转化", "上传运营 Excel，自动生成标准清单。"),
+    ("品牌字体", "品牌字体", "Helvetica Neue 与 NowText，一键下载。"),
+    ("数据统计", "数据统计", "团队使用数据，按年、月、日追溯。"),
 ]
 
 # 首页上显示的名字与页面标题不同的（用户要求）；:rainbow 只是把「AI」单独包起来，流光效果在 home.css
@@ -22,15 +27,16 @@ DISPLAY = {"AI 服务": "浣客 :rainbow[AI] 服务"}
 
 
 def _section(i, section, pages):
-    title, desc = section
+    target, title, desc = section
     with st.container(key=f"home-sec-{i}"):
         st.header(DISPLAY.get(title, title), anchor=False)
         st.write(desc)
-        st.page_link(pages[title], label="打开", icon=":material/arrow_forward:")
+        # 网址（作品集是 nginx 的静态页）在新标签页打开
+        st.page_link(target if target.startswith("https://") else pages[target], label="打开", icon=":material/arrow_forward:")
 
 
 def render_ui(pages):
-    """pages: {工具标题: st.Page}，用于跳转链接。"""
+    """pages: {页面标题: st.Page}，用于跳转链接。"""
     st.html(ASSETS / "home.css")
 
     # 第一屏是 SECTIONS[0]（AI 服务），第二屏是网站标题，之后依次是其他工具
