@@ -46,15 +46,14 @@ html:not([data-theme="dark"]) .rako-theme .sun, html[data-theme="dark"] .rako-th
 header div:has(> div > div > [data-testid="stTopNavLinkContainer"]) { justify-content: flex-end; }
 /* 账号 / 登录排在「更多」菜单右边（导航组件用行内 order 排序，需 !important） */
 header .rc-overflow-item:has(a[href$="/account"]) { order: 999 !important; }
-/* 「环境检测」「浣客生图」是下拉菜单，Streamlit 固定把菜单排在普通页面后面：挪回 AI 服务右边，「更多」仍在最后 */
+/* 「AI 服务」「浣客生图」是下拉菜单，Streamlit 固定把菜单排在普通页面后面：挪回首页右边，「更多」仍在最后 */
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"]) { order: 100 !important; }
-header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="radar"]) { order: 4 !important; }
+header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="auto_awesome"]) { order: 4 !important; }
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="photo_library"]) { order: 5 !important; }
-header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="extension"]) { order: 12 !important; } /* 智能扩图后面（用户要求） */
+header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="extension"]) { order: 12 !important; } /* 浣客生图后面（智能扩图已收进浣客生图菜单） */
 header .rc-overflow-item-rest { order: 101 !important; } /* 窗口窄、放不下时的折叠按钮，排在账号左边 */
-header .rc-overflow-item:has(a[href$="/expand"]) { order: 11 !important; }
 header .rc-overflow-item:has(a[href$="/cv"]) { order: 13 !important; }
-/* 下拉按钮（环境检测、浣客生图、Figma 插件、更多）的图标：与普通链接的图标一样大、一样的间距 */
+/* 下拉按钮（AI 服务、浣客生图、Figma 插件、更多）的图标：与普通链接的图标一样大、一样的间距 */
 header [data-testid="stTopNavSection"]:has([aria-label$=" icon"]) p { display: flex; align-items: center; }
 header [data-testid="stTopNavSection"] [aria-label$=" icon"] { font-size: 1.15em; line-height: 1 !important; margin-right: 0.5rem; }
 /* 导航一排颜色统一（用户要求）：Streamlit 默认普通链接是灰的、下拉按钮是黑的，现在未选中的都用 --text-2，图标与文字同色；
@@ -64,16 +63,17 @@ header [data-testid="stTopNavSection"] [aria-label$=" icon"] { font-size: 1.15em
 header [data-testid="stTopNavSection"] :is(p, span, svg) { color: inherit !important; }
 :is(header, [data-testid="stTopNavPopoverBody"]) :is([data-testid="stTopNavLink"], [data-testid="stTopNavDropdownLink"]):is(:hover, [aria-current="page"]),
 header [data-testid="stTopNavSection"]:is(:hover, [aria-expanded="true"]) { color: var(--ink) !important; }
-html[data-create-hover] [data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"]:has(a[href$="/dam"]) { display: none; }
+html[data-create-hover] [data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"]:has(a[href$="/dam"]),
+html[data-ai-hover] [data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"]:has(a[href$="/ai"]) { display: none; }
 /* 正在看菜单里的页面时，菜单按钮和其他导航项一样高亮（data-create、data-check、data-figma 由 nav.js 设置） */
 html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]),
-html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="radar"]),
+html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="auto_awesome"]),
 html[data-figma] header [data-testid="stTopNavSection"]:has([aria-label^="extension"]) { background: rgba(173, 173, 173, 0.25); }
 html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]),
-html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="radar"]),
+html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="auto_awesome"]),
 html[data-figma] header [data-testid="stTopNavSection"]:has([aria-label^="extension"]) { color: var(--ink) !important; }
 html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]) p,
-html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="radar"]) p,
+html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="auto_awesome"]) p,
 html[data-figma] header [data-testid="stTopNavSection"]:has([aria-label^="extension"]) p { font-weight: 600; }
 
 /* 导航：在页顶时透明，往下滚动后过渡成毛玻璃（data-scrolled 由 assets/nav.js 设置）。

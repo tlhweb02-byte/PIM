@@ -74,8 +74,8 @@
     const main = document.querySelector('[data-testid="stMain"]');
     document.documentElement.toggleAttribute("data-scrolled", !!main && main.scrollTop > 12);
     // 菜单里的页面：对应的导航按钮高亮
-    document.documentElement.toggleAttribute("data-create", /^\/(dam|cutout|layers|upscale|compress)\/?$/.test(location.pathname));
-    document.documentElement.toggleAttribute("data-check", /^\/(claude|gpt|split)\/?$/i.test(location.pathname));
+    document.documentElement.toggleAttribute("data-create", /^\/(expand|dam|cutout|layers|upscale|compress)\/?$/.test(location.pathname));
+    document.documentElement.toggleAttribute("data-check", /^\/(ai|claude|gpt|split)\/?$/i.test(location.pathname));
     document.documentElement.toggleAttribute("data-figma", /^\/figma(-product)?\/?$/.test(location.pathname));
   };
   const queue = () => {
@@ -89,22 +89,24 @@
   new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
-// 导航「环境检测」「浣客生图」「Figma 插件」：鼠标移上去展开菜单，移开收起；浣客生图点一下直接进素材生成页。
-// 触屏和键盘仍是 Streamlit 自带的点一下展开（浣客生图的菜单里多一项素材生成）。
+// 导航「AI 服务」「浣客生图」「Figma 插件」：鼠标移上去展开菜单，移开收起；AI 服务点一下进 /ai，浣客生图点一下进素材生成页。
+// 触屏和键盘仍是 Streamlit 自带的点一下展开（菜单里多一项 AI 服务 / 素材生成）。
 (() => {
   if (window.__rakoHover) return;
   window.__rakoHover = true;
-  const ICONS = ["radar", "photo_library", "extension"]; // 用按钮上的图标认菜单，与 app.py 里的分组名一致
+  const ICONS = ["auto_awesome", "photo_library", "extension"]; // 用按钮上的图标认菜单，与 app.py 里的分组名一致
+  const HOME = { auto_awesome: "/ai", photo_library: "/dam" }; // 点菜单按钮本身进的页面（悬停菜单里隐藏这一项）
   const BODY = '[data-testid="stTopNavPopoverBody"]';
   const selector = (icon) => `header [data-testid="stTopNavSection"]:has([aria-label^="${icon} "])`;
   const button = (icon) => document.querySelector(selector(icon));
   const isOpen = (b) => b.getAttribute("aria-expanded") === "true";
   const iconAt = (target) => ICONS.find((icon) => target.closest(selector(icon))) || "";
   let timer = 0, over = "", opened = ""; // over：鼠标所在的菜单；opened：悬停打开的菜单，才由悬停收起
-  // 悬停打开的浣客生图菜单只列各个工具（motion.css 据 data-create-hover 隐藏「素材生成」那一项，点按钮本身就能进）
+  // 悬停打开的菜单只列子项（motion.css 据 data-create-hover / data-ai-hover 隐藏「素材生成」「AI 服务」那一项，点按钮本身就能进）
   const mark = (icon) => {
     opened = icon;
     document.documentElement.toggleAttribute("data-create-hover", icon === "photo_library");
+    document.documentElement.toggleAttribute("data-ai-hover", icon === "auto_awesome");
   };
   const close = () => {
     const b = opened && button(opened);
@@ -136,7 +138,7 @@
     if (!icon || icon !== opened) return; // 不是悬停打开的：保持默认，点一下展开 / 收起
     e.preventDefault();
     e.stopPropagation(); // 悬停已经展开，别让这一下又收起
-    const link = icon === "photo_library" && [...document.querySelectorAll(BODY + " a")].find((a) => a.pathname === "/dam");
+    const link = HOME[icon] && [...document.querySelectorAll(BODY + " a")].find((a) => a.pathname === HOME[icon]);
     if (!link) return;
     link.click();
     mark("");

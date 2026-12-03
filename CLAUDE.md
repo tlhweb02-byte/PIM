@@ -96,7 +96,7 @@
 - 抠图、放大与 DAM 扩图共用任务系统 `material.py`；图层拆分是单独的接口 `layers.py`（`POST /api/ai/layer-decompositions` 提交即扣额度）。扣额度的请求都只发一次，网络中断不重发。
 - 一次最多 5 张、单张 6000 万像素（服务器内存小），不合 DAM 限制的图先自动缩小、转格式（`normalize`）。各模型的限制抄自 DAM 的能力接口，写在文件顶部。
 - **生图相关页面不出现「宝尊」中文名**（用户要求）：文案写「平台」，接口返回的报错和说明显示前过 `public()`（`baozun_expand/app.py`）。代码注释、日志不受限；`account_api.py` 里识别验证码邮件的关键词「宝尊」不能改，否则收不到验证码。`test_pages` 会检查。
-- 导航「浣客生图」（用户定的名字，原来叫素材生成；页面本身仍叫素材生成）：鼠标移上去展开三个工具和图片压缩，点按钮直接进素材生成；触屏和键盘点一下展开、菜单里多一项素材生成。是 Streamlit 的分组菜单加 `assets/nav.js` 的悬停脚本，「环境检测」是同一套脚本（没有自己的页面，点按钮保持展开），用图标 `photo_library` / `radar` 认按钮；位置和高亮在 `motion.css`（Streamlit 固定把分组排在普通页面后面，靠 order 挪）。改页面网址要同步 `nav.js`。
+- 导航「浣客生图」（用户定的名字，原来叫素材生成；页面本身仍叫素材生成）：鼠标移上去展开智能扩图（排第一，用户要求，2026-12-03）、三个工具和图片压缩，点按钮直接进素材生成；触屏和键盘点一下展开、菜单里多一项素材生成。是 Streamlit 的分组菜单加 `assets/nav.js` 的悬停脚本，「AI 服务」是同一套脚本（点按钮进 `/ai`，悬停时菜单里隐藏 AI 服务那一项），用图标 `photo_library` / `auto_awesome` 认按钮（点按钮进哪页在 `nav.js` 的 `HOME`）；位置和高亮在 `motion.css`（Streamlit 固定把分组排在普通页面后面，靠 order 挪）。改页面网址要同步 `nav.js`。
 - 没做：图层拆分的手动框选、批量，从 DAM 素材库选图、入库。
 - 测试：`test_tools`（离线）。
 
@@ -122,7 +122,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、AI 服务 `/ai`、环境检测（悬停菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测）、浣客生图（悬停菜单，点按钮进素材生成：一键抠图、图层拆分、高清放大、图片压缩）、智能扩图（用户要求排在浣客生图后面）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`）、作品集 `/cv`（所有人可见）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、AI 服务（悬停菜单，点按钮进 `/ai`：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测；原来单独有个「环境检测」菜单，2026-12-03 用户要求并进来、不要了）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`）、作品集 `/cv`（所有人可见）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
@@ -135,7 +135,7 @@
   - 测试：`test_vpn`、`test_vpn_split`（离线，页面测试把合租数据换成临时文件）。
   - 复制框是自己用 `execCommand("copy")` 写的：这是当初网站只有 HTTP、浏览器没有 `navigator.clipboard` 时的方案。现已配 HTTPS，`navigator.clipboard` 可用，但这个自写复制框仍正常工作，保留。
 - `/ai`（AI 服务，`modules/mod_ai.py` + `assets/ai.css`）：对外的远程配置服务介绍页，不需要登录；套餐价格、电话（微信同号）、退款约定都在文件顶部的常量里。文案是自己写的，参考过 aiip.si/service 的套餐结构，不要照搬它的原文；价格按它的 50% 定、去掉五毛（49 / 199 / 449），标为「活动价，随时涨价」，不显示划线原价、不做假倒计时。用户要求：退款一律写「协商」，不写比例；不提供 KYC 陪跑。导航排在首页后面，首页第一屏也是它（首页上显示为「浣客 AI 服务」，`mod_home.DISPLAY`，中间「AI」两个字是流光动效，样式在 `home.css` 末尾，右侧粒子气泡里的「AI」同样流光（`particles.js` 的 `AI_U`，颜色取 `home.css` 的 `--ai-1`…`--ai-5`，只有气泡形态有颜色），开了「减少动态效果」时都只留颜色不动；用户要求，在浣熊 Logo 的网站标题屏之前；`mod_home.SECTIONS` 与 `particles.js` 的 `SHAPES` / `VIEWS` 顺序要一致）。
-- 检测类页面：`/Claude`（小写 `/claude` 是隐藏的同一页）、`/gpt`（ChatGPT 检测）、`/split`（分流测试），不需要登录，收在导航「环境检测」（用户要求），`/ai` 顶部也有入口（`mod_ai.CHECKS`）。功能参考 aiip.si 的同类页面，代码、文案、样式自己写，**不照搬原文，不调用它的 `/api`**。
+- 检测类页面：`/Claude`（小写 `/claude` 是隐藏的同一页）、`/gpt`（ChatGPT 检测）、`/split`（分流测试），不需要登录，收在导航「AI 服务」的悬停菜单（用户要求，2026-12-03，原来是单独的「环境检测」菜单），`/ai` 顶部也有入口（`mod_ai.CHECKS`）。功能参考 aiip.si 的同类页面，代码、文案、样式自己写，**不照搬原文，不调用它的 `/api`**。
   - 入口 `modules/mod_claude.py` / `mod_gpt.py` / `mod_split.py`，公共部分 `modules/netcheck.py`。脚本：`assets/netlib.js`（公共函数）拼 `netcheck.js`（Claude、ChatGPT 共用，差异在 CFG）或 `split.js`（网站清单 `GROUPS`）；样式 `netcheck.css`。
   - 全部在访客浏览器里检测，不经过本站服务器（数据源：`/cdn-cgi/trace`、ipip.net、ipquery.io、ipwho.is、ipleak.net、官方状态页；国内站点另用网易、字节、爱奇艺 CDN）。远程返回的内容只用 `textContent` 写入。换数据源或加网站前先在浏览器里确认允许跨域，并同步更新页面底部的说明。
   - 网站 Logo 在 `static/logos/`（各站 favicon，48px PNG，文件名就是脚本里的 key），国旗在 `static/flags/`（flagcdn，公有领域，按两位国家代码）。`static/` 通过 `/app/static/` **公开访问，不要放别的文件**。国旗在脚本里用 emoji 表示、显示时换成图片（Windows 的 Chrome 不显示国旗 emoji），导出报告时去掉。加网站时补一个 Logo，没有也不会报错。
@@ -143,9 +143,9 @@
 - 首页左右交替（用户要求，手法参考 91ais.com，代码自己写）：桌面端单数屏文案在右、粒子在左，`particles.js` 的 `leftSide()` 与 `home.css` 的 `.st-key-home-sec-1/3/5/7/9` 要一致；769px 以下不交替：文案靠上（第一屏 `padding-top: 7vh`、其他屏 18vh），粒子在下方居中（`cy = 0.64` 屏高，大小也受屏高约束）；窄屏没有横穿的路程，过渡时粒子拉成一股从侧边划弧再收拢（`swing`，左右交替）；窄屏图形还要跟着滚动走（`follow = 0.4`，按章节实际位置视差，过渡时从上一屏的位置流到下一屏的位置），不要改回固定位置（手指一滑只有文字动、粒子像钉在原地，用户反馈），和桌面端一样是流过去的，不要改回原地变形（用户要求手机端也要无缝衔接），不要改回文案居中、粒子贴底（手机上半屏会空出一大块，用户反馈）。衔接靠四点，不要拆掉：滚动进度带惯性；粒子各自动身（靠近目的地一侧先走），收成一股横穿屏幕边飞边变形，不整块平移、不炸开；约 9% 的粒子是常驻尘埃，不变形；文案按离屏幕中线的距离淡出（`--home-show`，默认 1）。每屏高 116vh 是留给横穿的路程。「减少动态效果」时不横穿，直接换形态。
 - 首页章节按顶部导航排序（用户要求，`mod_home.SECTIONS`）：AI 服务（第一屏不动）、网站标题、环境检测、浣客生图、图片压缩、智能扩图、Figma 插件、作品集、表格转化、品牌字体、数据统计；账号、电脑开关、VPN 订阅不放。每屏一个粒子形态，`particles.js` 的 `POINTS` / `VIEWS` 顺序要一致：对话气泡、浣熊、雷达（扫描扇面一直转，`SWEEP`）、图片、球体、圆环、拼图、作品卡片、网格、Aa、柱状图。增减章节后 `home.css` 的右侧选择器也要跟着改。作品集链接是网址，新标签页打开。
 - 首页左右两个「AI」联动（用户要求）：左边标题的「AI」先是黑色，右边粒子「AI」分出粒子流飞过去，从右往左点亮，之后留少量细流，滚到第二屏归零、回来重播。`particles.js` 的 `link()` 在第一屏容器上写 `--ai-charge` / `--ai-pulse`，`home.css` 据此显示；默认值 0 就是黑色，去掉脚本里的赋值左边会一直黑。开了「减少动态效果」时直接彩色、不飞粒子。
-- **Figma 插件**（`modules/mod_figma.py` + `assets/figma.css`）：导航里是下拉菜单（用户要求，排在智能扩图后面），两个插件各一页介绍和下载，不需要登录。都是用户自己做的插件。
+- **Figma 插件**（`modules/mod_figma.py` + `assets/figma.css`）：导航里是下拉菜单（用户要求，排在浣客生图后面；原来在智能扩图后面，智能扩图已收进浣客生图菜单），两个插件各一页介绍和下载，不需要登录。都是用户自己做的插件。
   - `/figma` 浣客·图层搬家（原 Figma2PSD-Pro，画板导出分层 PSD），GitHub **公开**仓库 `tlhweb02-byte/FigmaPSD`；`/figma-product` 浣客·妙笔排图（原 商品图片生成器 / Product Image Generator，从 Google 表格填 Figma 商品卡），GitHub **私有**仓库 `tlhweb02-byte/ProductImageGenerator-order-fixed`，页面上不放源码链接。
-  - 菜单与「环境检测」同一套：`app.py` 的分组 `:material/extension: Figma 插件`，`nav.js` 的 `ICONS` 靠图标 `extension` 认按钮、`data-figma` 高亮，`motion.css` 用 order 12 排位。改网址要同步 `nav.js`。
+  - 菜单与「浣客生图」同一套（但没有自己的页面，点按钮保持展开）：`app.py` 的分组 `:material/extension: Figma 插件`，`nav.js` 的 `ICONS` 靠图标 `extension` 认按钮、`data-figma` 高亮，`motion.css` 用 order 12 排位。改网址要同步 `nav.js`。
   - 插件文件在 `figma_plugins/<插件>/`（各仓库里已构建好的产物），版本和来源提交记在 `SOURCE.json`；各插件的文案、文件清单都在 `mod_figma.PLUGINS`。下载时在内存里打成 ZIP（插件名文件夹 + 安装说明），按文件修改时间缓存。不要在服务器上构建插件。
   - **浣客·妙笔排图原版界面预填了用户的 Google 表格 ID 和 API Key，本仓库是公开的**：入库前由同步脚本、打包时再由 `scrub()` 清空这两个输入框（用户选择清空，使用的人填自己的）。不要把原版 `ui.html` 直接放进来，`test_figma` 会检查。
   - 插件更新后：`sudo -u tlhweb .venv/bin/python tools/sync_figma_plugins.py figma2psd`（公开仓库）；私有仓库要临时给只读令牌，从标准输入传进环境变量，不要写进文件或命令行：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py product-image`。然后跑 `test_figma` → `systemctl restart pim` → 提交。
