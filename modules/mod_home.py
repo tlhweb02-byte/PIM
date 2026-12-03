@@ -11,7 +11,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 # 不放的导航项：账号、电脑开关（只限站长）、VPN 订阅（凭口令）
 SECTIONS = [
     ("AI 服务", "AI 服务", "Claude、ChatGPT 远程配置，配好当场验收。"),
-    ("Claude 检测", "环境检测", "Claude、ChatGPT 网络环境与分流，打开就自检。"),
+    ("Claude 检测", "Claude / ChatGPT 检测", "Claude、ChatGPT 网络环境与分流，打开就自检。"),
     ("素材生成", "浣客生图", "素材生成、一键抠图、图层拆分、高清放大，一站出图。"),
     ("图片压缩", "图片压缩", "批量压缩图片与 ZIP，保留目录结构。"),
     ("智能扩图", "智能扩图", "AI 扩展图片背景，一次生成多张。"),

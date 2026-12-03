@@ -60,7 +60,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(app.title[0].value, "Rako 工作台")
         # 首页每个章节都有标题，并带粒子脚本
-        self.assertEqual([h.value for h in app.header], ["浣客 :rainbow[AI] 服务", "环境检测", "浣客生图", "图片压缩", "智能扩图",
+        self.assertEqual([h.value for h in app.header], ["浣客 :rainbow[AI] 服务", "Claude / ChatGPT 检测", "浣客生图", "图片压缩", "智能扩图",
                                                        "Figma 插件", "作品集", "表格转化", "品牌字体", "数据统计"])
 
 
