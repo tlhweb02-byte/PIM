@@ -523,5 +523,5 @@ html[data-theme=dark] .res-t b{color:#4c9dff}html[data-theme=dark] #toast{backgr
 /* 切换时从按钮处圆形展开；期间关掉各处的颜色过渡，免得新旧颜色混在一起 */
 html.swap *,html.swap *:before,html.swap *:after{transition:none!important}
 html.swap::view-transition-old(root),html.swap::view-transition-new(root){animation:none;mix-blend-mode:normal}
-@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}#veil{transition:opacity .7s ease,visibility 0s .7s!important}#veil.on{transition:opacity .55s ease!important}#veil b{translate:none}.js .rv,.js .wipe>img,.js .clip>img,.js .sig,.js .col,.js .icons .ico,.js .skel i,.js .arrow .main{opacity:1;translate:none;scale:none;clip-path:none}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}#veil{transition:opacity .15s ease,visibility 0s .15s!important}#veil.on{transition:opacity .15s ease!important}#veil b{translate:none}.js .rv,.js .wipe>img,.js .clip>img,.js .sig,.js .col,.js .icons .ico,.js .skel i,.js .arrow .main{opacity:1;translate:none;scale:none;clip-path:none}}
 @media print{.dockbar,.bar,#lb,#toast{display:none}.brand{position:relative!important}}
