@@ -1,16 +1,55 @@
-/* AI 服务页（/ai）：与 /vpn、/pc 同一套黑白、粗体大字、浅灰圆角卡片 */
-.st-key-ai-hero { padding: 0.75rem 0 1rem; gap: 0.6rem; }
+/* AI 服务页（/ai）：与 /vpn、/pc 同一套黑白、粗体大字、浅灰圆角卡片。
+   2026-12-04 按 ui-ux-pro-max 调整：首屏加行动按钮和卖点、自助检测降为次要入口、套餐卡底部加咨询按钮、
+   推荐档加描边、红色只留给活动价、章节标题用 h2、焦点框、点击区至少 44px、减少动态效果时不做过渡。
+   颜色只用 motion.css 的变量；黑色大卡片（panel）上的文字色两种模式都一样，集中写在下面一段。 */
+.ai-plan.hot, .st-key-ai-contact {
+  --ai-on-panel: #FFFFFF; --ai-on-panel-2: #A1A1AA; --ai-panel-line: #3F3F46; --ai-panel-bad: #FCA5A5; --ai-ok: #15803D;
+}
+.ai-plans { --ai-ring: var(--ink); }
+
+/* 首屏 */
+.st-key-ai-hero { padding: 0.75rem 0 0.25rem; gap: 0.6rem; }
 .ai-eyebrow { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .st-key-ai-hero h1 {
   font-size: clamp(1.9rem, 3vw, 2.5rem) !important; font-weight: 800 !important;
   letter-spacing: -0.03em; line-height: 1.2; padding: 0.1rem 0 0.3rem !important;
 }
-.st-key-ai-hero p { font-size: 1rem; color: var(--muted); }
+.st-key-ai-hero p { font-size: 1.05rem; line-height: 1.65; color: var(--text-2); max-width: 40em; }
+.ai-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.35rem; }
+.st-key-ai-hero ul.ai-points { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; list-style: none; margin: 1rem 0 0; padding: 0; }
+.ai-points li { position: relative; margin: 0; padding: 0 0 0 1.3rem; color: var(--text-2); font-size: 0.9rem; line-height: 1.6; }
 
-.ai-step { display: flex; align-items: baseline; gap: 1rem; margin: 2rem 0 0.5rem; }
-.ai-step .ai-num { font-size: 3.25rem; font-weight: 800; line-height: 0.9; letter-spacing: -0.06em; color: var(--ink); font-variant-numeric: tabular-nums; }
-.ai-step span:last-child { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+/* 按钮：主按钮实心，次按钮描边 */
+.ai-btn, .ai-btn:visited {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 2.75rem; padding: 0 1.5rem;
+  border: 1.5px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--ink) !important;
+  font-size: 0.95rem; font-weight: 600; text-decoration: none !important; cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.ai-btn:hover { background: var(--soft-2); border-color: var(--ink); }
+.ai-btn.solid, .ai-btn.solid:visited { background: var(--solid); border-color: var(--solid); color: var(--on-solid) !important; }
+.ai-btn.solid:hover { background: var(--solid-hover); border-color: var(--solid-hover); }
+:is(.ai-btn, .ai-checks a, .ai-call, .ai-promo button):focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* 章节标题 */
+h2.ai-step {
+  display: flex; align-items: baseline; gap: 1rem; margin: 2.75rem 0 0.75rem; padding: 0; scroll-margin-top: 5rem;
+  font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink);
+}
+h2.ai-step .ai-num { font-size: 3.25rem; font-weight: 800; line-height: 0.9; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
 .ai-note { color: var(--muted); font-size: 0.85rem; margin: 0; }
+
+/* 自助检测：放在首屏下面的次要入口，四个一排 */
+.ai-checks-head { margin: 1.75rem 0 0.6rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); }
+.ai-checks { display: grid; gap: 0.75rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ai-checks a, .ai-checks a:visited {
+  display: block; min-height: 2.75rem; border: 1.5px solid var(--line); border-radius: 16px; padding: 0.85rem 1rem;
+  color: var(--ink) !important; text-decoration: none !important; cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+.ai-checks a:hover { background: var(--soft); border-color: var(--line-2); }
+.ai-checks b { font-size: 0.95rem; }
+.ai-checks span { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
 
 .ai-plans, .ai-extras, .ai-flow, .ai-two, .ai-scope { display: grid; gap: 1rem; }
 .ai-plans, .ai-scope { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -18,36 +57,51 @@
 .ai-flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ai-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-.ai-plan { background: var(--soft); border-radius: 24px; padding: 1.6rem 1.6rem 1.4rem; color: var(--ink); }
-.ai-plan-head { display: flex; align-items: center; justify-content: space-between; min-height: 1.7rem; font-size: 1.1rem; }
+/* 套餐卡：竖向排列，按钮压在底部对齐 */
+.ai-plan { display: flex; flex-direction: column; background: var(--soft); border-radius: 24px; padding: 1.6rem 1.6rem 1.5rem; color: var(--ink); }
+.ai-plan-head { display: flex; align-items: center; justify-content: space-between; min-height: 1.7rem; }
+.ai-plan h3 { margin: 0; padding: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.4; color: inherit; }
 .ai-tag { background: var(--surface); color: var(--ink); border-radius: 999px; padding: 0.1rem 0.7rem; font-size: 0.75rem; font-weight: 600; }
-.ai-price { font-size: 3rem; font-weight: 800; letter-spacing: -0.05em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ai-price { margin-top: 0.5rem; font-size: 3rem; font-weight: 800; letter-spacing: -0.05em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .ai-price small { font-size: 1.2rem; font-weight: 700; margin-right: 0.15rem; }
 .ai-price em {
-  display: inline-block; vertical-align: middle; margin-left: 0.6rem; padding: 0.15rem 0.6rem; border-radius: 999px;
-  background: #DC2626; color: #FFFFFF; font-size: 0.75rem; font-weight: 600; font-style: normal; letter-spacing: 0; line-height: 1.5;
+  display: inline-block; vertical-align: middle; margin-left: 0.6rem; padding: 0.05rem 0.55rem; border: 1px solid currentColor; border-radius: 999px;
+  color: var(--bad); font-size: 0.75rem; font-weight: 600; font-style: normal; letter-spacing: 0; line-height: 1.5;
 }
-.ai-promo {
-  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; padding: 0.8rem 3.5rem 0.8rem 1.25rem;
-  border: 1.5px solid #DC2626; border-radius: 18px; background: var(--bad-soft); color: var(--ink); font-size: 0.95rem;
-}
-.ai-promo button {
-  position: absolute; right: 0.5rem; top: 0.4rem; width: 2.5rem; height: 2.5rem; padding: 0; border: none; border-radius: 50%;
-  background: transparent; color: var(--bad); font-size: 1.5rem; line-height: 1; cursor: pointer; transition: background-color 0.2s ease;
-}
-.ai-promo button:hover { background: var(--bad-soft-2); }
-.ai-promo button:focus-visible { outline: 2px solid #DC2626; }
-/* 关闭后连外层容器一起隐藏，不留空隙 */
-[data-testid="stElementContainer"]:has(> * .ai-promo.closed), .ai-promo.closed { display: none; }
-.ai-promo b { padding: 0.1rem 0.7rem; border-radius: 999px; background: #DC2626; color: #FFFFFF; font-size: 0.8rem; font-weight: 600; }
 .ai-plan p { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.9rem; }
 .ai-plan ul, .ai-box ul { list-style: none; margin: 0; padding: 0; }
-.ai-plan ul { border-top: 1px solid var(--line); padding-top: 0.8rem; }
+.ai-plan ul { flex: 1; border-top: 1px solid var(--line); padding-top: 0.8rem; margin-bottom: 1.4rem; }
 .ai-plan li, .ai-box li { position: relative; margin: 0; padding: 0.25rem 0 0.25rem 1.4rem; font-size: 0.92rem; line-height: 1.5; }
-.ai-plan li::before, .ai-box li::before { content: "✓"; position: absolute; left: 0; font-weight: 700; }
-.ai-plan.hot { background: var(--panel); color: #FFFFFF; }
-.ai-plan.hot p { color: #A1A1AA; }
-.ai-plan.hot ul { border-top-color: #3F3F46; }
+/* 对勾用边框画，不用字符 */
+.ai-plan li::before, .ai-box li::before, .ai-points li::before {
+  content: ""; position: absolute; left: 0.25rem; top: calc(0.25rem + 0.28em); width: 0.3rem; height: 0.6rem;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.ai-points li::before { top: 0.3em; }
+.ai-plan .ai-btn { width: 100%; }
+/* 推荐档：深色卡片，外加一圈描边（深色模式下卡片和背景接近，靠描边区分） */
+.ai-plan.hot { background: var(--panel); color: var(--ai-on-panel); box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ai-ring); }
+.ai-plan.hot p { color: var(--ai-on-panel-2); }
+.ai-plan.hot ul { border-top-color: var(--ai-panel-line); }
+.ai-plan.hot .ai-price em { color: var(--ai-panel-bad); }
+.ai-plan.hot .ai-btn.solid { background: var(--ai-on-panel); border-color: var(--ai-on-panel); color: var(--ink) !important; }
+.ai-plan.hot .ai-btn.solid:hover { background: var(--line); border-color: var(--line); }
+.ai-plan.hot .ai-btn:focus-visible { outline-color: var(--ai-on-panel); }
+
+/* 活动价通知条，红色只用在这里和价格旁的标签 */
+.ai-promo {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; padding: 0.8rem 3.75rem 0.8rem 1.25rem;
+  border: 1.5px solid var(--bad); border-radius: 18px; background: var(--bad-soft); color: var(--ink); font-size: 0.95rem;
+}
+.ai-promo button {
+  position: absolute; right: 0.4rem; top: 50%; width: 2.75rem; height: 2.75rem; margin-top: -1.375rem; padding: 0; border: none; border-radius: 50%;
+  background: transparent; color: var(--bad); font-size: 1.5rem; line-height: 1; cursor: pointer; transition: background-color 0.18s ease;
+}
+.ai-promo button:hover { background: var(--bad-soft-2); }
+.ai-promo button:focus-visible { outline-color: var(--bad); outline-offset: 0; }
+/* 关闭后连外层容器一起隐藏，不留空隙 */
+[data-testid="stElementContainer"]:has(> * .ai-promo.closed), .ai-promo.closed { display: none; }
+.ai-promo b { padding: 0.1rem 0.7rem; border-radius: 999px; background: var(--bad); color: var(--page); font-size: 0.8rem; font-weight: 600; }
 
 .ai-extras > div, .ai-scope > div, .ai-box { border: 1.5px solid var(--line); border-radius: 18px; padding: 1.1rem 1.25rem; }
 .ai-extras strong { float: right; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -61,30 +115,36 @@
 .st-key-ai-faq details { border-radius: 14px; border-color: var(--line); }
 .st-key-ai-faq summary p { font-weight: 600; }
 
-.st-key-ai-contact { background: var(--panel); border-radius: 24px; padding: 1.75rem; color: #FFFFFF; }
-.ai-phone { color: var(--on-solid); font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 联系卡片：两种模式都是深底白字 */
+.st-key-ai-contact { background: var(--panel); border-radius: 24px; padding: 1.75rem; color: var(--ai-on-panel); }
+.ai-phone { color: var(--ai-on-panel); font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ai-phone span + span { margin-left: 0.32em; }
-.st-key-ai-contact p { color: #A1A1AA; margin: 0.25rem 0 0; }
+.st-key-ai-contact p { color: var(--ai-on-panel-2); margin: 0.25rem 0 0; }
 .ai-call, .ai-call:visited {
   display: block; box-sizing: border-box; min-height: 3rem; line-height: 3rem; border-radius: 999px; text-align: center;
-  background: var(--surface); color: var(--ink) !important; font-weight: 700; text-decoration: none !important;
+  background: var(--surface); color: var(--ink) !important; font-weight: 700; text-decoration: none !important; cursor: pointer;
+  transition: background-color 0.18s ease;
 }
-.ai-call:hover { background: var(--soft-3); }
+.ai-call:hover { background: var(--line); }
+.st-key-ai-contact .ai-call:focus-visible { outline-color: var(--ai-on-panel); }
 /* 复制框（结构来自 mod_vpn.copy_box_html） */
-.st-key-ai-contact .vpn-copy { display: flex; align-items: center; gap: 0.4rem; box-sizing: border-box; min-height: 3rem; background: #FFFFFF; border-radius: 999px; padding: 0.3rem 0.3rem 0.3rem 1rem; }
-.st-key-ai-contact .vpn-label { flex: none; font-size: 0.72rem; font-weight: 600; color: #71717A; padding-right: 0.5rem; border-right: 1px solid #E4E4E7; }
-.st-key-ai-contact .vpn-url { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: #111111; font-weight: 600; font-size: 0.95rem; }
-.st-key-ai-contact .vpn-copy-btn { flex: none; border: none; border-radius: 999px; cursor: pointer; background: #111111; color: #FFFFFF; font-weight: 600; font-size: 0.85rem; padding: 0.45rem 1.1rem; }
-.st-key-ai-contact .vpn-copy-btn.done { background: #16A34A; }
+.st-key-ai-contact .vpn-copy { display: flex; align-items: center; gap: 0.4rem; box-sizing: border-box; min-height: 3rem; background: var(--surface); border-radius: 999px; padding: 0.3rem 0.3rem 0.3rem 1rem; }
+.st-key-ai-contact .vpn-label { flex: none; font-size: 0.72rem; font-weight: 600; color: var(--muted); padding-right: 0.5rem; border-right: 1px solid var(--line); }
+.st-key-ai-contact .vpn-url { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--ink); font-weight: 600; font-size: 0.95rem; }
+.st-key-ai-contact .vpn-copy-btn { flex: none; min-height: 2.4rem; border: none; border-radius: 999px; cursor: pointer; background: var(--solid); color: var(--on-solid); font-weight: 600; font-size: 0.85rem; padding: 0.45rem 1.1rem; }
+.st-key-ai-contact .vpn-copy-btn:focus-visible { outline: 2px solid var(--solid); outline-offset: 2px; }
+.st-key-ai-contact .vpn-copy-btn.done { background: var(--ai-ok); }
 
-/* 自助检测入口 */
-.ai-checks { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ai-checks a, .ai-checks a:visited { border: 1.5px solid var(--line); border-radius: 18px; padding: 1rem 1.25rem; color: var(--ink) !important; text-decoration: none !important; transition: background-color 0.2s ease; }
-.ai-checks a:hover { background: var(--soft); }
-.ai-checks span { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.88rem; }
-
+@media (max-width: 1100px) { .ai-checks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
-  .ai-checks, .ai-plans, .ai-extras, .ai-scope, .ai-two { grid-template-columns: 1fr; }
+  .ai-plans, .ai-extras, .ai-scope, .ai-two { grid-template-columns: 1fr; }
   .ai-flow { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 480px) { .ai-flow { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .ai-flow { grid-template-columns: 1fr; }
+  .ai-cta .ai-btn { flex: 1 1 100%; }
+  h2.ai-step .ai-num { font-size: 2.6rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-btn, .ai-checks a, .ai-call, .ai-promo button { transition: none; }
+}

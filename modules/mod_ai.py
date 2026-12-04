@@ -90,6 +90,10 @@ FAQ = [
 NOTICE = "本站是独立的技术服务，与 Anthropic、OpenAI 没有隶属或合作关系。使用前请自行了解平台条款对所在地区的要求。"
 
 
+# 首屏三条卖点：分别出自 STEPS（远程全程可见、当场验收）和 REFUND，改流程或退款约定时一起改
+HIGHLIGHTS = ["配好当场验收", "远程操作全程可见", "未达标协商退款"]
+
+
 def _esc(text):
     return html.escape(text)
 
@@ -101,8 +105,11 @@ def _target(url):
 def _plan_html(name, price, desc, items, hot):
     lis = "".join(f"<li>{_esc(i)}</li>" for i in items)
     tag = '<span class="ai-tag">推荐</span>' if hot else ""
-    return (f'<article class="ai-plan{" hot" if hot else ""}"><div class="ai-plan-head"><b>{_esc(name)}</b>{tag}</div>'
-            f'<div class="ai-price"><small>¥</small>{price}<em>{_esc(PROMO[0])}</em></div><p>{_esc(desc)}</p><ul>{lis}</ul></article>')
+    btn = "ai-btn solid" if hot else "ai-btn"
+    # 每张卡片底部都有咨询按钮，跳到页尾联系方式；推荐档用实心按钮
+    return (f'<article class="ai-plan{" hot" if hot else ""}"><div class="ai-plan-head"><h3>{_esc(name)}</h3>{tag}</div>'
+            f'<div class="ai-price"><small>¥</small>{price}<em>{_esc(PROMO[0])}</em></div><p>{_esc(desc)}</p><ul>{lis}</ul>'
+            f'<a class="{btn}" href="#ai-contact" target="_self" aria-label="咨询{_esc(name)}">立即咨询</a></article>')
 
 
 def _promo_html():
@@ -124,8 +131,10 @@ def _promo_html():
 </script>"""
 
 
-def _section(num, title):
-    st.html(f'<div class="ai-step"><span class="ai-num">{num}</span><span>{_esc(title)}</span></div>')
+def _section(num, title, anchor=None):
+    """章节标题用 h2（读屏软件按标题跳转）；anchor 给首屏按钮、套餐卡按钮跳转用。"""
+    ident = f' id="{anchor}"' if anchor else ""
+    st.html(f'<h2 class="ai-step"{ident}><span class="ai-num">{num}</span><span>{_esc(title)}</span></h2>')
 
 
 def render_ui():
@@ -134,10 +143,14 @@ def render_ui():
         st.html('<div class="ai-eyebrow">AI Service</div>')
         st.title("AI 服务", anchor=False)
         st.write("Claude、ChatGPT、Claude Code 远程配置，从环境到开通一次讲清，配好当场验收。")
-    st.html('<div class="ai-checks">' + "".join(
+        # 首屏行动按钮：主按钮去联系方式，次按钮去套餐；下面三条卖点都出自本页的流程和退款约定
+        st.html('<div class="ai-cta"><a class="ai-btn solid" href="#ai-contact" target="_self">微信 / 电话咨询</a>'
+                '<a class="ai-btn" href="#ai-plans" target="_self">查看套餐</a></div>'
+                '<ul class="ai-points">' + "".join(f"<li>{_esc(h)}</li>" for h in HIGHLIGHTS) + "</ul>")
+    st.html('<div class="ai-checks-head">先自己查一查</div><div class="ai-checks">' + "".join(
         f'<a href="{_esc(u)}" {_target(u)}><b>{_esc(n)}</b><span>{_esc(d)}</span></a>' for n, u, d in CHECKS) + "</div>")
 
-    _section("01", "套餐")
+    _section("01", "套餐", "ai-plans")
     st.html(_promo_html(), unsafe_allow_javascript=True)
     st.html('<div class="ai-plans">' + "".join(_plan_html(*p) for p in PLANS) + "</div>")
     st.html('<div class="ai-extras">' + "".join(
@@ -162,7 +175,7 @@ def render_ui():
             with st.expander(q):
                 st.write(a)
 
-    _section("05", "联系")
+    _section("05", "联系", "ai-contact")
     with st.container(key="ai-contact"):
         st.html(f'<div class="ai-phone">{PHONE_HTML}</div><p>电话、微信同号。咨询时请说明「套餐 + 系统」，例如「标准部署 macOS」。</p>')
         left, right = st.columns(2, gap="medium")
