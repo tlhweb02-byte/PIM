@@ -195,6 +195,7 @@
   - 英文宽体（`LH Exp`，Part 01、TARGET 等）用三个固定字重文件 `exp-400/650/900.woff2`，不用可变字体：iPhone 上可变字体的粗细不生效，Part 01 会变细（用户反馈）。400 在首屏，另两个在 `late.css`。手机端 3D 徽标用户嫌大，为 `min(38vw,180px)`。
   - 「滚到才出现」的元素不能只靠 IntersectionObserver：快速滑动、跳转时会漏，内容一直透明（iPhone 实测教程轮播整块不见）。`cv.js` 的 `sweep()` 在滚动中和停下后兜底，不要删；手机端结尾的轮播、培训照片、幻灯片不做淡入。
   - 面板和 `#more` 的中文用小子集 `han-site.woff2`（思源黑体 400～600，`LH Site`，在 `late.css`），改这两处文案要重新取子集。
+  - 底栏选中底色（`.pillbg`）按「界面连续性动画改造规范」做成共用胶囊（用户要求）：停住时就是原来那一整条；移动时由 `cv.js` 的 `pillTo()` 换成左端头、中段、右端头三块（`.pp`），只动 transform，前缘先到、后缘跟上，拉长时高度压扁最多 15%，桌面 300ms、手机 430ms，曲线 `cubic-bezier(.32,.72,0,1)`，中途换目标从当前位置接着走。不要给 `.pillbg` 加回 left / width 过渡。
   - 测试：`test_cv`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「环境检测」菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。

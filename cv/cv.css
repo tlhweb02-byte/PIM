@@ -73,7 +73,9 @@ html:not([data-theme=dark]) .theme-btn .sun,html[data-theme=dark] .theme-btn .mo
 .dock::-webkit-scrollbar{display:none}
 .dock a{position:relative;padding:.57em 1.07em;border-radius:99px;font-size:clamp(14px,.9vw,20px);white-space:nowrap;color:var(--str);transition:color .3s}
 .dock a:hover{color:var(--blue)}.dock a.on{color:#fff}
-.pillbg{position:absolute;top:5px;bottom:5px;left:0;width:0;border-radius:99px;background:var(--blue2);transition:left .5s var(--ease),width .5s var(--ease)}
+.pillbg{position:absolute;top:5px;bottom:5px;left:0;width:0;border-radius:99px;background:var(--blue2)}
+.pp{position:absolute;top:5px;bottom:5px;left:0;width:100px;background:var(--blue2);visibility:hidden;transform-origin:0 50%;pointer-events:none}
+.pp.l{border-radius:99px 0 0 99px}.pp.r{border-radius:0 99px 99px 0}
 /* ---- 章节转场 ---- */
 #veil{position:fixed;inset:0;z-index:45;display:grid;place-content:center;justify-items:center;gap:18px;background:var(--sky);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .7s cubic-bezier(.4,0,.2,1),visibility 0s .7s}
 #veil.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .55s cubic-bezier(.4,0,.2,1)}

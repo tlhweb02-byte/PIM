@@ -59,8 +59,43 @@
 
   const bar = $("#bar"), dock = $("#dock"), dockbar = $("#dockbar"), links = $$("a", dock), pill = $(".pillbg", dock);
   const marks = links.map((a) => $(a.hash));
+  // 选中底色：停住时就是原来那一整条；移动时换成「左端头 + 中段 + 右端头」三块，只动 transform。
+  // 前缘先到、后缘跟上，拉长时高度压扁一点；中途换目标从当前位置接着走
+  const bez = (x1, y1, x2, y2) => (t) => {
+    const f = (u, a, b) => 3 * (1 - u) * (1 - u) * u * a + 3 * (1 - u) * u * u * b + u * u * u;
+    let lo = 0, hi = 1, u = t;
+    for (let i = 0; i < 18; i++) { u = (lo + hi) / 2; if (f(u, x1, x2) < t) lo = u; else hi = u; }
+    return f(u, y1, y2);
+  };
+  const glide = bez(.32, .72, 0, 1);
+  const pp = ["l", "m", "r"].map((k) => { const e = document.createElement("i"); e.className = "pp " + k; pill.after(e); return e; });
+  let pl = 0, pr = 0, pa = null; // 两端当前位置；pa：正在走的这一段
+  const rest = (l, r) => { pa = null; pl = l; pr = r; pill.style.left = l + "px"; pill.style.width = r - l + "px"; pill.style.visibility = ""; pp.forEach((e) => e.style.visibility = "hidden"); };
+  function pillStep(now) {
+    const k = (now - pa.t0) / pa.d, fast = glide(clamp(k / .7, 0, 1)), slow = glide(clamp(k, 0, 1)), fwd = pa.r1 + pa.l1 > pa.r0 + pa.l0;
+    pl = pa.l0 + (pa.l1 - pa.l0) * (fwd ? slow : fast); pr = pa.r0 + (pa.r1 - pa.r0) * (fwd ? fast : slow);
+    if (k >= 1) return rest(pa.l1, pa.r1);
+    const h = pill.offsetHeight, c = h / 2, len = pr - pl;
+    const extra = len - (pa.r0 - pa.l0 + (pa.r1 - pa.l1 - pa.r0 + pa.l0) * slow); // 比该有的宽度多出来的部分
+    const thin = 1 - .15 * clamp(extra / Math.max(h, .3 * Math.abs(pa.l1 - pa.l0)), 0, 1);
+    pp[0].style.transform = `translateX(${pl}px) scaleY(${thin})`;
+    pp[1].style.transform = `translateX(${pl + c - .5}px) scale(${Math.max(0, len - 2 * c + 1) / 100},${thin})`;
+    pp[2].style.transform = `translateX(${pr - c}px) scaleY(${thin})`;
+  }
+  function pillTo(a) {
+    const l1 = a.offsetLeft, r1 = l1 + a.offsetWidth;
+    if (calm || !pill.style.width) return rest(l1, r1);
+    const now = performance.now();
+    if (pa) pillStep(now); // 从当前帧接管
+    const c = pill.offsetHeight / 2;
+    pp.forEach((e, i) => { e.style.visibility = "visible"; if (i !== 1) e.style.width = c + "px"; });
+    pill.style.visibility = "hidden";
+    pa = { l0: pl, r0: pr, l1, r1, t0: now, d: W <= 820 ? 430 : 300 };
+    pillStep(now);
+  }
   let cur = -1, lock = -1; // lock：跳转途中，导航直接停在目标章节
   function frame() {
+    if (pa) pillStep(performance.now());
     cx += (mx - cx) * .07; cy += (my - cy) * .07;
     const de = document.documentElement, y = scrollY;
     bar.style.scale = `${clamp(y / (de.scrollHeight - H), 0, 1)} 1`;
@@ -70,7 +105,7 @@
     if (lock >= 0) n = lock;
     if (n !== cur) {
       cur = n; links.forEach((a, i) => a.classList.toggle("on", i === n));
-      const a = links[n]; pill.style.left = a.offsetLeft + "px"; pill.style.width = a.offsetWidth + "px";
+      const a = links[n]; pillTo(a);
       dock.scrollTo({ left: a.offsetLeft - dock.clientWidth / 2 + a.offsetWidth / 2, behavior: "smooth" });
     }
     if (!calm) {
