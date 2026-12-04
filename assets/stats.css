@@ -1,0 +1,74 @@
+/* 数据统计页（/stats）：2026-12-04 按 ui-ux-pro-max 的数据仪表盘规则调整（用户要求）。
+   页头 → 筛选条 → 一句话结论 → 指标卡 → 浣客生图 → 压缩与表格 → 每日明细。
+   数字用等宽数字（tabular-nums），环比用箭头 + 正负号 + 文字，不只靠颜色；点击区至少 44px，有焦点框；
+   颜色只用 motion.css 的变量（图表配色在 mod_stats.PALETTE，画布读不到 CSS 变量）。注意注释里不能写尖括号标签。 */
+
+/* 页头 */
+.st-key-stats-hero { gap: 0.35rem; padding-top: 0.5rem; }
+.stats-eyebrow { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.st-key-stats-hero h1 { font-size: clamp(1.75rem, 2.6vw, 2.25rem) !important; font-weight: 800 !important; letter-spacing: -0.02em; line-height: 1.3 !important; padding: 0 !important; }
+.stats-lead { margin: 0.15rem 0 0; font-size: 1rem; line-height: 1.6; color: var(--text-2); }
+
+/* 筛选条：分段按钮、下拉框高度至少 44px */
+.st-key-stats-filter { margin-top: 0.75rem; }
+.st-key-stats-filter [data-testid="stButtonGroup"] button { min-height: 2.75rem; padding-inline: 0.9rem; }
+/* 窄屏时间范围按钮换行，不横向滚动 */
+.st-key-stats-filter [data-testid="stButtonGroup"] div:has(> button) { flex-wrap: wrap; row-gap: 0.5rem; }
+.st-key-stats-filter [data-baseweb="select"] > div, .st-key-stats-filter [data-baseweb="input"] { min-height: 2.75rem; }
+
+/* 一句话结论 */
+.stats-insight {
+  margin: 0.25rem 0 0; padding: 0.85rem 1rem; border-left: 3px solid var(--ink); border-radius: 0 8px 8px 0;
+  background: var(--soft); color: var(--ink); font-size: 1rem; line-height: 1.65;
+}
+
+/* 指标卡：窄屏自动换行，不横向滚动 */
+.stats-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 0.75rem; margin: 0.25rem 0 0.5rem; }
+.stats-kpi { display: flex; flex-direction: column; gap: 0.35rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.stats-kpi-label { font-size: 0.875rem; font-weight: 500; color: var(--text-2); }
+.stats-kpi-value {
+  font-size: clamp(1.6rem, 2.4vw, 2rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.01em;
+  color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.stats-kpi-value span { margin-left: 0.3rem; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
+.stats-kpi-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-top: auto; }
+.stats-kpi-sub { font-size: 0.8rem; line-height: 1.5; color: var(--muted); }
+.stats-delta {
+  display: inline-flex; align-items: baseline; gap: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 999px;
+  font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--soft-2); color: var(--text-2);
+}
+.stats-delta em { font-style: normal; font-weight: 400; }
+.stats-delta.up { background: var(--ok-soft); color: var(--ok); }
+.stats-delta.down { background: var(--bad-soft); color: var(--bad); }
+
+/* 章节 */
+.st-key-stats-gen, .st-key-stats-files { margin-top: 1.25rem; gap: 0.75rem; }
+.stats-h2 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--ink); }
+.stats-h3 { margin: 0.5rem 0 0; font-size: 0.95rem; font-weight: 600; color: var(--ink); }
+.stats-desc { margin: 0.2rem 0 0; font-size: 0.875rem; line-height: 1.6; color: var(--muted); }
+
+/* 图例（色块 + 文字），可换行 */
+.stats-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0; padding: 0; list-style: none; }
+.stats-legend li { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; color: var(--text-2); }
+.stats-legend i { width: 0.7rem; height: 0.7rem; border-radius: 2px; }
+
+/* 空状态：说明 + 下一步 */
+.stats-empty {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 1.25rem; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--text-2);
+}
+.stats-empty p { margin: 0; font-size: 0.95rem; line-height: 1.6; }
+.stats-empty.small { min-height: 6rem; justify-content: center; }
+.stats-empty.small p { font-size: 0.875rem; color: var(--muted); }
+.stats-btn, .stats-btn:visited {
+  display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 999px;
+  background: var(--solid); color: var(--on-solid) !important; font-size: 0.9rem; font-weight: 600; text-decoration: none !important;
+  transition: background-color 0.18s ease;
+}
+.stats-btn:hover { background: var(--solid-hover); }
+.stats-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* 每日明细的导出按钮、重试按钮也要 44px */
+.st-key-stats_csv button, .st-key-stats_retry button { min-height: 2.75rem; }
+
+@media (prefers-reduced-motion: reduce) { .stats-btn { transition: none; } }

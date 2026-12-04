@@ -132,6 +132,36 @@ class BackfillTests(unittest.TestCase):
     self.assertEqual(recs[2]["seconds"], 54)
 
 
+class FormatTests(unittest.TestCase):
+  def test_grain_and_bucket(self):
+    self.assertEqual(mod_stats.default_grain(30), "按日")
+    self.assertEqual(mod_stats.default_grain(90), "按周")
+    self.assertEqual(mod_stats.default_grain(365), "按月")
+    self.assertEqual(mod_stats.bucket_key("2026-12-04", "按周"), "2026-11-30")  # 周一
+    self.assertEqual(mod_stats.bucket_key("2026-12-04", "按月"), "2026-12")
+    import pandas as pd
+    df = pd.DataFrame([{"日期": "2026-12-01", "a": 1}, {"日期": "2026-12-03", "a": 2}, {"日期": "2026-12-08", "a": 4}])
+    self.assertEqual(mod_stats.bucketed(df, "按周").to_dict("records"),
+                     [{"日期": "2026-11-30", "a": 3}, {"日期": "2026-12-07", "a": 4}])
+
+  def test_delta_not_color_only(self):
+    self.assertIn("▲ +1,200", mod_stats.delta_html(1300, 100, True))
+    self.assertIn("▼ −3", mod_stats.delta_html(2, 5, True))
+    self.assertIn("持平", mod_stats.delta_html(2, 2, True))
+    self.assertEqual(mod_stats.delta_html(2, 5, False), "")
+
+  def test_kpi_escapes(self):
+    self.assertIn("&lt;b&gt;", mod_stats.kpi_html("<b>", "1", "张"))
+
+  def test_insight(self):
+    tools = mod_stats.summarize_tools(SummaryTests.EVENTS)
+    totals = {"excel_cleaned": 2, "compressed_images": 1200, "saved_bytes": 0}
+    text = mod_stats.insight("近 7 天", 10, 4, tools, 4, 3, totals, True)
+    self.assertEqual(text, "近 7 天浣客生图出图 10 张，比上期多 6 张，图层拆分最多（6 张，占 60%）；任务成功率 75%。"
+                           "表格转化 2 个，图片压缩 1,200 张。")
+    self.assertTrue(mod_stats.insight("今天", 0, 0, tools, 0, 0, totals, True).startswith("今天没有浣客生图任务。"))
+
+
 def _page():
   from modules import mod_stats
   mod_stats.render_ui()
@@ -142,12 +172,19 @@ class PageTests(Base):
     with mock.patch.object(mod_stats, "_load_all_records", return_value=(sheet or {}, err)):
       return AppTest.from_function(_page).run(timeout=30)
 
+  @staticmethod
+  def _html(at):
+    return "\n".join(e.proto.body for e in at.get("html"))
+
   def test_empty(self):
     at = self._run(err="未连通")
     self.assertEqual(len(at.exception), 0)
     self.assertEqual(at.title[0].value, "数据统计")
-    self.assertIn("这段时间没有浣客生图的记录。", [i.value for i in at.info])
+    body = self._html(at)
+    self.assertIn("这段时间没有浣客生图任务", body)
+    self.assertIn('href="/dam"', body)
     self.assertTrue(any("未连通" in w.value for w in at.warning))
+    self.assertEqual(at.button(key="stats_retry").label, "重试")
 
   def test_with_data_and_ranges(self):
     today = usage.today().isoformat()
@@ -155,17 +192,21 @@ class PageTests(Base):
     usage.record("expand", False, model="快速", user=usage.GUEST)
     at = self._run({today: {"compressed_images": 4, "saved_bytes": 2048, "excel_cleaned": 1}})
     self.assertEqual(len(at.exception), 0)
-    metrics = {m.label: m.value for m in at.metric}
-    self.assertEqual(metrics["浣客生图出图"], "2 张")
-    self.assertEqual(metrics["生图任务"], "2 次")
-    self.assertEqual(metrics["压缩图片"], "4 张")
-    self.assertEqual(metrics["转化表格"], "1 个")
-    self.assertEqual([s.value for s in at.subheader], ["浣客生图", "图片压缩与表格转化"])
+    body = self._html(at)
+    self.assertIn("近 30 天浣客生图出图 2 张", body)
+    for label in ("浣客生图出图", "生图任务", "图片压缩", "表格转化", "节约工时"):
+      self.assertIn(f'stats-kpi-label">{label}<', body)
+    self.assertIn("成功率 50%", body)
+    self.assertEqual(len(at.get("vega_lite_chart")), 3)  # 生图 1 张 + 压缩、表格各 1 张
+    self.assertEqual(at.selectbox(key="stats_grain_近 30 天").value, "按日")
     for choice in mod_stats.RANGES:
       with self.subTest(choice=choice):
         with mock.patch.object(mod_stats, "_load_all_records", return_value=({}, None)):
           at.segmented_control(key="stats_range").set_value(choice).run(timeout=30)
         self.assertEqual(len(at.exception), 0)
+    with mock.patch.object(mod_stats, "_load_all_records", return_value=({}, None)):
+      at.selectbox(key="stats_grain_自定义").set_value("按月").run(timeout=30)
+    self.assertEqual(len(at.exception), 0)
 
 
 class HookTests(Base):
