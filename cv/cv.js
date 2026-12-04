@@ -309,15 +309,54 @@
   $$(".cols-row,.olds,.steps,.pil-row").forEach((row) => {
     const kids = [...row.children], tip = document.createElement("p");
     tip.className = "swipe"; tip.setAttribute("aria-hidden", "true");
-    tip.innerHTML = kids.map(() => "<i></i>").join("") + "<b></b>"; row.after(tip);
-    const dots = $$("i", tip), no = $("b", tip); let at = -1;
+    // 选中的长条是一个共用的胶囊（em），跟着手指 1:1 连续移动，只动 transform；圆点间距 12px，胶囊宽 18px
+    tip.innerHTML = `<span>${kids.map(() => "<i></i>").join("")}<em></em></span><b></b>`; row.after(tip);
+    const dots = $$("i", tip), cap = $("em", tip), no = $("b", tip), STEP = 12; let at = -1;
+    // 每张卡片「停好」时的 scrollLeft（按吸附方式算），滑到头放不下的几张均分最后一段
+    const stops = (max) => {
+      const rr = row.getBoundingClientRect(), x = row.scrollLeft, pad = parseFloat(getComputedStyle(row).scrollPaddingLeft) || 0;
+      const a = kids.map((k, i) => {
+        const r = k.getBoundingClientRect(), al = getComputedStyle(k).scrollSnapAlign;
+        const v = al.includes("center") ? x + r.left + r.width / 2 - rr.left - rr.width / 2 : al.includes("start") ? x + r.left - rr.left - pad : k.offsetLeft - kids[0].offsetLeft;
+        return i ? clamp(v, 0, max) : 0;
+      });
+      let s = a.findIndex((v, i) => i && v >= max - 2); if (s < 0) return a;
+      for (let i = s; i < a.length; i++) a[i] = a[s - 1] + (max - a[s - 1]) * (i - s + 1) / (a.length - s);
+      return a;
+    };
+    // 停下时是第几张（原规则：最近的一张，滑到头算最后一张），页码文字只认这个
+    const page = (max, x) => {
+      if (max > 0 && x >= max - 2) return kids.length - 1;
+      let n = 0, best = 1e9;
+      kids.forEach((k, i) => { const d = Math.abs(k.offsetLeft - kids[0].offsetLeft - x); if (d < best) { best = d; n = i; } });
+      return n;
+    };
+    let pNow = 0, raf = 0, rest = 0;
+    const draw = (p) => {
+      pNow = p; cap.style.transform = p ? `translateX(${(STEP * p).toFixed(2)}px)` : "";
+      dots.forEach((d, j) => {
+        const o = STEP * clamp(j - p, 0, 1), l = STEP * j + o; // 胶囊右边的圆点让出位置
+        d.style.transform = o ? `translateX(${o.toFixed(2)}px)` : "";
+        d.style.opacity = l >= STEP * p - .5 && l + 6 <= STEP * p + 18.5 ? "0" : ""; // 被胶囊整个盖住就不画，免得边缘透出
+      });
+    };
+    // 滚动停下后，胶囊归位到这一页（吸附的横滑区本来就停在页上，只差零点几像素）
+    const settle = () => {
+      const n = page(row.scrollWidth - row.clientWidth, row.scrollLeft), from = pNow, t0 = performance.now();
+      if (calm || Math.abs(from - n) < .01) return draw(n);
+      const step = (now) => { const k = clamp((now - t0) / 300, 0, 1); draw(from + (n - from) * glide(k)); if (k < 1) raf = requestAnimationFrame(step); };
+      raf = requestAnimationFrame(step);
+    };
     const sync = () => {
       const max = row.scrollWidth - row.clientWidth, x = row.scrollLeft;
-      let n = 0, best = 1e9;
-      if (max > 0 && x >= max - 2) n = kids.length - 1; // 滑到头就算最后一张
-      else kids.forEach((k, i) => { const d = Math.abs(k.offsetLeft - kids[0].offsetLeft - x); if (d < best) { best = d; n = i; } });
-      if (n === at) return; at = n;
-      dots.forEach((d, i) => d.classList.toggle("on", i === n)); no.textContent = `${n + 1} / ${kids.length}`;
+      let p = 0;
+      if (max > 2) {
+        const a = stops(max);
+        for (let i = 0; i < a.length - 1; i++) if (x >= a[i] - .5) p = i + clamp((x - a[i]) / (a[i + 1] - a[i] || 1), 0, 1);
+      }
+      cancelAnimationFrame(raf); draw(p); clearTimeout(rest); rest = setTimeout(settle, 160);
+      const n = page(max, x); if (n === at) return; at = n;
+      no.textContent = `${n + 1} / ${kids.length}`;
     };
     row.addEventListener("scroll", sync, { passive: true }); sync();
   });
