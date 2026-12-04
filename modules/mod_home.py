@@ -10,7 +10,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets"
 # 对话气泡 /（浣熊 Logo）/ 雷达 / 图片 / 球体 / 圆环 / 拼图 / 卡片 / 网格 / 字形 / 柱状图
 # 不放的导航项：账号、电脑开关（只限站长）、VPN 订阅（凭口令）
 SECTIONS = [
-    ("AI 服务", "AI 服务", "Claude、ChatGPT 远程配置，配好当场验收。"),
+    ("AI 服务", "AI 服务", "AI 生图、智能扩图，Claude / ChatGPT 配置，一站搞定。"),  # 第一屏小字是全站 slogan（用户要求）
     ("Claude 检测", "Claude / ChatGPT 检测", "Claude、ChatGPT 网络环境与分流，打开就自检。"),
     ("素材生成", "浣客生图", "素材生成、一键抠图、图层拆分、高清放大，一站出图。"),
     ("图片压缩", "图片压缩", "批量压缩图片与 ZIP，保留目录结构。"),
@@ -23,7 +23,7 @@ SECTIONS = [
 ]
 
 # 首页上显示的名字与页面标题不同的（用户要求）；:rainbow 只是把「AI」单独包起来，流光效果在 home.css
-DISPLAY = {"AI 服务": "浣客 :rainbow[AI] 服务"}
+DISPLAY = {"AI 服务": "浣客 :rainbow[AI]"}  # 不带「服务」两个字（用户要求，2026-12-03）
 
 
 def _section(i, section, pages):
