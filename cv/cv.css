@@ -77,11 +77,12 @@ html:not([data-theme=dark]) .theme-btn .sun,html[data-theme=dark] .theme-btn .mo
 .pp{position:absolute;top:5px;bottom:5px;left:0;width:100px;background:var(--blue2);visibility:hidden;transform-origin:0 50%;pointer-events:none}
 .pp.l{border-radius:99px 0 0 99px}.pp.r{border-radius:0 99px 99px 0}
 /* ---- 章节转场 ---- */
-#veil{position:fixed;inset:0;z-index:45;display:grid;place-content:center;justify-items:center;gap:18px;background:var(--sky);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .7s cubic-bezier(.4,0,.2,1),visibility 0s .7s}
-#veil.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .55s cubic-bezier(.4,0,.2,1)}
-#veil b{font-size:var(--fs-veil);font-weight:800;line-height:1.1;color:var(--blue);opacity:0;translate:0 16px;transition:opacity .4s,translate .7s var(--ease)}
-#veil.on b{opacity:1;translate:0 0;transition-delay:.15s}
-#veil i{width:64px;height:4px;border-radius:4px;background:var(--or);scale:0 1;transition:scale .8s var(--ease)}#veil.on i{scale:1 1;transition-delay:.2s}
+#veil{position:fixed;inset:0;z-index:45;display:grid;place-content:center;justify-items:center;gap:18px;background:var(--sky);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s cubic-bezier(.32,.72,0,1),visibility 0s .22s}
+#veil.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s cubic-bezier(.32,.72,0,1)}
+@media (max-width:820px){#veil{transition:opacity .3s cubic-bezier(.32,.72,0,1),visibility 0s .3s}#veil.on{transition:opacity .3s cubic-bezier(.32,.72,0,1)}}
+#veil b{font-size:var(--fs-veil);font-weight:800;line-height:1.1;color:var(--blue);opacity:0;translate:0 16px;transition:opacity .25s,translate .4s cubic-bezier(.32,.72,0,1)}
+#veil.on b{opacity:1;translate:0 0;transition-delay:.06s}
+#veil i{width:64px;height:4px;border-radius:4px;background:var(--or);scale:0 1;transition:scale .45s cubic-bezier(.32,.72,0,1)}#veil.on i{scale:1 1;transition-delay:.08s}
 /* ---- 封面 ---- */
 .cover,.index{height:calc(1200*var(--u));min-height:560px;background:var(--sky);overflow:hidden}
 .orb{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.95),rgba(255,255,255,.12) 70%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.8)}

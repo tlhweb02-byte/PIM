@@ -135,22 +135,29 @@
   // 系统开了「减少动态效果」时一律用淡入淡出（只变透明度），也不瞬间跳
   const veil = $("#veil"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let trip = 0; // 每次跳转加 1，连续点击时只认最后一次
+  let t0trip = 0; // 这次跳转开始的时间
   const stop = () => { trip++; lock = -1; veil.classList.remove("on"); };
-  // 用户自己滚动时，中断正在进行的平缓滚动，不跟用户抢
-  ["wheel", "touchstart"].forEach((ev) => addEventListener(ev, () => { if (lock >= 0 && !veil.classList.contains("on")) stop(); }, { passive: true }));
+  // 用户自己滚动、点遮罩或按 Esc 时立即取消跳转（遮罩从当前透明度淡出），不跟用户抢。
+  // 刚点下的 0.15 秒内不认滚轮：触控板的惯性滚动还在发事件，不算用户想取消
+  const cancel = () => { if (lock >= 0) stop(); };
+  addEventListener("wheel", () => { if (performance.now() - t0trip > 150) cancel(); }, { passive: true });
+  addEventListener("touchstart", cancel, { passive: true });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") cancel(); });
+  veil.addEventListener("click", cancel);
   // 品牌章节往上叠了一个圆角的高度，落点要跳过这一段
   const topOf = (el) => Math.min(el.getBoundingClientRect().top + scrollY + (el.classList.contains("chapter") ? -parseFloat(getComputedStyle(el).marginTop) : 0), document.documentElement.scrollHeight - H);
   const jump = (y) => scrollTo({ top: y, behavior: "instant" });
   async function travel(t, hash) {
     const el = t.classList.contains("brand") ? t.parentElement : t; // sticky 元素自身的位置不可靠
-    const me = ++trip, from = scrollY, dist = topOf(el) - from;
+    const me = ++trip, from = scrollY, dist = topOf(el) - from; t0trip = performance.now();
     history.replaceState(null, "", hash);
     lock = marks.indexOf(t);
     if (!calm && Math.abs(dist) <= H * 1.6 && !veil.classList.contains("on")) {
-      const t0 = performance.now(), dur = 900 + 300 * Math.abs(dist) / H;
+      // 手机约 0.6～0.7 秒、桌面取三分之二，远一点的稍长
+      const t0 = performance.now(), dur = (W <= 820 ? 600 : 400) * (1 + .18 * Math.abs(dist) / H);
       const step = (now) => {
         if (me !== trip) return;
-        const k = clamp((now - t0) / dur, 0, 1), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2;
+        const k = clamp((now - t0) / dur, 0, 1), e = glide(k);
         jump(from + dist * e);
         if (k < 1) requestAnimationFrame(step); else lock = -1;
       };
@@ -162,15 +169,15 @@
     // 等遮罩真正盖满再跳（卡顿时淡入会变慢，不能只数时间），最多等 4 秒
     await Promise.race([Promise.all(veil.getAnimations().map((x) => x.finished.catch(() => {}))), wait(4000)]);
     if (me !== trip) return;
-    await wait(120); if (me !== trip) return;
+    await wait(60); if (me !== trip) return;
     jump(topOf(el));
     // 等目标页首图加载好再揭开，最多等 1.2 秒
     const im = $("img", t);
     if (im) { im.loading = "eager"; await Promise.race([im.decode().catch(() => {}), wait(1200)]); }
-    await wait(260); if (me !== trip) return;
+    await wait(120); if (me !== trip) return;
     jump(topOf(el));
     veil.classList.remove("on");
-    await wait(700); if (me === trip) lock = -1;
+    await wait(350); if (me === trip) lock = -1;
   }
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]'); if (!a) return;
