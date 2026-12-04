@@ -283,9 +283,16 @@
   const host = document.querySelector('[data-testid="stApp"]') || document.body;
   host.prepend(canvas);
 
+  // 右侧章节圆点：所有圆点共用一个选中胶囊（2026-12-04，界面连续性规范的模式 g，用户要求）。
+  // 圆点 6px、间距 10px，选中位空出 16px 放 6×22 的胶囊（与原来选中点变高时的静止画面逐像素一致）；
+  // 圆点和胶囊都只改 transform，不再给 height 做动画。样式里的点击区在 home.css
+  const DOT = 6, STEP = 16, CAP = 22, OPEN = CAP - DOT;
   const dots = document.createElement("nav");
   dots.setAttribute("aria-label", "章节");
-  dots.style.cssText = "position:fixed;right:24px;top:50%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;gap:10px;";
+  dots.style.cssText = `position:fixed;right:24px;top:50%;width:${DOT}px;transform:translateY(-50%);z-index:5;`;
+  const cap = document.createElement("div");
+  cap.setAttribute("aria-hidden", "true");
+  cap.style.cssText = `position:absolute;left:0;top:0;width:${DOT}px;height:${CAP}px;border-radius:3px;pointer-events:none;z-index:1;transform-origin:50% 0;`;
   host.append(dots);
 
   // 颜色：粒子本色随主题；气泡里的「AI」流光取 home.css 的 --ai-1…5，与左边标题的「AI」一致
@@ -435,21 +442,52 @@
     return last;
   }
 
-  function syncDots(active) {
-    if (dots.children.length !== sections.length) {
-      dots.replaceChildren(...sections.map((s, i) => {
+  // 只在值变了时写样式，每帧调用也不抖动
+  const put = (el, key, val) => { const memo = el.__pim || (el.__pim = {}); if (memo[key] !== val) { memo[key] = val; el.style[key] = val; } };
+  let dotBtns = [], capTop = -1, capBot = -1, capAt = 0;
+  // p：连续的滚动进度（0..章节数-1，停在章节附近时是整数）
+  function syncDots(p, now) {
+    if (dotBtns.length !== sections.length) {
+      dotBtns = sections.map((s, i) => {
         const b = document.createElement("button");
         const label = s.querySelector("h1, h2")?.textContent || `第 ${i + 1} 屏`;
         b.setAttribute("aria-label", label); b.title = label;
-        b.style.cssText = "width:6px;height:6px;padding:0;border:0;border-radius:3px;cursor:pointer;transition:all .5s cubic-bezier(.16,1,.3,1);";
+        b.style.cssText = `position:absolute;left:0;top:0;width:${DOT}px;height:${DOT}px;padding:0;border:0;border-radius:3px;cursor:pointer;`;
         b.onclick = () => s.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
         return b;
-      }));
+      });
+      dots.replaceChildren(...dotBtns, cap);
+      dots.style.height = `${STEP * dotBtns.length - STEP + CAP}px`;
+      capTop = -1;
     }
-    [...dots.children].forEach((b, i) => {
-      const on = i === active;
-      b.style.height = on ? "22px" : "6px";
-      b.style.background = on ? `rgb(${INK})` : ink(0.25);
+    if (!dotBtns.length) return;
+    // 「减少动态效果」：直接落到最近的一屏，不拉伸、不平移过渡
+    p = Math.min(Math.max(reduceMotion ? Math.round(p) : p, 0), dotBtns.length - 1);
+    const active = Math.round(p), dim = ink(0.25);
+    // 胶囊两端各自追目标：顺着运动方向的一端快（前缘先走）、另一端慢（后缘跟进），途中拉长并变细，最长时宽度约 85%。
+    // 只看各端自己往哪走，中途反向也从当前位置接着走，不跳；慢的一端约 0.3 秒追上（手机约 0.43 秒）
+    const top = p * STEP, dt = capAt ? Math.min(0.1, (now - capAt) / 1000) : 0;
+    capAt = now;
+    if (capTop < 0 || reduceMotion) { capTop = top; capBot = top + CAP; }
+    else {
+      const fast = 1 - Math.exp(-dt * 34), slow = 1 - Math.exp(-dt * (isMobile ? 7 : 10));
+      capTop += (top - capTop) * (top < capTop ? fast : slow);
+      capBot += (top + CAP - capBot) * (top + CAP > capBot ? fast : slow);
+      if (Math.abs(top - capTop) < 0.02) capTop = top;
+      if (Math.abs(top + CAP - capBot) < 0.02) capBot = top + CAP;
+    }
+    const len = Math.max(CAP, capBot - capTop), thin = 1 - 0.15 * clamp01((len - CAP) / OPEN);
+    put(cap, "transform", `translateY(${capTop.toFixed(2)}px) scale(${thin.toFixed(3)}, ${(len / CAP).toFixed(4)})`);
+    put(cap, "background", `rgb(${INK})`);
+    dotBtns.forEach((b, i) => {
+      // 选中位空出的 16px 跟着进度连续打开 / 合上，相邻圆点平移让位
+      const y = i * STEP + OPEN * clamp01(i - p);
+      put(b, "transform", `translateY(${y.toFixed(2)}px)`);
+      // 被胶囊整个盖住的圆点不画，免得从胶囊圆角的抗锯齿边上透出来（静止时与原来的单个 6×22 选中点一致）
+      put(b, "background", thin > 0.999 && y >= capTop - 0.01 && y + DOT <= capTop + len + 0.01 ? "transparent" : dim);
+      if ((b.getAttribute("aria-current") === "true") !== (i === active)) {
+        if (i === active) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+      }
     });
   }
 
@@ -584,7 +622,7 @@
     lastFrame = now;
     const p = Math.min(shown, SHAPES.length - 1);
     const a = Math.floor(p), b = Math.min(a + 1, SHAPES.length - 1), q = p - a, t = smooth(q);
-    syncDots(Math.round(goal));
+    syncDots(goal, now);
 
     // 视角：章节视角 + 轻微摆动 + 鼠标视差（阻尼跟随）
     const sway = reduceMotion ? 0 : Math.sin(time * 0.25) * 0.12;

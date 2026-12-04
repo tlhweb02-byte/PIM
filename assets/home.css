@@ -43,8 +43,8 @@
   [class*="st-key-home-sec-"] [data-testid="stPageLink"] a, [class*="st-key-home-sec-"] [data-testid="stPageLink"] a [data-testid="stIconMaterial"] { transition: none; }
   [class*="st-key-home-sec-"] [data-testid="stPageLink"] a:hover [data-testid="stIconMaterial"] { transform: none; }
 }
-/* 右侧章节圆点（particles.js 生成，6px 大小由脚本写死）：外观不变，用伪元素把点击区扩到 44px 宽、上下连成一片 */
-nav[aria-label="章节"] button { position: relative; }
+/* 右侧章节圆点（particles.js 生成，6px 圆点 + 一个共用的选中胶囊，位置由脚本用 transform 写）：
+   用伪元素把点击区扩到 44px 宽、上下连成一片（圆点是绝对定位，伪元素以它为参照） */
 nav[aria-label="章节"] button::before { content: ""; position: absolute; inset: -5px -19px; }
 nav[aria-label="章节"] button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 
