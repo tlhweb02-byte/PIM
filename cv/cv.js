@@ -272,8 +272,70 @@
   }));
 
   // 主题切换
-  const pick = (i) => { $$(".tabs button").forEach((b, k) => b.setAttribute("aria-selected", k === i)); $$(".acc figure").forEach((f, k) => f.classList.toggle("on", k === i)); };
-  $$(".tabs button,.acc figure").forEach((b) => ["click", ...(fine ? ["pointerenter"] : [])].forEach((ev) => b.addEventListener(ev, () => pick(+b.dataset.th))));
+  // 选中底色是一个共用胶囊（左端头 + 中段 + 右端头，只动 transform），从旧标签滑到新标签，停下后交还给按钮自己的底色；
+  // 手风琴用 FLIP：先量旧位置再切换，卡片用 transform 从旧位置缩放到新位置；标题反向缩放不变形，
+  // 图片每帧按卡片看得见的宽度定宽再反向缩放（cover 的取景随宽度变，单靠缩放会露空或变形），只重排这一张图。只在点击时切换（用户要求）
+  const tabs = $(".tabs"), tbs = $$(".tabs button"), accs = $$(".acc figure");
+  let th = Math.max(0, tbs.findIndex((b) => b.getAttribute("aria-selected") === "true"));
+  const tcap = (() => {
+    if (!tabs) return null;
+    const ps = ["r", "m", "l"].map((k) => { const e = document.createElement("i"); e.className = "tcap " + k; e.setAttribute("aria-hidden", "true"); tabs.prepend(e); return e; }).reverse();
+    let L = 0, R = 0, T = 0, a = null, raf = 0;
+    const step = (now) => {
+      const k = (now - a.s) / a.d, fast = glide(clamp(k / .7, 0, 1)), slow = glide(clamp(k, 0, 1)), fwd = a.l1 + a.r1 > a.l0 + a.r0;
+      L = a.l0 + (a.l1 - a.l0) * (fwd ? slow : fast); R = a.r0 + (a.r1 - a.r0) * (fwd ? fast : slow); T = a.t0 + (a.t1 - a.t0) * glide(clamp(k / .85, 0, 1));
+      if (k >= 1) { ps.forEach((e) => e.style.visibility = ""); a.end(); a = null; return; }
+      const h = a.h, c = h / 2, extra = R - L - (a.r0 - a.l0 + (a.r1 - a.l1 - a.r0 + a.l0) * slow);
+      const thin = 1 - .15 * clamp(extra / Math.max(h, .3 * Math.abs(a.l1 - a.l0)), 0, 1);
+      ps[0].style.transform = `translate(${L}px,${T}px) scaleY(${thin})`;
+      ps[1].style.transform = `translate(${L + c - .5}px,${T}px) scale(${Math.max(0, R - L - 2 * c + 1) / 100},${thin})`;
+      ps[2].style.transform = `translate(${R - c}px,${T}px) scaleY(${thin})`;
+      raf = requestAnimationFrame(step);
+    };
+    return (from, to, end) => { // from / to：按钮；正在走的话从当前位置接着走
+      cancelAnimationFrame(raf);
+      const f = a ? { l: L, r: R, t: T } : { l: from.offsetLeft, r: from.offsetLeft + from.offsetWidth, t: from.offsetTop };
+      const h = to.offsetHeight;
+      a = { l0: f.l, r0: f.r, t0: f.t, l1: to.offsetLeft, r1: to.offsetLeft + to.offsetWidth, t1: to.offsetTop, h, s: performance.now(), d: W <= 820 ? 430 : 300, end };
+      ps.forEach((e) => { e.style.visibility = "visible"; e.style.height = h + "px"; if (e !== ps[1]) e.style.width = h / 2 + "px"; });
+      step(a.s);
+    };
+  })();
+  let accRaf = 0;
+  const flipAcc = (i) => {
+    const look = (f, x, s, bw) => { // s：横向缩放，bw：卡片新的布局宽度；圆角按比例修正
+      const im = $("img", f).style, rest = s === 1 && !x;
+      f.style.transform = rest ? "" : `translateX(${x}px) scaleX(${s})`;
+      f.style.borderRadius = rest ? "" : `${f._r / s}px / ${f._r}px`;
+      im.width = rest ? "" : bw * s + "px"; im.maxWidth = rest ? "" : "none"; im.marginLeft = rest ? "" : (bw - bw * s) / 2 + "px";
+      im.transform = rest ? "" : `scaleX(${1 / s})`;
+      $("figcaption", f).style.transform = rest ? "" : `scaleX(${1 / s})`;
+    };
+    const before = accs.map((f) => f.getBoundingClientRect()); // 当前看到的位置（动画途中也从这一帧接着走）
+    cancelAnimationFrame(accRaf);
+    accs.forEach((f) => { look(f, 0, 1); f.classList.toggle("on", +f.dataset.th === i); });
+    if (calm) return;
+    const after = accs.map((f) => f.getBoundingClientRect()), t0 = performance.now(), d = W <= 820 ? 600 : 400;
+    accs.forEach((f) => f._r = parseFloat(getComputedStyle(f).borderTopLeftRadius) || 0);
+    const step = (now) => {
+      const k = clamp((now - t0) / d, 0, 1), e = glide(k);
+      accs.forEach((f, j) => {
+        const a = before[j], b = after[j];
+        if (k >= 1 || !b.width) return look(f, 0, 1);
+        look(f, a.left + (b.left - a.left) * e - b.left, (a.width + (b.width - a.width) * e) / b.width, b.width);
+      });
+      if (k < 1) accRaf = requestAnimationFrame(step);
+    };
+    step(t0);
+  };
+  const pick = (i) => {
+    if (i === th) return;
+    const old = tbs[th]; th = i;
+    if (tcap && !calm && old && tbs[i]) { tabs.classList.add("moving"); tcap(old, tbs[i], () => tabs.classList.remove("moving")); }
+    tbs.forEach((b, k) => b.setAttribute("aria-selected", k === i));
+    if (accs.length) flipAcc(i);
+  };
+  $$(".tabs button,.acc figure").forEach((b) => b.addEventListener("click", () => pick(+b.dataset.th)));
 
   // 自动化步骤轮播高亮
   const au = $$(".shotx"); let ai = 0;

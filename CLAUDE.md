@@ -199,6 +199,7 @@
   - 看大图（`#lb`）从缩略图展开、关闭时缩回当前这张的缩略图（FLIP，用户要求）：`cv.js` 的 `open()` / `shut()` 用 Web Animations 只动大图的 transform，背景只变颜色透明度和模糊；Esc 走 `cancel` 事件也有缩回动画；中途关闭从当前帧接着走。不要再给大图加 CSS 的 `zin` 入场动画。
   - 「主站」面板（`.hpop`）从左下角按钮处缩放展开（0.92→1，桌面 240ms、手机 360ms），链接用 `--d` 每项晚 25ms 依次淡入，收起按三分之二时长缩回；新增链接时补上对应的 `nth-child` 延时。
   - 手机横滑区的页码（`.swipe`）是一个共用胶囊 `em`，按卡片吸附位置换算成连续页数、跟手 1:1 移动（只动 transform），停下后归位到原规则的那一页；圆点间距写死 12px、胶囊 18px，改圆点尺寸要同步 `cv.js` 的 `STEP`。
+  - UGG 主题标签和手风琴（`.tabs` / `.acc`）只在点击时切换（桌面原来是悬停即切换，按动效规范改为点击）：标签选中底色移动时是共用胶囊 `.tcap`，只在 `.tabs.moving` 期间给 `.tabs` 加层叠上下文、把按钮底色挪到 `::before`（静止时加了会让圆角抗锯齿变样）；手风琴用 FLIP（`cv.js` 的 `flipAcc()`），不要给 `.acc figure` 加回 flex 过渡。
   - 测试：`test_cv`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「环境检测」菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
