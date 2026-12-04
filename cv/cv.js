@@ -383,22 +383,86 @@
     try { await navigator.clipboard.writeText(b.dataset.copy); say("已复制 " + b.dataset.copy); } catch { say(b.dataset.copy); }
   });
 
-  // 看大图
+  // 看大图：从缩略图放大展开，关闭时缩回当前这张的缩略图（FLIP，只动 transform；背景只变透明度和模糊）。
+  // 上一张 / 下一张从对应一侧滑入；中途关闭从当前帧接着缩回；减少动态效果时只淡入淡出 150ms
   const box = $(".lbs", lb), big = $("img", lb), cnt = $(".cnt", lb); let group = [], gi = 0;
-  const show = (i) => {
+  const LBE = "cubic-bezier(.32,.72,0,1)", BG = "rgba(10,12,18,.9)", CLEAR = "rgba(10,12,18,0)";
+  const ui = () => $$(".x,.pv,.nx,.cnt", lb).filter((e) => !e.hidden);
+  let lbTrip = 0, closing = false, ghost = null; // ghost：飞行途中藏起来的缩略图（免得和大图重影）
+  const hideThumb = (im) => { if (ghost) ghost.style.visibility = ""; ghost = im; if (im) im.style.visibility = "hidden"; };
+  const halt = () => [lb, big, ...$$(".x,.pv,.nx,.cnt", lb)].forEach((e) => e.getAnimations().forEach((x) => x.cancel()));
+  const thumbOf = (i) => { // 这张的缩略图在屏幕上看得见才返回
+    const im = group[i] && $("img", group[i]); if (!im) return null;
+    const r = im.getBoundingClientRect();
+    return r.width > 4 && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W ? { im, r } : null;
+  };
+  const toward = (r0, r1) => { // 把自然位置 r1 的大图盖到缩略图 r0 上（transform-origin 为左上角）
+    const long = box.classList.contains("long"), s = long ? r0.width / r1.width : Math.max(r0.width / r1.width, r0.height / r1.height);
+    const x = r0.left + r0.width / 2 - (r1.left + r1.width * s / 2), y = long ? r0.top - r1.top : r0.top + r0.height / 2 - (r1.top + r1.height * s / 2);
+    return `translate(${x}px,${y}px) scale(${s})`;
+  };
+  const show = (i, dir = 0) => {
     gi = (i + group.length) % group.length; const im = $("img", group[gi]);
     box.classList.toggle("long", im.naturalHeight / im.naturalWidth > 1.9 || im.height / im.width > 1.9);
-    big.src = im.src; big.alt = im.alt; box.scrollTop = 0; big.style.animation = "none"; big.offsetWidth; big.style.animation = "";
+    big.src = im.src; big.alt = im.alt; box.scrollTop = 0; big.style.animation = "none"; big.style.transformOrigin = "0 0";
     cnt.textContent = group.length > 1 ? `${gi + 1} / ${group.length}` : "";
     $(".pv", lb).hidden = $(".nx", lb).hidden = group.length < 2;
+    if (!dir) return;
+    big.getAnimations().forEach((x) => x.cancel()); hideThumb(null); box.style.overflow = "";
+    const me = ++lbTrip, go = () => {
+      if (me !== lbTrip) return;
+      if (calm) big.animate({ opacity: [0, 1] }, { duration: 150 });
+      else big.animate([{ transform: `translateX(${dir * (W <= 820 ? 48 : 32)}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: W <= 820 ? 350 : 240, easing: LBE });
+    };
+    big.decode().then(go, go);
   };
+  async function open(i) {
+    const t = calm ? null : thumbOf(i); // 先量缩略图，再打开（打开后页面滚动条消失，位置可能变）
+    closing = false; halt(); hideThumb(null);
+    lb.showModal(); document.documentElement.style.overflow = "hidden"; show(i);
+    const me = ++lbTrip;
+    if (calm) { lb.animate({ opacity: [0, 1] }, { duration: 150 }); return; }
+    const dur = W <= 820 ? 500 : 340;
+    lb.animate([{ backgroundColor: CLEAR, backdropFilter: "blur(0px)" }, { backgroundColor: BG, backdropFilter: "blur(14px)" }], { duration: dur, easing: LBE });
+    ui().forEach((e) => e.animate({ opacity: [0, 1] }, { duration: dur * .5, delay: dur * .5, fill: "backwards" }));
+    big.style.opacity = "0";
+    await Promise.race([big.decode().catch(() => {}), wait(300)]); // 缩略图已经加载过，一般立刻就好
+    if (me !== lbTrip) return;
+    big.style.opacity = "";
+    if (!t || !big.naturalWidth) { big.animate([{ transform: "scale(.92)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: dur, easing: LBE }); return; }
+    box.style.overflow = "hidden"; hideThumb(t.im);
+    const fly = big.animate([{ transform: toward(t.r, big.getBoundingClientRect()) }, { transform: "none" }], { duration: dur, easing: LBE });
+    fly.onfinish = () => { if (me === lbTrip) { box.style.overflow = ""; hideThumb(null); } };
+  }
+  function shut() {
+    if (!lb.open || closing) return;
+    closing = true; const me = ++lbTrip, end = () => { if (me === lbTrip) lb.close(); };
+    big.style.opacity = "";
+    if (calm) { halt(); lb.animate({ opacity: [1, 0] }, { duration: 150, fill: "forwards" }).onfinish = end; return; }
+    const dur = W <= 820 ? 340 : 230; // 收起取展开的三分之二
+    // 从当前帧接着走：先记下现在的样子，再停掉进行中的动画
+    const cs = getComputedStyle(big), from = { transform: cs.transform, opacity: cs.opacity }, bg = getComputedStyle(lb);
+    const back = { backgroundColor: bg.backgroundColor, backdropFilter: bg.backdropFilter };
+    const fade = ui().map((e) => [e, getComputedStyle(e).opacity]);
+    halt(); box.style.overflow = "hidden";
+    lb.animate([back, { backgroundColor: CLEAR, backdropFilter: "blur(0px)" }], { duration: dur, easing: LBE, fill: "forwards" });
+    fade.forEach(([e, o]) => e.animate({ opacity: [o, 0] }, { duration: dur * .5, fill: "forwards" }));
+    const t = thumbOf(gi);
+    const to = t ? { transform: toward(t.r, big.getBoundingClientRect()), opacity: 1 } : { transform: "scale(.96)", opacity: 0 };
+    if (t) hideThumb(t.im);
+    big.animate([from, to], { duration: dur, easing: LBE, fill: "forwards" }).onfinish = end;
+  }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-lb]"); if (!b) return;
     group = $$(`[data-lb="${b.dataset.lb}"]`).filter((x) => !x.closest('[aria-hidden="true"]'));
     let i = group.indexOf(b); if (i < 0) i = group.findIndex((x) => $("img", x).src === $("img", b).src);
-    lb.showModal(); document.documentElement.style.overflow = "hidden"; show(i);
+    open(i);
   });
-  lb.addEventListener("close", () => { document.documentElement.style.overflow = ""; big.removeAttribute("src"); });
-  lb.addEventListener("click", (e) => { if (e.target === box || e.target.closest(".x")) lb.close(); else if (e.target.closest(".pv")) show(gi - 1); else if (e.target.closest(".nx")) show(gi + 1); });
-  lb.addEventListener("keydown", (e) => { if (group.length < 2) return; if (e.key === "ArrowLeft") show(gi - 1); if (e.key === "ArrowRight") show(gi + 1); });
+  lb.addEventListener("cancel", (e) => { e.preventDefault(); shut(); }); // Esc 也走缩回动画
+  lb.addEventListener("close", () => {
+    lbTrip++; closing = false; halt(); hideThumb(null); box.style.overflow = ""; big.style.opacity = "";
+    document.documentElement.style.overflow = ""; big.removeAttribute("src");
+  });
+  lb.addEventListener("click", (e) => { if (e.target === box || e.target.closest(".x")) shut(); else if (e.target.closest(".pv")) show(gi - 1, -1); else if (e.target.closest(".nx")) show(gi + 1, 1); });
+  lb.addEventListener("keydown", (e) => { if (group.length < 2 || closing) return; if (e.key === "ArrowLeft") show(gi - 1, -1); if (e.key === "ArrowRight") show(gi + 1, 1); });
 })();
