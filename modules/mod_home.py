@@ -25,6 +25,20 @@ SECTIONS = [
 # 首页上显示的名字与页面标题不同的（用户要求）；:rainbow 只是把「AI」单独包起来，流光效果在 home.css
 DISPLAY = {"AI 服务": "浣客 :rainbow[AI]"}  # 不带「服务」两个字（用户要求，2026-12-03）
 
+# 每屏按钮的文字，按首页上的名字取（ui-ux-pro-max：按钮写清去处，不要都叫「打开」）；没写的用「打开」
+CTA = {
+    "AI 服务": "了解 AI 服务",
+    "Claude / ChatGPT 检测": "开始检测",
+    "浣客生图": "开始出图",
+    "图片压缩": "压缩图片",
+    "智能扩图": "开始扩图",
+    "Figma 插件": "查看插件",
+    "作品集": "查看作品集",
+    "表格转化": "开始转化",
+    "品牌字体": "查看字体",
+    "数据统计": "查看数据",
+}
+
 
 def _section(i, section, pages):
     target, title, desc = section
@@ -32,7 +46,7 @@ def _section(i, section, pages):
         st.header(DISPLAY.get(title, title), anchor=False)
         st.write(desc)
         # 网址（作品集是 nginx 的静态页）在新标签页打开
-        st.page_link(target if target.startswith("https://") else pages[target], label="打开", icon=":material/arrow_forward:")
+        st.page_link(target if target.startswith("https://") else pages[target], label=CTA.get(title, "打开"), icon=":material/arrow_forward:")
 
 
 def render_ui(pages):

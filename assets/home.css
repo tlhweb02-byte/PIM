@@ -24,7 +24,29 @@
 /* 第一屏（AI 服务）标题与网站标题同样大 */
 .st-key-home-sec-0 h2 { font-size: clamp(2.6rem, 5vw, 4.25rem) !important; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
 [class*="st-key-home-sec-"] p { font-size: 1.05rem; color: var(--text-2); }
-[class*="st-key-home-sec-"] [data-testid="stPageLink"] a { padding-left: 0; }
+/* 每屏的按钮（ui-ux-pro-max，2026-12-04）：原来是小小的「→ 打开」文字链接，改成高 44px 的胶囊按钮；
+   前两屏（AI 服务、网站标题）实心，其余描边。箭头悬停右移，减少动态效果时不动 */
+[class*="st-key-home-sec-"] [data-testid="stPageLink"] { margin-top: 0.5rem; }
+[class*="st-key-home-sec-"] [data-testid="stPageLink"] a {
+  display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 0.5rem; width: fit-content; box-sizing: border-box;
+  min-height: 2.75rem; padding: 0 1.1rem 0 1.4rem; border: 1.5px solid var(--line-2); border-radius: 999px; background: transparent;
+  color: var(--ink); text-decoration: none; cursor: pointer; transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+[class*="st-key-home-sec-"] [data-testid="stPageLink"] a :is(p, span) { color: inherit; font-size: 0.98rem; font-weight: 600; }
+[class*="st-key-home-sec-"] [data-testid="stPageLink"] a:hover { background: var(--soft-2); border-color: var(--ink); }
+[class*="st-key-home-sec-"] [data-testid="stPageLink"] a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+:is(.st-key-home-sec-0, .st-key-home-sec-1) [data-testid="stPageLink"] a { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+:is(.st-key-home-sec-0, .st-key-home-sec-1) [data-testid="stPageLink"] a:hover { background: var(--solid-hover); border-color: var(--solid-hover); }
+[class*="st-key-home-sec-"] [data-testid="stPageLink"] a [data-testid="stIconMaterial"] { color: inherit; transition: transform 0.18s ease; }
+[class*="st-key-home-sec-"] [data-testid="stPageLink"] a:hover [data-testid="stIconMaterial"] { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) {
+  [class*="st-key-home-sec-"] [data-testid="stPageLink"] a, [class*="st-key-home-sec-"] [data-testid="stPageLink"] a [data-testid="stIconMaterial"] { transition: none; }
+  [class*="st-key-home-sec-"] [data-testid="stPageLink"] a:hover [data-testid="stIconMaterial"] { transform: none; }
+}
+/* 右侧章节圆点（particles.js 生成，6px 大小由脚本写死）：外观不变，用伪元素把点击区扩到 44px 宽、上下连成一片 */
+nav[aria-label="章节"] button { position: relative; }
+nav[aria-label="章节"] button::before { content: ""; position: absolute; inset: -5px -19px; }
+nav[aria-label="章节"] button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 
 @media (max-width: 768px) {
   [class*="st-key-home-sec-"] { max-width: 100%; min-height: 100vh; justify-content: flex-start; padding: 18vh 22px 0 0; }
