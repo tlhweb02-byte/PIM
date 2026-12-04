@@ -14,7 +14,7 @@ import io
 
 from PIL import Image
 
-from modules import trial
+from modules import trial, usage
 from modules.baozun_expand.app import get_api, prepare_image, public
 from modules.baozun_expand.baozun_api import LoginRequired
 
@@ -164,6 +164,13 @@ def _wait_and_download(dam, job, status, bar, model, quality, estimate):
   return results
 
 
+def _record(job, ok, results=()):
+  """记进数据统计（modules/usage.py）"""
+  sent = job.get("submitted_at")
+  usage.record("dam", ok, images=len(results), inputs=len(job.get("refs") or []),
+               seconds=time.time() - sent if ok and sent else None, model=job.get("model_name", ""))
+
+
 def _login_box(state, job_key="dam_job"):
   """自动读取邮箱验证码超时时，人工输入（与智能扩图共用登录）"""
   api = get_api()
@@ -307,15 +314,18 @@ def render_ui():
     status = st.status("正在生成素材...", expanded=True)
     try:
       results = _run_job(job, status)
+      _record(job, True, results)
       state["dam_results"] = {"images": results, "prompt": job["prompt"], "model": job["model_name"]}
       state.pop("dam_job", None)
       status.update(label=f"生成完成 · {len(results)} 张", state="complete", expanded=False)
     except LoginRequired:
       if guest:
+        _record(job, False)
         _guest_failed(state, job, status, banner)
       else:
         status.update(label="需要邮箱验证码才能登录平台", state="running")
     except Exception as e:
+      _record(job, False)
       if guest:
         print(f"[素材生成] 访客体验失败：{e}")
         _guest_failed(state, job, status, banner)

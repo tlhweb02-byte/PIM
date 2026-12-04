@@ -80,6 +80,17 @@
 - 与智能扩图共用同一个宝尊账号（`modules/baozun_expand/baozun_api.py` 的 `BaozunExpandAPI`）。所有人共用这个账号，「最近生成」能看到所有人的生成记录。
 - 测试：`test_dam.py`（离线，不连宝尊）。
 
+## 数据统计（`/stats`，`modules/mod_stats.py` + `modules/usage.py`）
+
+- 2026-12-04 用户要求优化并接入浣客生图的数据。页面：时间范围（今天 / 近 7 天 / 近 30 天 / 本月 / 今年 / 全部 / 自定义）→ 五个指标（生图出图张数、生图任务数、压缩图片、转化表格、节约工时，非「全部」时显示与上一个同样长度时段的差值）→ 浣客生图（每日按工具堆叠的出图柱状图、按工具的任务 / 成功率 / 出图 / 平均耗时、按模型线路、按使用者）→ 图片压缩与表格转化 → 每日明细（只列有数据的日子）。超过 92 天的范围图表按月汇总。全部按**北京时间**分日（原来按服务器 UTC，`get_today_key` 已改）。
+- **两个数据来源，不要合并**：表格转化、图片压缩仍写 Google 表格「提效中台数据统计」（原有逻辑没动）；浣客生图（素材生成、智能扩图、一键抠图、图层拆分、高清放大）每次任务记一行到 `data/stats.db`（`usage.record`，SQLite，权限 600，不入库），成功和失败都记，含出图张数、上传张数、耗时、模型 / 线路中文名、使用者（未登录记「访客」）。写失败只打印，不影响出图。
+- 只统计本站自己的记录：宝尊账号共用，DAM 历史里有不经过本站的任务，不要改成从 DAM 拉历史。
+- 埋点在各页面拿到结果 / 报错的地方：`baozun_dam/app.py` 的 `_record`、`baozun_expand/app.py` 的 `_record`、`baozun_dam/tools.py` 的 `_record`（`USAGE_TOOLS` 对照页面 key）。非访客遇到「需要邮箱验证码」时任务还在等，不记失败。新增浣客生图工具时在 `usage.TOOLS` 加一项并埋点。
+- 页面测试（AppTest）会走完出图流程：`usage._skip()` 在 `streamlit.testing.v1` 已导入且没换 `DB_PATH` 时不写线上库，测试里要写就 patch `usage.DB_PATH` 到临时文件（见 `test_usage`）。
+- 上线前的历史从 journal 补录（`tools/backfill_usage.py`，使用者记「历史日志」，只有成功任务和访客失败，没有张数的按 1 张计，可重复运行会去重）：`journalctl -u pim -o short-unix --no-pager | sudo -u tlhweb .venv/bin/python tools/backfill_usage.py`（tlhweb 读不了 journal，所以由 root 管道传入）。2026-12-04 已补录 2026-11-25 起的记录。
+- 「按使用者」会显示用户名，页面只给登录用户看。「节约工时」仍只按表格 0.5 小时、压缩图 0.05 小时估算，不含生图（没有依据，不要编系数）。
+- 测试：`test_usage`（离线，不连 Google、不连宝尊）。
+
 ## 智能扩图的两套线路
 
 - 登录用户可选「扩图线路」：**快速**（默认，原来的 ROSS 接口 `/iforce/art/image/imageExpand`）、**图可丽**、**火山云**（DAM 任务系统 `/api/ai/material-tasks`，`modules/baozun_dam/outpaint.py`，与素材生成共用 DAM 凭据和连接）。访客只能用快速线路。

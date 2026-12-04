@@ -9,6 +9,7 @@ import requests
 import streamlit as st
 from PIL import Image, ImageOps
 
+from modules import usage
 from modules.baozun_expand.app import format_timing, public
 from modules.baozun_expand.baozun_api import LoginRequired
 
@@ -130,6 +131,15 @@ def _uploader(key: str, multiple: bool = True):
   return files
 
 
+USAGE_TOOLS = {"cut": "cutout", "up": "upscale", "lay": "layers"}  # 页面 key → 数据统计里的工具名（modules/usage.py）
+
+
+def _record(key: str, job: dict, ok: bool, results=()):
+  outputs = sum(1 for it in results or () if (it.get("url") or it.get("bytes")) and not it.get("error"))
+  usage.record(USAGE_TOOLS[key], ok, images=outputs, inputs=len(job.get("files") or []),
+               seconds=job.get("timing", {}).get("生成") if ok else None, model=job.get("model", ""))
+
+
 def _run(key: str, label: str, execute):
   """执行（或继续）state[key_job]，结果放进 state[key_results]；execute(job, write, on_tick) 返回结果"""
   state = st.session_state
@@ -142,6 +152,7 @@ def _run(key: str, label: str, execute):
     state[f"{key}_results"] = execute(
         job, status.write, lambda s: waited.caption(f"已等待 {time.time() - job['submitted_at']:.0f} 秒"))
     state.pop(f"{key}_job", None)
+    _record(key, job, True, state[f"{key}_results"])
     timing = format_timing(job.get("timing", {}))
     print(f"[{label}] 完成 {timing}")
     status.update(label=f"{label}完成 · {timing}", state="complete", expanded=False)
@@ -149,6 +160,7 @@ def _run(key: str, label: str, execute):
     status.update(label="需要邮箱验证码才能登录平台", state="running")
   except Exception as e:
     state.pop(f"{key}_job", None)
+    _record(key, job, False)
     print(f"[{label}] 失败：{e}")
     status.update(label=f"{label}失败：{public(e)}", state="error")
   finally:
@@ -225,7 +237,8 @@ def render_cutout():
     params = {"provider": provider, "segType": seg_type, "outputFormat": "png",
               "returnForm": "crop" if crop and not (model == "阿里云" and mode.endswith("高清")) else None}
     _start("cut", f"抠图（{len(files)} 张）" if files else "抠图",
-           {"files": files, "params": params, "run_params": params, "edge": edge, "limit": limit, "color": color},
+           {"files": files, "params": params, "run_params": params, "edge": edge, "limit": limit, "color": color,
+            "model": model},
            not files)
 
   def execute(job, write, on_tick):
@@ -272,7 +285,8 @@ def render_upscale():
     if error:
       st.error(error)
     _start("up", f"放大（{len(files)} 张）" if files else "放大",
-           {"files": files, "params": {"upscale": options}, "edge": edge, "limit": limit, "kinds": kinds},
+           {"files": files, "params": {"upscale": options}, "edge": edge, "limit": limit, "kinds": kinds,
+            "model": kind},
            not files or bool(error))
 
   _run("up", "高清放大", lambda job, write, on_tick: _execute_material(
@@ -310,7 +324,7 @@ def render_layers():
     if error:
       st.error(error)
     _start("lay", "拆分", {"files": files, "name": files[0][0] if files else "", "size": layers.SIZES[size],
-                          "session": str(uuid.uuid4())}, not files or bool(error))
+                          "session": str(uuid.uuid4()), "model": f"分辨率{size}"}, not files or bool(error))
 
   def execute(job, write, on_tick):
     name, data = job["files"][0]

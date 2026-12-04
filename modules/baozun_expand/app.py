@@ -196,6 +196,14 @@ def _run_job(job, status):
   return urls
 
 
+def _record(job, ok, urls=()):
+  """记进数据统计（modules/usage.py）：线路记中文名"""
+  from modules import usage  # usage 不依赖本模块，这里延迟导入只是和 _dam() 保持一致
+  route = next((k for k, v in ROUTES.items() if v == job.get("provider")), job.get("provider") or "")
+  usage.record("expand", ok, images=len(urls), inputs=1,
+               seconds=job.get("timing", {}).get("生成") if ok else None, model=route)
+
+
 def _reset_edges():
   for k in stage.SIDES:
     st.session_state[f"exp_edge_{k}"] = 0
@@ -303,16 +311,19 @@ def render_ui():
     status = st.status("正在处理扩图任务...", expanded=True)
     try:
       urls = _run_job(job, status)
+      _record(job, True, urls)
       state["exp_results"] = urls
       state["exp_timing"] = format_timing(job["timing"])
       state.pop("exp_job", None)
       status.update(label=f"扩图完成 · {state['exp_timing']}", state="complete", expanded=False)
     except LoginRequired:
       if guest:
+        _record(job, False)
         _guest_failed(state, job, status, banner)
       else:
         status.update(label="需要邮箱验证码才能登录平台", state="running")
     except Exception as e:
+      _record(job, False)
       if guest:
         print(f"[扩图] 访客体验失败：{e}")
         _guest_failed(state, job, status, banner)
