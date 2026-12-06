@@ -1,0 +1,132 @@
+/* 张歌 · 电商视觉设计作品集（/zg）
+   画板按设计稿 1920×1200 搭建，整块用 zoom 缩放到窗口（同时看宽和高）。
+   动效分两类：
+   1. 进场：.sl 加上 .in 后用 transition 播放（文字上浮去模糊、分隔线展开、照片揭开）；
+   2. 跟随滚动：zg.js 在每屏写 --e（进入 0→1）、--p（钉住期间 0→1）、--x（离开 0→1），
+      样式里用 calc() 换算成位移 / 缩放，不加 transition，手指和滚轮停在哪画面就停在哪。
+   同一元素的两类动效分开写：进场用独立属性 translate / scale，跟随滚动用 transform。 */
+
+@font-face{font-family:"ZG Serif";font-weight:500;font-display:swap;src:url(font/serif-500.woff2?v=__serif-500__) format("woff2")}
+@font-face{font-family:"ZG Serif";font-weight:600;font-display:swap;src:url(font/serif-600.woff2?v=__serif-600__) format("woff2")}
+@font-face{font-family:"ZG Sans";font-weight:400;font-display:swap;src:url(font/sans-400.woff2?v=__sans-400__) format("woff2")}
+@font-face{font-family:"ZG Sans";font-weight:500;font-display:swap;src:url(font/sans-500.woff2?v=__sans-500__) format("woff2")}
+@font-face{font-family:"ZG Inter";font-weight:400;font-display:swap;src:url(font/inter-400.woff2?v=__inter-400__) format("woff2")}
+@font-face{font-family:"ZG Inter";font-weight:500;font-display:swap;src:url(font/inter-500.woff2?v=__inter-500__) format("woff2")}
+@font-face{font-family:"ZG Inter";font-weight:600;font-display:swap;src:url(font/inter-600.woff2?v=__inter-600__) format("woff2")}
+@font-face{font-family:"ZG Gotham";font-weight:400;font-display:swap;src:url(font/mont-400.woff2?v=__mont-400__) format("woff2")}
+@font-face{font-family:"ZG Inst";font-style:italic;font-weight:400;font-display:swap;src:url(font/inst-400i.woff2?v=__inst-400i__) format("woff2")}
+@font-face{font-family:"ZG SSerif";font-weight:400;font-display:swap;src:url(font/sserif-400.woff2?v=__sserif-400__) format("woff2")}
+@font-face{font-family:"ZG SSerif";font-weight:500;font-display:swap;src:url(font/sserif-500.woff2?v=__sserif-500__) format("woff2")}
+
+:root{
+  /* 设计稿字体：思源宋体 / 思源黑体 / Inter / Instrument Serif / Source Serif 4 都是开源字体（子集见 font/OFL.txt）；
+     Gotham 是商业字体，用开源的 Montserrat 代替 */
+  --f-serif:"ZG Serif","Songti SC","Noto Serif SC",serif;
+  --f-sans:"ZG Sans","PingFang SC","Noto Sans SC",sans-serif;
+  --f-inter:"ZG Inter","ZG Sans",sans-serif;
+  --f-gotham:"ZG Gotham","ZG Sans",sans-serif;
+  --f-inst:"ZG Inst",serif;
+  --f-sserif:"ZG SSerif","ZG Serif",serif;
+  --ink:#1f1e1d; --accent:#c96442; --paper:#faf9f5;
+  --ease:cubic-bezier(.2,.75,.15,1);      /* 进场：快出慢停 */
+  --k:.5; --e:1; --p:0; --x:0;
+  background:var(--paper);
+  -webkit-text-size-adjust:100%;
+}
+body{margin:0;color:var(--ink);font-family:var(--f-sans);overflow-x:clip}
+::selection{background:#c9644233}
+
+/* 顶部阅读进度 */
+.bar{position:fixed;inset:0 0 auto;height:3px;z-index:9;pointer-events:none}
+.bar i{display:block;height:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
+
+/* 每屏一页；需要“钉住”的屏多出 --pin 的滚动距离，画面停在原地播放 */
+.sl{position:relative;height:100vh;height:100svh}
+.sl[data-pin]{height:calc(100svh + var(--pin))}
+.pin{position:sticky;top:0;height:100vh;height:100svh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.stage{position:relative;flex:none;width:1920px;height:1200px;zoom:var(--k)}
+.stage img{display:block}
+.fill{position:absolute;inset:0;width:100%;height:100%}
+.scr{position:absolute;max-width:none;will-change:transform}
+
+/* ---------- 进场：文字、分隔线 ---------- */
+.rv{opacity:0;transform:translateY(46px);filter:blur(8px);
+    transition:opacity .9s var(--ease),transform 1.15s var(--ease),filter .9s var(--ease);transition-delay:var(--d,0ms)}
+.sl.in .rv{opacity:1;transform:none;filter:blur(0)}
+.rule{transform:scaleX(0);transform-origin:left;transition:transform 1.3s var(--ease) var(--d,0ms)}
+.sl.in .rule{transform:none}
+
+/* ---------- 01 封面：两张品牌摄影自下而上揭开，图片同时由大缩回；离开时轻微视差 ---------- */
+.k-cover .photo{clip-path:inset(100% 0 0 0);transition:clip-path 1.5s var(--ease) .3s;
+  transform:translateY(calc(var(--x) * -90px))}
+.k-cover .photo + .photo{transition-delay:.48s;transform:translateY(calc(var(--x) * -150px))}
+.k-cover .photo img{scale:1.22;transition:scale 2s var(--ease) .3s}
+.k-cover.in .photo{clip-path:inset(0)}
+.k-cover.in .photo img{scale:1}
+
+/* ---------- 02 履历：肖像从上往下揭开 ---------- */
+.portrait{clip-path:inset(0 0 100% 0);transition:clip-path 1.4s var(--ease) .1s}
+.portrait img{scale:1.18;transition:scale 2s var(--ease) .1s}
+.k-profile.in .portrait{clip-path:inset(0)}
+.k-profile.in .portrait img{scale:1}
+
+/* ---------- 03 目录：四张票根卡片依次升起；悬停时卡片浮起、手机里的首页自动往下翻 ---------- */
+.card{opacity:0;translate:0 140px;
+  transition:opacity .9s var(--ease),translate 1.25s var(--ease),transform .5s var(--ease),box-shadow .5s var(--ease);
+  transition-delay:calc(var(--i) * 110ms + 120ms),calc(var(--i) * 110ms + 120ms),0s,0s}
+.sl.in .card{opacity:1;translate:0}
+.k-catalog .card:hover{transform:translateY(-10px);box-shadow:0 30px 60px -20px rgba(31,30,29,.22)}
+.hover .scr{transition:transform 5s cubic-bezier(.45,0,.4,1)}
+.card:hover .hover .scr{transform:translateY(calc(var(--sh) * -1px))}
+
+/* ---------- 章节页：三道圆环从两侧收拢；黑色圆标放大落定；钉住时继续推近，箭头转动 ---------- */
+.k-chapter .ring{transform:translateX(calc((1 - var(--e)) * (var(--i) - 1) * 520px)) scale(calc(.88 + .12 * var(--e) + .05 * var(--p)))}
+.k-chapter .disc{transform:scale(calc(.35 + .65 * var(--e) + .22 * var(--p)))}
+.k-chapter .logo{opacity:var(--e);transform:scale(calc(.6 + .4 * var(--e) + .2 * var(--p)))}
+.k-chapter .bub,.k-chapter .arrow{
+  transform:translate(calc((1 - var(--e)) * 260px + var(--p) * 46px),calc((1 - var(--e)) * 180px + var(--p) * 30px))}
+/* 活动主视觉章节：两张海报从下方错落飞入，钉住时向两侧分开 */
+.k-chapter .pop{transform:translate(calc(var(--p) * var(--dir, -1) * 80px),calc((1 - var(--e)) * (280px + var(--i) * 160px)))
+  rotate(calc((1 - var(--e)) * (var(--i) * 2 - 1) * 9deg + var(--p) * (var(--i) * 2 - 1) * 3deg))}
+.k-chapter .under{--dir:calc(var(--i) * 2 - 1)}
+
+/* ---------- 品牌概览：右侧大图随滚动从右往左展开，图片同时缩回原大 ---------- */
+.k-overview{--r:min(1,calc(var(--e) * .42 + var(--p) * 1.15))}
+.k-overview .photo{clip-path:inset(0 0 0 calc((1 - var(--r)) * 100%))}
+.k-overview .photo img{transform:scale(calc(1.24 - .24 * var(--r)))}
+
+/* ---------- 店铺首页：手机样机升起，钉住期间屏幕里的整页首页跟着滚动；右侧楼层分层升起 ---------- */
+.k-store{--q:min(1,max(0,calc((var(--p) - .06) / .86)))}
+.k-store .base,.k-store .phone{transform:translateY(calc((1 - var(--e)) * 240px))}
+.k-store .screen .scr{transform:translateY(calc(var(--q) * var(--sh) * -1px))}
+.k-store .panel{transform:translateY(calc((1 - var(--e)) * 130px))}
+.k-store .floor{transform:translateY(calc((1 - var(--e)) * (160px + var(--i) * 110px) + var(--p) * (var(--i) - 2) * -22px))}
+
+/* ---------- 活动海报：三张海报错落升起并放大到位；悬停微微放大 ---------- */
+.k-kv .pop{transform:translateY(calc((1 - var(--e)) * (260px + var(--i) * 190px))) scale(calc(.9 + .1 * var(--e)));
+  transition:scale .6s var(--ease)}
+.k-kv .pop:hover{scale:1.025}
+
+/* ---------- 横版素材：左右两列分别从两侧滑入 ---------- */
+.k-banner .pop{transform:translateX(calc((1 - var(--e)) * var(--dir) * (380px + var(--i) * 60px)));opacity:calc(.15 + .85 * var(--e));
+  transition:scale .6s var(--ease)}
+.k-banner .pop:hover{scale:1.015}
+
+/* ---------- 封底 ---------- */
+.k-end .card{transition-delay:.35s,.35s,0s,0s}
+
+/* 窄屏：画板按宽度缩放，不钉住 */
+.narrow .sl,.narrow .sl[data-pin]{height:auto}
+.narrow .pin{position:relative;height:auto;padding:0}
+
+/* 系统开了“减少动态效果”：不位移、不揭开，只做 150ms 淡入；不钉住 */
+.rm .sl[data-pin]{height:100svh}
+.rm .rv,.rm .rule,.rm .card{transform:none!important;filter:none!important;translate:none!important;transition-duration:150ms!important;transition-delay:0s!important}
+.rm .photo,.rm .portrait{clip-path:none!important;transform:none!important}
+.rm .photo img,.rm .portrait img{scale:1!important;transform:none!important}
+.rm .ring,.rm .disc,.rm .logo,.rm .bub,.rm .arrow,.rm .pop,.rm .base,.rm .phone,.rm .panel,.rm .floor{transform:none!important;opacity:1!important}
+.rm .hover .scr{transition:none}
+
+@media print{.bar{display:none}.sl,.sl[data-pin]{height:auto;break-after:page}.pin{position:static;height:auto}
+  .rv,.rule,.card{opacity:1!important;transform:none!important;filter:none!important;translate:none!important}
+  .photo,.portrait{clip-path:none!important}}

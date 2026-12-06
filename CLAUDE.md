@@ -201,6 +201,13 @@
   - 手机横滑区的页码（`.swipe`）是一个共用胶囊 `em`，按卡片吸附位置换算成连续页数、跟手 1:1 移动（只动 transform），停下后归位到原规则的那一页；圆点间距写死 12px、胶囊 18px，改圆点尺寸要同步 `cv.js` 的 `STEP`。
   - UGG 主题标签和手风琴（`.tabs` / `.acc`）只在点击时切换（桌面原来是悬停即切换，按动效规范改为点击）：标签选中底色移动时是共用胶囊 `.tcap`，只在 `.tabs.moving` 期间给 `.tabs` 加层叠上下文、把按钮底色挪到 `::before`（静止时加了会让圆角抗锯齿变样）；手风琴用 FLIP（`cv.js` 的 `flipAcc()`），不要给 `.acc figure` 加回 flex 过渡。
   - 测试：`test_cv`（离线）。
+- `/zg`（张歌 · 电商视觉设计作品集，用户要求，2026-12-06）：独立静态网页，**由 nginx 直接提供，不经过 Streamlit**，改文件不用重启 pim。文件在 `zg/`（`index.html`、`zg.css`、`zg.js`、`img/`、`svg/`、`font/`），`/zg/` 下公开访问，**不要放别的文件**。nginx 配置 `/etc/nginx/snippets/pim-zg.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里，备份 `pim.bak-zg`）。没有放进顶部导航和首页（用户没要求）。
+  - 内容来自 Figma 文件 `5GGxePQcSRHtjkm26pS8yw` 的画板「张歌 · 电商视觉设计作品集 · 暖调编辑版」（node `114:1474`，24 屏，每屏 1920×1200），文案、坐标、颜色逐项照搬；页面上有电话、邮箱、二维码，所以 `noindex`。
+  - 生成方式（`tools/zg_build/`，在本机跑，服务器上没有 Chromium）：Figma MCP 的 `get_design_context` 逐屏取代码 → `extract.py` 从会话记录抽出 → `convert.py` 把 Tailwind 换成内联样式 → `raster.py` 用无头 Chromium 把含位图的图层组按可见区域截成 2 倍 WebP（手机屏里的首页长图整张截，给滚动用；手机外框带透明）→ `build.py` 换图并按图层名挂动效钩子 → `page.py` 按页面用字做字体子集、加 `?v=` 内容哈希。改设计稿后整套重跑，不要手改 `index.html` 里的坐标。
+  - 文字是真文字（不是图片）；字体都是开源子集（思源宋体 / 黑体、Inter、Instrument Serif、Source Serif 4），设计稿里的 Gotham 是商业字体，用 Montserrat 代替（`mont-400.woff2`），不要上传 Gotham。
+  - 画板整块 `zoom` 缩放，同时看窗口宽和高（与 `/cv` 一致）；820px 以下按宽度缩放、不钉住（手机上字很小，还没做专门的手机版式）。
+  - 苹果式动效（`zg.js` 写每屏的 `--e` 进入 / `--p` 钉住进度 / `--x` 离开，`zg.css` 用 calc 换算，跟随滚动的不加 transition）：文字上浮去模糊依次出现、分隔线展开；封面两张照片自下而上揭开；章节页圆环从两侧收拢、黑色圆标放大并在钉住时推近；品牌概览右侧大图随滚动展开、数字从 0 滚到目标值；店铺首页屏钉住 150vh，**手机里的整页首页跟着滚动**，右侧楼层分层升起；海报错落升起；横版素材左右滑入；目录卡片悬停时手机里的首页自动下翻。进场 `.in` 由滚动位置判断（兜底快速拖动），不只靠 IntersectionObserver。「减少动态效果」时不位移不钉住，只做 150ms 淡入。
+  - 测试：`test_zg`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「环境检测」菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
 - **深色 / 浅色开关**（用户要求）：按钮在导航最右侧，默认深色（用户要求，不跟随系统），只有点过开关才存浏览器 `rako_theme`，选过浅色的人保持浅色。`assets/nav.js` 写进入口页 `<head>`，给 `<html>` 加 `data-theme`，并接管 `matchMedia("(prefers-color-scheme: …)")`，让 Streamlit 的 System 主题实时跟着换，不刷新页面（升级 Streamlit 后要看一下是否仍生效）。

@@ -1,0 +1,3 @@
+本目录字体均为 SIL Open Font License 1.1 授权的开源字体子集（只含本页用字）：
+Noto Serif SC、Noto Sans SC（Google / Adobe）、Inter（Rasmus Andersson）、Montserrat（Julieta Ulanovsky，代替设计稿里的 Gotham）、
+Instrument Serif（Instrument）、Source Serif 4（Adobe）。许可证全文：https://openfontlicense.org/open-font-license-official-text/
