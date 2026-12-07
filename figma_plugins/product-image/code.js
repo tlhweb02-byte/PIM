@@ -38,17 +38,6 @@ function __rakoBuiltinApp(__html__) {
       return o2 && "function" == typeof Symbol && o2.constructor === Symbol && o2 !== Symbol.prototype ? "symbol" : typeof o2;
     }, _typeof(o);
   }
-  function _regeneratorValues(e) {
-    if (null != e) {
-      var t = e["function" == typeof Symbol && Symbol.iterator || "@@iterator"], r = 0;
-      if (t) return t.call(e);
-      if ("function" == typeof e.next) return e;
-      if (!isNaN(e.length)) return { next: function next() {
-        return e && r >= e.length && (e = void 0), { value: e && e[r++], done: !e };
-      } };
-    }
-    throw new TypeError(_typeof(e) + " is not iterable");
-  }
   function _regenerator() {
     var e, t, r = "function" == typeof Symbol ? Symbol : {}, n = r.iterator || "@@iterator", o = r.toStringTag || "@@toStringTag";
     function i(r2, n2, o2, i2) {
@@ -230,7 +219,7 @@ function __rakoBuiltinApp(__html__) {
   function _classCallCheck(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
   }
-  var PLUGIN_VERSION = "v1.3.0";
+  var PLUGIN_VERSION = "v1.3.1";
   figma.showUI(__html__, {
     width: 420,
     height: 680,
@@ -261,168 +250,181 @@ function __rakoBuiltinApp(__html__) {
     });
     return Promise.race([fetch(url), timeoutPromise]);
   }
-  function fetchProductData(_x, _x2) {
-    return _fetchProductData.apply(this, arguments);
+  function fetchJson(url) {
+    return fetchWithTimeout(url).then(function(res) {
+      return res.json().catch(function() {
+        return null;
+      }).then(function(body) {
+        return { ok: res.ok, status: res.status, body };
+      });
+    });
   }
-  function _fetchProductData() {
-    _fetchProductData = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee2(spreadsheetId, apiKey) {
-      var sheetCandidates, data, lastError, _i2, _sheetCandidates, sheet, range, url, response, rows, headers, colIndex, products, _loop, i, _t2, _t3;
-      return _regenerator().w(function(_context3) {
-        while (1) switch (_context3.p = _context3.n) {
-          case 0:
-            _context3.p = 0;
-            GOOGLE_SHEETS_API_KEY = apiKey;
-            SPREADSHEET_ID = spreadsheetId;
-            sheetCandidates = ["Products", "Sheet1", "sheet1"];
-            data = null;
-            lastError = "";
-            _i2 = 0, _sheetCandidates = sheetCandidates;
-          case 1:
-            if (!(_i2 < _sheetCandidates.length)) {
-              _context3.n = 9;
-              break;
-            }
-            sheet = _sheetCandidates[_i2];
-            range = "".concat(sheet, "!A:M");
-            url = "https://sheets.googleapis.com/v4/spreadsheets/".concat(SPREADSHEET_ID, "/values/").concat(range, "?key=").concat(GOOGLE_SHEETS_API_KEY);
-            _context3.p = 2;
-            _context3.n = 3;
-            return fetchWithTimeout(url);
-          case 3:
-            response = _context3.v;
-            if (!response.ok) {
-              _context3.n = 5;
-              break;
-            }
-            _context3.n = 4;
-            return response.json();
-          case 4:
-            data = _context3.v;
-            return _context3.a(3, 9);
-          case 5:
-            lastError = "HTTP ".concat(response.status);
-          case 6:
-            _context3.n = 8;
-            break;
-          case 7:
-            _context3.p = 7;
-            _t2 = _context3.v;
-            lastError = _t2.message || String(_t2);
-          case 8:
-            _i2++;
-            _context3.n = 1;
-            break;
-          case 9:
-            if (data) {
-              _context3.n = 10;
-              break;
-            }
-            console.error("\u8BFB\u53D6\u8868\u683C\u5931\u8D25:", lastError);
-            throw new Error("\u8BFB\u53D6Google\u8868\u683C\u5931\u8D25: " + lastError + '\uFF0C\u8BF7\u68C0\u67E5\u5DE5\u4F5C\u8868\u662F\u5426\u4E3A"Products"\u6216"Sheet1"');
-          case 10:
-            rows = data.values || [];
-            if (!(rows.length === 0)) {
-              _context3.n = 11;
-              break;
-            }
-            return _context3.a(2, []);
-          case 11:
-            headers = rows[0];
-            colIndex = {
-              style: headers.findIndex(function(h) {
-                return h === "style" || h === "SKU" || h === "sku";
-              }),
-              // 中文名称必须精确匹配 H列；不能用 '名称'，因为 G列也叫"名称"(长名称)
-              name: headers.findIndex(function(h) {
-                return h === "\u4E2D\u6587\u540D\u79F0" || h === "\u5546\u54C1\u540D\u79F0";
-              }),
-              fullName: headers.findIndex(function(h) {
-                return h === "\u540D\u79F0";
-              }),
-              // G列长名称，用于列表显示
-              componentInstance: headers.findIndex(function(h) {
-                return h === "\u7EC4\u4EF6\u793A\u4F8B" || h === "\u7EC4\u4EF6\u5B9E\u4F8B";
-              }),
-              price: headers.findIndex(function(h) {
-                return h === "\u5230\u624B\u4EF7";
-              }),
-              originalPrice: headers.findIndex(function(h) {
-                return h === "\u539F\u4EF7";
-              }),
-              imageUrl: headers.findIndex(function(h) {
-                return h === "\u5546\u54C1\u56FE";
-              }),
-              sellingPoint: headers.findIndex(function(h) {
-                return h === "\u5356\u70B9";
-              })
-            };
-            products = [];
-            _loop = /* @__PURE__ */ _regenerator().m(function _loop2() {
-              var row, get;
-              return _regenerator().w(function(_context2) {
-                while (1) switch (_context2.n) {
-                  case 0:
-                    row = rows[i];
-                    if (!(!row || row.every(function(cell) {
-                      return cell === "" || cell === void 0 || cell === null;
-                    }))) {
-                      _context2.n = 1;
-                      break;
-                    }
-                    return _context2.a(2, 1);
-                  case 1:
-                    get = function get2(idx) {
-                      return idx >= 0 && row[idx] !== void 0 ? row[idx] : "";
-                    };
-                    products.push(new ProductData({
-                      id: get(colIndex.style),
-                      variant: get(colIndex.style),
-                      name: get(colIndex.name),
-                      // H列 中文名称（短）
-                      fullName: get(colIndex.fullName),
-                      // G列 名称（长）
-                      componentInstance: get(colIndex.componentInstance),
-                      price: get(colIndex.price),
-                      originalPrice: get(colIndex.originalPrice),
-                      imageUrl: get(colIndex.imageUrl),
-                      sellingPoint: get(colIndex.sellingPoint),
-                      \u6587\u6848: get(colIndex.name)
-                    }));
-                  case 2:
-                    return _context2.a(2);
-                }
-              }, _loop2);
-            });
-            i = 1;
-          case 12:
-            if (!(i < rows.length)) {
-              _context3.n = 15;
-              break;
-            }
-            return _context3.d(_regeneratorValues(_loop()), 13);
-          case 13:
-            if (!_context3.v) {
-              _context3.n = 14;
-              break;
-            }
-            return _context3.a(3, 14);
-          case 14:
-            i++;
-            _context3.n = 12;
-            break;
-          case 15:
-            return _context3.a(2, products);
-          case 16:
-            _context3.p = 16;
-            _t3 = _context3.v;
-            console.error("Error fetching data from Google Sheets:", _t3);
-            throw _t3;
-          case 17:
-            return _context3.a(2);
-        }
-      }, _callee2, null, [[2, 7], [0, 16]]);
-    }));
-    return _fetchProductData.apply(this, arguments);
+  function isRangeError(r) {
+    var msg = r && r.body && r.body.error && r.body.error.message || "";
+    return r.status === 400 && /Unable to parse range/i.test(msg);
+  }
+  function sheetsError(r) {
+    var err = r.body && r.body.error || {};
+    var reasons = (err.details || []).map(function(d) {
+      return d && d.reason;
+    }).filter(Boolean).join(" ");
+    var all = [err.message || "", reasons, err.status || ""].join(" ");
+    var code = "other";
+    var text;
+    if (/API_KEY_INVALID|API key not valid/i.test(all)) {
+      code = "key-invalid";
+      text = "API Key \u65E0\u6548\uFF1A\u8BF7\u68C0\u67E5\u662F\u5426\u5B8C\u6574\u590D\u5236\uFF08\u4EE5 AIza \u5F00\u5934\uFF0C\u5171 39 \u4F4D\uFF09\uFF0C\u6216\u6309\u300C\u8868\u683C\u8BBE\u7F6E\u300D\u91CC\u7684\u300C\u514D\u8D39\u83B7\u53D6\u300D\u5F15\u5BFC\u91CD\u65B0\u521B\u5EFA\u4E00\u4E2A";
+    } else if (/SERVICE_DISABLED|has not been used|is disabled|accessNotConfigured/i.test(all)) {
+      code = "key-api-disabled";
+      text = "\u8FD9\u4E2A API Key \u6240\u5728\u7684\u9879\u76EE\u8FD8\u6CA1\u542F\u7528 Google Sheets API\uFF1A\u6309\u300C\u8868\u683C\u8BBE\u7F6E\u300D\u91CC\u300C\u514D\u8D39\u83B7\u53D6\u300D\u7684\u7B2C 1 \u6B65\u70B9\u300C\u542F\u7528\u300D\uFF0C\u7B49 1\uFF5E2 \u5206\u949F\u518D\u83B7\u53D6\u6570\u636E";
+    } else if (/API_KEY_\w*BLOCKED|are blocked/i.test(all)) {
+      code = "key-restricted";
+      text = "API Key \u8BBE\u7F6E\u4E86\u4F7F\u7528\u9650\u5236\uFF0C\u8BFB\u4E0D\u4E86\u8868\u683C\uFF1A\u5230 Google Cloud\u300C\u51ED\u636E\u300D\u91CC\u6253\u5F00\u8FD9\u4E2A\u5BC6\u94A5\uFF0C\u300C\u5E94\u7528\u9650\u5236\u300D\u9009\u300C\u65E0\u300D\uFF0C\u300CAPI \u9650\u5236\u300D\u91CC\u8981\u5305\u542B Google Sheets API";
+    } else if (r.status === 403) {
+      code = "sheet-private";
+      text = "\u6CA1\u6709\u6743\u9650\u8BFB\u53D6\u8FD9\u4E2A\u8868\u683C\uFF1A\u5728\u8868\u683C\u53F3\u4E0A\u89D2\u70B9\u300C\u5171\u4EAB\u300D\uFF0C\u300C\u4E00\u822C\u8BBF\u95EE\u6743\u9650\u300D\u6539\u6210\u300C\u77E5\u9053\u94FE\u63A5\u7684\u4EFB\u4F55\u4EBA\u300D\uFF08\u67E5\u770B\u8005\uFF09";
+    } else if (r.status === 404) {
+      code = "sheet-not-found";
+      text = "\u627E\u4E0D\u5230\u8FD9\u4E2A\u8868\u683C\uFF1A\u8BF7\u68C0\u67E5\u7C98\u8D34\u7684\u8868\u683C\u94FE\u63A5\u662F\u5426\u5B8C\u6574";
+    } else if (r.status === 429) {
+      text = "\u8BF7\u6C42\u592A\u9891\u7E41\uFF0C\u88AB Google \u6682\u65F6\u9650\u6D41\u4E86\uFF1A\u8BF7\u7A0D\u7B49\u4E00\u5206\u949F\u518D\u8BD5";
+    } else {
+      text = "\u8BFB\u53D6 Google \u8868\u683C\u5931\u8D25\uFF08HTTP " + r.status + (err.message ? "\uFF1A" + err.message : "") + "\uFF09";
+    }
+    var e = new Error(text);
+    e.code = code;
+    return e;
+  }
+  function sheetTitleFromMeta(spreadsheetId, apiKey, gid) {
+    var url = "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(spreadsheetId) + "?fields=sheets.properties(sheetId,title)&key=" + encodeURIComponent(apiKey);
+    return fetchJson(url).then(function(r) {
+      var sheets = r.ok && r.body && r.body.sheets || [];
+      var hit = null;
+      if (gid !== void 0 && gid !== null && gid !== "") {
+        hit = sheets.find(function(s) {
+          return s.properties && String(s.properties.sheetId) === String(gid);
+        });
+      }
+      if (!hit) hit = sheets[0];
+      return hit && hit.properties ? hit.properties.title : null;
+    }).catch(function() {
+      return null;
+    });
+  }
+  function fetchSheetValues(spreadsheetId, apiKey, sheet) {
+    var range = "'" + String(sheet).replace(/'/g, "''") + "'!A:M";
+    var url = "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(spreadsheetId) + "/values/" + encodeURIComponent(range) + "?key=" + encodeURIComponent(apiKey);
+    return fetchJson(url);
+  }
+  async function fetchProductData(spreadsheetId, apiKey, gid) {
+    GOOGLE_SHEETS_API_KEY = apiKey;
+    SPREADSHEET_ID = spreadsheetId;
+    var tried = [];
+    var data = null;
+    var metaDone = false;
+    var candidates = ["Products", "Sheet1", "sheet1"];
+    for (var i = 0; i < candidates.length && !data; i++) {
+      var sheet = candidates[i];
+      if (tried.indexOf(sheet) >= 0) continue;
+      tried.push(sheet);
+      var r;
+      try {
+        r = await fetchSheetValues(spreadsheetId, apiKey, sheet);
+      } catch (e) {
+        throw new Error("\u8FDE\u4E0D\u4E0A Google \u8868\u683C\uFF08" + (e && e.message || e) + "\uFF09\uFF1A\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5");
+      }
+      if (r.ok) {
+        data = r.body;
+        break;
+      }
+      if (!isRangeError(r)) throw sheetsError(r);
+      if (!metaDone) {
+        metaDone = true;
+        var title = await sheetTitleFromMeta(spreadsheetId, apiKey, gid);
+        if (title && tried.indexOf(title) < 0) candidates.splice(i + 1, 0, title);
+      }
+    }
+    if (!data) {
+      var notFound = new Error("\u8868\u683C\u91CC\u627E\u4E0D\u5230\u5546\u54C1\u6570\u636E\u6240\u5728\u7684\u5DE5\u4F5C\u8868\uFF08\u8BD5\u8FC7\uFF1A" + tried.join("\u3001") + "\uFF09\uFF1A\u8BF7\u628A\u90A3\u4E2A\u5DE5\u4F5C\u8868\u6539\u540D\u4E3A Products");
+      notFound.code = "sheet-tab";
+      throw notFound;
+    }
+    var rows = data.values || [];
+    if (rows.length === 0) return [];
+    var headers = rows[0].map(function(h) {
+      return String(h).trim();
+    });
+    var colIndex = {
+      style: headers.findIndex(function(h) {
+        return h === "style" || h === "SKU" || h === "sku";
+      }),
+      // 中文名称必须精确匹配 H列；不能用 '名称'，因为 G列也叫"名称"(长名称)
+      name: headers.findIndex(function(h) {
+        return h === "\u4E2D\u6587\u540D\u79F0" || h === "\u5546\u54C1\u540D\u79F0";
+      }),
+      fullName: headers.findIndex(function(h) {
+        return h === "\u540D\u79F0";
+      }),
+      // G列长名称，用于列表显示
+      componentInstance: headers.findIndex(function(h) {
+        return h === "\u7EC4\u4EF6\u793A\u4F8B" || h === "\u7EC4\u4EF6\u5B9E\u4F8B";
+      }),
+      price: headers.findIndex(function(h) {
+        return h === "\u5230\u624B\u4EF7";
+      }),
+      originalPrice: headers.findIndex(function(h) {
+        return h === "\u539F\u4EF7";
+      }),
+      imageUrl: headers.findIndex(function(h) {
+        return h === "\u5546\u54C1\u56FE";
+      }),
+      sellingPoint: headers.findIndex(function(h) {
+        return h === "\u5356\u70B9";
+      })
+    };
+    var products = [];
+    for (var j = 1; j < rows.length; j++) {
+      var row = rows[j];
+      if (!row || row.every(function(cell) {
+        return cell === "" || cell === void 0 || cell === null;
+      })) continue;
+      var get = function(idx) {
+        return idx >= 0 && row[idx] !== void 0 ? row[idx] : "";
+      };
+      products.push(new ProductData({
+        id: get(colIndex.style),
+        variant: get(colIndex.style),
+        name: get(colIndex.name),
+        // H列 中文名称（短）
+        fullName: get(colIndex.fullName),
+        // G列 名称（长）
+        componentInstance: get(colIndex.componentInstance),
+        price: get(colIndex.price),
+        originalPrice: get(colIndex.originalPrice),
+        imageUrl: get(colIndex.imageUrl),
+        sellingPoint: get(colIndex.sellingPoint),
+        \u6587\u6848: get(colIndex.name)
+      }));
+    }
+    return products;
+  }
+  var SHEET_SETTINGS_KEY = "sheet-settings";
+  function handleSheetSettingsMessage(msg) {
+    if (!msg || typeof msg.type !== "string" || msg.type.indexOf("sheet:") !== 0) return false;
+    if (msg.type === "sheet:load") {
+      figma.clientStorage.getAsync(SHEET_SETTINGS_KEY).then(function(v) {
+        figma.ui.postMessage({ type: "sheet:state", settings: v && typeof v === "object" ? v : null });
+      }).catch(function() {
+        figma.ui.postMessage({ type: "sheet:state", settings: null });
+      });
+    } else if (msg.type === "sheet:save" && msg.settings && typeof msg.settings === "object") {
+      figma.clientStorage.setAsync(SHEET_SETTINGS_KEY, {
+        sheet: String(msg.settings.sheet || ""),
+        apiKey: String(msg.settings.apiKey || "")
+      }).catch(function() {
+      });
+    }
+    return true;
   }
   function normalize(s) {
     if (s === void 0 || s === null) return "";
@@ -988,7 +990,7 @@ function __rakoBuiltinApp(__html__) {
               break;
             }
             _context.n = 1;
-            return fetchProductData(msg.spreadsheetId, msg.apiKey);
+            return fetchProductData(msg.spreadsheetId, msg.apiKey, msg.gid);
           case 1:
             products = _context.v;
             figma.ui.postMessage({
@@ -1057,7 +1059,8 @@ function __rakoBuiltinApp(__html__) {
             console.error("Plugin error:", _t);
             figma.ui.postMessage({
               type: "error",
-              message: _t.message
+              message: _t.message,
+              code: _t.code
             });
           case 9:
             return _context.a(2);
@@ -1074,6 +1077,7 @@ function __rakoBuiltinApp(__html__) {
   });
   figma.ui.onmessage = function(msg) {
     if (handleAccountMessage(msg)) return;
+    if (handleSheetSettingsMessage(msg)) return;
     if (msg && typeof msg.type === "string" && msg.type.indexOf("upd:") === 0) return;
     return handlePluginMessage(msg);
   };
@@ -1112,7 +1116,7 @@ function __rakoBuiltinApp(__html__) {
       safe(storage.getAsync(PKG_KEY), void 0),
       safe(storage.getAsync(BOOT_KEY), void 0)
     ]);
-    let pkg = isPackage(stored) && compareVersions(stored.version, "1.3.0") > 0 ? stored : null;
+    let pkg = isPackage(stored) && compareVersions(stored.version, "1.3.1") > 0 ? stored : null;
     let fallback;
     if (pkg && bootRec && bootRec.version === pkg.version && bootRec.ok === false) {
       fallback = pkg.version;
@@ -1124,8 +1128,8 @@ function __rakoBuiltinApp(__html__) {
     }
     const env = {
       loader: LOADER_VERSION,
-      builtin: "1.3.0",
-      running: "1.3.0",
+      builtin: "1.3.1",
+      running: "1.3.1",
       source: "builtin",
       cached: pkg ? pkg.version : null,
       manifest: "0eaaadd841adbff170c58407cd9b0edb0806abe59f52252dd5430cd03119562b",

@@ -124,6 +124,29 @@
     .field-error { display: none; align-items: center; gap: var(--space-1); color: var(--text-danger); }
     .field-error.show { display: flex; }
     .field-error svg.icon { width: 14px; height: 14px; }
+    .field-hint.ok { color: var(--text-success); }
+    .field-hint.warn { color: var(--text-danger); }
+    .field-hint code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+
+    /* ===== API Key 获取引导 ===== */
+    details.guide { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-subtle); padding: 0 var(--space-2); }
+    details.guide > summary { margin: 0 calc(-1 * var(--space-2)); color: var(--text-brand); }
+    details.guide > summary .icon { color: var(--text-brand); }
+    .guide-body { padding: var(--space-1) 0 var(--space-2); color: var(--text-secondary); }
+    .guide-body ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: var(--space-2); }
+    .guide-body li { padding-left: 2px; }
+    .guide-body li::marker { color: var(--text); font-weight: 600; }
+    .guide-body b { color: var(--text); font-weight: 600; }
+    .guide-body .tip { margin: var(--space-2) 0 0; }
+    .guide-link {
+      display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1);
+      padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+      background: var(--bg); color: var(--text); font-weight: 500; text-decoration: none;
+      transition: background-color var(--dur-fast) ease;
+    }
+    .guide-link:hover { background: var(--bg-hover); }
+    .guide-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .guide-link .icon { width: 14px; height: 14px; }
 
     .check {
       display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer;
@@ -343,6 +366,8 @@
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></symbol>
   </svg>
 
@@ -353,7 +378,7 @@
         <h1>浣客·妙笔排图</h1>
       </div>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.3.0</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.3.1</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -448,15 +473,39 @@
           </summary>
           <div class="details-body">
             <div class="field">
-              <label for="spreadsheet-id">Google Sheets ID</label>
-              <input class="input" type="text" id="spreadsheet-id" value="" placeholder="表格链接中 /d/ 后面那一段" aria-describedby="spreadsheet-id-error" autocomplete="off" spellcheck="false">
-              <div class="field-error" id="spreadsheet-id-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>请填写 Google Sheets ID</span></div>
+              <label for="spreadsheet-id">Google 表格链接</label>
+              <input class="input" type="text" id="spreadsheet-id" value="" placeholder="粘贴浏览器地址栏里的表格链接" aria-describedby="spreadsheet-id-hint spreadsheet-id-error" autocomplete="off" spellcheck="false">
+              <div class="field-hint" id="spreadsheet-id-hint">整条链接直接粘贴，插件会自动识别表格 ID（https://docs.google.com/spreadsheets/d/…）</div>
+              <div class="field-error" id="spreadsheet-id-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span id="spreadsheet-id-error-text">请粘贴 Google 表格链接</span></div>
             </div>
             <div class="field">
               <label for="api-key">Google Sheets API Key</label>
-              <input class="input" type="text" id="api-key" value="" placeholder="以 AIza 开头的密钥" aria-describedby="api-key-error" autocomplete="off" spellcheck="false">
+              <input class="input" type="text" id="api-key" value="" placeholder="以 AIza 开头的密钥" aria-describedby="api-key-hint api-key-error" autocomplete="off" spellcheck="false">
+              <div class="field-hint" id="api-key-hint" hidden></div>
               <div class="field-error" id="api-key-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>请填写 API Key</span></div>
             </div>
+            <details class="guide" id="key-guide">
+              <summary>
+                <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                <svg class="icon" aria-hidden="true"><use href="#i-key"/></svg>
+                还没有 API Key？免费获取（约 2 分钟）
+              </summary>
+              <div class="guide-body">
+                <ol>
+                  <li>
+                    <b>启用 Google Sheets API</b>：用自己的 Google 账号打开下面的链接。第一次用会让你同意条款、自动建一个项目，然后点「启用」。
+                    <br><a class="guide-link" href="https://console.cloud.google.com/flows/enableapi?apiid=sheets.googleapis.com" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>打开「启用 Sheets API」</a>
+                  </li>
+                  <li>
+                    <b>创建密钥</b>：打开凭据页面，点顶部「＋ 创建凭据」→「API 密钥」，复制弹出的那串以 AIza 开头的密钥。
+                    <br><a class="guide-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>打开「凭据」页面</a>
+                  </li>
+                  <li><b>粘贴到上面的输入框</b>，点「获取数据」。插件会把表格链接和 API Key 记在这台电脑上，下次打开不用再填。</li>
+                  <li><b>表格要开放查看</b>：在表格右上角点「共享」，「一般访问权限」选「知道链接的任何人」（查看者）。API Key 只能读这样共享的表格。</li>
+                </ol>
+                <p class="tip">不需要绑卡、不收费。想更安全可以在密钥设置里把「API 限制」设为只允许 Google Sheets API；「应用限制」保持「无」，否则插件读不到。</p>
+              </div>
+            </details>
             <div class="field">
               <label for="wall-marker">原大组关键字（兼容保留）</label>
               <input class="input" type="text" id="wall-marker" value="商品排墙" placeholder="如：商品排墙" aria-describedby="wall-marker-hint">
@@ -569,6 +618,7 @@
     let selectedProduct = null;
     let busyButton = null;
     let filterText = '';
+    let settingsAutoOpened = false;
 
     const $ = (id) => document.getElementById(id);
     const spreadsheetIdInput = $('spreadsheet-id');
@@ -628,9 +678,33 @@
       return /^[¥￥]/.test(s) ? s : `¥${s}`;
     }
 
+    // ===== 表格链接解析：整条链接直接粘贴，自动取出 /d/ 后面的表格 ID 和 gid（工作表）；只填 ID 也行 =====
+    // 返回 { id, gid } 或 { error }；空输入返回 null
+    function parseSheetInput(raw) {
+      const text = String(raw || '').trim().replace(/^["'<\s]+|["'>\s]+$/g, '');
+      if (!text) return null;
+      if (/\/spreadsheets\/d\/e\//.test(text)) {
+        return { error: '这是「发布到网络」的链接，读不了：请复制浏览器地址栏里的表格链接（…/spreadsheets/d/…/edit）' };
+      }
+      const m = text.match(/\/spreadsheets\/(?:u\/\d+\/)?d\/([a-zA-Z0-9_-]{20,})/) || text.match(/[?&]id=([a-zA-Z0-9_-]{20,})/);
+      const id = m ? m[1] : (/^[a-zA-Z0-9_-]{20,}$/.test(text) ? text : '');
+      if (!id) return { error: '没有识别出表格 ID：请粘贴完整的 Google 表格链接（https://docs.google.com/spreadsheets/d/…）' };
+      const g = text.match(/[#?&]gid=(\d+)/);
+      return { id, gid: g ? g[1] : '' };
+    }
+    function cleanApiKey(raw) {
+      return String(raw || '').trim().replace(/^["'\s]+|["'\s]+$/g, '').replace(/^key=/, '');
+    }
+    const API_KEY_RE = /^AIza[0-9A-Za-z_-]{35}$/;
+
     // ===== 表单校验（失焦时校验，提交时汇总）=====
     function validateField(input) {
-      const ok = input.value.trim() !== '';
+      let ok = input.value.trim() !== '';
+      if (input === spreadsheetIdInput) {
+        const parsed = parseSheetInput(input.value);
+        ok = !!parsed && !parsed.error;
+        $('spreadsheet-id-error-text').textContent = parsed && parsed.error ? parsed.error : '请粘贴 Google 表格链接';
+      }
       input.setAttribute('aria-invalid', ok ? 'false' : 'true');
       $(`${input.id}-error`).classList.toggle('show', !ok);
       return ok;
@@ -644,8 +718,50 @@
       });
     });
     function updateSettingsMeta() {
-      const id = spreadsheetIdInput.value.trim();
-      $('settings-meta').textContent = id ? `ID …${id.slice(-6)}` : '未填写';
+      const parsed = parseSheetInput(spreadsheetIdInput.value);
+      const ok = parsed && !parsed.error;
+      $('settings-meta').textContent = ok ? `ID …${parsed.id.slice(-6)}` : '未填写';
+      // 表格链接下方：识别成功时显示识别出的 ID
+      const hint = $('spreadsheet-id-hint');
+      hint.classList.toggle('ok', !!ok);
+      if (ok) {
+        hint.textContent = '';
+        hint.append('已识别表格 ID：');
+        hint.appendChild(el('code', null, parsed.id.length > 18 ? `${parsed.id.slice(0, 8)}…${parsed.id.slice(-6)}` : parsed.id));
+        if (parsed.gid) hint.append(`（工作表 gid=${parsed.gid}）`);
+      } else {
+        hint.textContent = '整条链接直接粘贴，插件会自动识别表格 ID（https://docs.google.com/spreadsheets/d/…）';
+      }
+      // API Key：格式不像时提醒（不拦截），没填时提示去看获取引导
+      const key = cleanApiKey(apiKeyInput.value);
+      const keyHint = $('api-key-hint');
+      keyHint.classList.remove('ok', 'warn');
+      if (!key) {
+        keyHint.hidden = false;
+        keyHint.textContent = '没有的话，展开下方「免费获取」按步骤操作即可';
+      } else if (!API_KEY_RE.test(key)) {
+        keyHint.hidden = false;
+        keyHint.classList.add('warn');
+        keyHint.textContent = `看起来不像 API Key：一般以 AIza 开头、共 39 位（现在 ${key.length} 位），请检查是否复制完整`;
+      } else {
+        keyHint.hidden = true;
+      }
+    }
+
+    // ===== 表格设置记在本机（主线程 figma.clientStorage），下次打开自动带出 =====
+    function saveSheetSettings() {
+      parent.postMessage({ pluginMessage: { type: 'sheet:save', settings: { sheet: spreadsheetIdInput.value.trim(), apiKey: cleanApiKey(apiKeyInput.value) } } }, '*');
+    }
+    function applySheetSettings(stored) {
+      if (!stored) return;
+      // 用户已经开始输入的就不覆盖
+      if (stored.sheet && !spreadsheetIdInput.dataset.touched) spreadsheetIdInput.value = stored.sheet;
+      if (stored.apiKey && !apiKeyInput.dataset.touched) apiKeyInput.value = stored.apiKey;
+      updateSettingsMeta();
+      // 打开时因为没填而自动展开的表格设置，读到本机记住的设置后收起来
+      const parsed = parseSheetInput(spreadsheetIdInput.value);
+      if (settingsAutoOpened && parsed && !parsed.error && cleanApiKey(apiKeyInput.value)) settings.open = false;
+      settingsAutoOpened = false;
     }
 
     // ===== 商品列表 =====
@@ -775,13 +891,19 @@
       const okKey = validateField(apiKeyInput);
       if (!okId || !okKey) {
         settings.open = true;
+        if (!okKey && okId) $('key-guide').open = true;
         (okId ? apiKeyInput : spreadsheetIdInput).focus();
-        updateStatus('表格设置不完整：请填写 Google Sheets ID 和 API Key', 'error');
+        updateStatus(okId
+          ? '还没有 API Key：在「表格设置」里展开「免费获取」，按步骤拿到后粘贴进来'
+          : '表格链接不对：' + $('spreadsheet-id-error-text').textContent, 'error');
         return;
       }
+      const sheet = parseSheetInput(spreadsheetIdInput.value);
+      const apiKey = cleanApiKey(apiKeyInput.value);
+      saveSheetSettings();
       setBusy(fetchDataButton);
       updateStatus('正在从 Google Sheets 获取数据…', 'loading');
-      parent.postMessage({ pluginMessage: { type: 'fetch-data', spreadsheetId: spreadsheetIdInput.value.trim(), apiKey: apiKeyInput.value.trim() } }, '*');
+      parent.postMessage({ pluginMessage: { type: 'fetch-data', spreadsheetId: sheet.id, gid: sheet.gid, apiKey } }, '*');
     });
 
     applyButton.addEventListener('click', () => {
@@ -877,6 +999,15 @@
       } else if (msg.type === 'error') {
         setBusy(null);
         updateStatus(msg.message || '处理失败，请重试', 'error');
+        // 读表格出错：展开表格设置，API Key 的问题再展开获取引导
+        const code = msg.code || '';
+        if (code.indexOf('key-') === 0 || code.indexOf('sheet-') === 0) {
+          settings.open = true;
+          if (code.indexOf('key-') === 0 || code === 'sheet-private') $('key-guide').open = true;
+          (code.indexOf('key-') === 0 ? apiKeyInput : spreadsheetIdInput).setAttribute('aria-invalid', 'true');
+        }
+      } else if (msg.type === 'sheet:state') {
+        applySheetSettings(msg.settings);
       } else if (msg.type === 'load-image') {
         loadImageToBase64(msg.url).then((base64) => {
           parent.postMessage({ pluginMessage: { type: 'image-loaded', url: msg.url, base64 } }, '*');
@@ -887,6 +1018,12 @@
     updateSettingsMeta();
     renderProductList();
     renderDetail();
+    parent.postMessage({ pluginMessage: { type: 'sheet:load' } }, '*');
+    // 表格链接或 API Key 还没填（比如网站下发的新版本是空的）时，默认展开表格设置
+    if (!parseSheetInput(spreadsheetIdInput.value) || !cleanApiKey(apiKeyInput.value)) {
+      settings.open = true;
+      settingsAutoOpened = true;
+    }
   </script>
   <!-- rako.im 账号登录、热更新（src/ui/entry.ts，构建时内联进来） -->
   <script>"use strict";(()=>{var M="https://rako.im/api/plugin";var T=class extends Error{constructor(i,s){super(i);this.status=s}};async function S(e,o={}){let i=new AbortController,s=setTimeout(()=>i.abort(),15e3),c={};o.body!==void 0&&(c["Content-Type"]="application/json"),o.token&&(c.Authorization=`Bearer ${o.token}`);let l;try{l=await fetch(M+e,{method:o.method||"GET",headers:c,body:o.body===void 0?void 0:JSON.stringify(o.body),signal:i.signal})}catch{throw new T("\u65E0\u6CD5\u8FDE\u63A5 rako.im\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5",0)}finally{clearTimeout(s)}let p={};try{p=await l.json()}catch{}if(!l.ok)throw new T(p.error||`rako.im \u6682\u65F6\u65E0\u6CD5\u8BBF\u95EE\uFF08${l.status}\uFF09`,l.status);return p}function $(){let e=t=>document.getElementById(t),o=e("app"),i=e("auth-checking"),s=e("auth-forms"),c=e("auth-title"),l=e("auth-sub"),p=e("auth-form"),m=e("auth-username"),u=e("auth-password"),f=e("auth-confirm"),h=e("auth-invite"),k=e("auth-error"),a=e("auth-error-text"),n=e("auth-submit"),g=e("auth-submit-label"),y=e("auth-spinner"),v=e("acct-chip"),O=e("acct-avatar"),D=e("acct-name"),F=e("acct-logout"),N=e("auth-gate"),j=e("upd-bar"),w="login",U=null,P=!1,A=t=>parent.postMessage({pluginMessage:t},"*");function b(t){o.dataset.auth=t,i.hidden=t!=="checking",s.hidden=t!=="out",v.hidden=t!=="in"}function E(t){a.textContent=t,k.hidden=!t}function I(t){w=t;let r=w==="register";p.querySelectorAll("[data-register]").forEach(d=>d.hidden=!r),u.autocomplete=r?"new-password":"current-password",c.textContent=r?"\u6CE8\u518C Rako \u8D26\u53F7":"\u767B\u5F55 Rako \u8D26\u53F7",l.textContent=r?"\u6CE8\u518C\u9700\u8981\u9080\u8BF7\u7801\uFF0C\u6CE8\u518C\u540E\u7F51\u7AD9\u548C\u63D2\u4EF6\u90FD\u80FD\u7528":"\u4F7F\u7528 rako.im \u7684\u8D26\u53F7\u767B\u5F55\u540E\u5373\u53EF\u4F7F\u7528\u63D2\u4EF6",g.textContent=r?"\u6CE8\u518C\u5E76\u767B\u5F55":"\u767B\u5F55",E("")}function H(t){P=t,n.disabled=t,n.classList.toggle("is-loading",t),y.hidden=!t,p.querySelectorAll("input").forEach(r=>r.disabled=t)}function L(t,r=!0){U=t,r&&A({type:"acct:save",account:t});let d=t.user;D.textContent=d.username,v.title=`rako.im \u8D26\u53F7\uFF1A${d.username}`,O.textContent=Array.from(d.username.trim())[0]?.toUpperCase()||"?",b("in")}function B(t=""){let r=U?.token;U=null,A({type:"acct:clear"}),r&&S("/logout",{method:"POST",body:{},token:r}).catch(()=>{}),u.value="",f.value="",I("login"),b("out"),E(t),(m.value?u:m).focus()}function q(){if(!m.value.trim()||!u.value)return"\u8BF7\u8F93\u5165\u7528\u6237\u540D\u548C\u5BC6\u7801";if(w==="register"){if(u.value.length<6)return"\u5BC6\u7801\u81F3\u5C11 6 \u4F4D";if(u.value!==f.value)return"\u4E24\u6B21\u8F93\u5165\u7684\u5BC6\u7801\u4E0D\u4E00\u81F4";if(!h.value.trim())return"\u8BF7\u8F93\u5165\u9080\u8BF7\u7801"}return""}async function z(t){if(t.preventDefault(),P)return;let r=q();if(r)return E(r);E(""),H(!0);try{let d=w==="login"?{username:m.value,password:u.value}:{username:m.value,password:u.value,confirm:f.value,invite:h.value.trim()},V=await S(w==="login"?"/login":"/register",{method:"POST",body:d});u.value="",f.value="",h.value="",L(V)}catch(d){E(d instanceof Error?d.message:String(d)),u.focus()}finally{H(!1)}}async function G(t){if(!t){b("out"),m.focus();return}try{let r=await S("/me",{token:t.token});L({...t,user:r.user},!0)}catch(r){r instanceof T&&r.status===401?B(r.message):L(t,!1)}}document.querySelectorAll('input[name="auth-mode"]').forEach(t=>t.addEventListener("change",()=>t.checked&&I(t.value))),p.addEventListener("submit",z),F.addEventListener("click",()=>B()),window.addEventListener("keydown",t=>{if(o.dataset.auth==="in")return;if((t.metaKey||t.ctrlKey)&&t.key==="Enter"){t.preventDefault(),t.stopImmediatePropagation(),s.hidden||p.requestSubmit();return}let r=t.target instanceof Node?t.target:null;r&&(N.contains(r)||j.contains(r))||t.stopImmediatePropagation()},!0),window.addEventListener("message",t=>{let r=t.data?.pluginMessage;r?.type==="acct:state"&&G(r.account)}),I("login"),b("checking"),A({type:"acct:load"})}function x(e,o){let i=e.replace(/^v/,"").split(".").map(c=>parseInt(c,10)||0),s=o.replace(/^v/,"").split(".").map(c=>parseInt(c,10)||0);for(let c=0;c<Math.max(i.length,s.length);c++){let l=(i[c]||0)-(s[c]||0);if(l)return l}return 0}var W="product-image",K="https://rako.im/figma-product",J=6e4;async function C(e){let o=new AbortController,i=setTimeout(()=>o.abort(),J);try{let s=await fetch(e,{signal:o.signal,cache:"no-store"});if(!s.ok)throw new Error(`HTTP ${s.status}`);return s}finally{clearTimeout(i)}}async function X(e){let o=globalThis.crypto?.subtle;if(!o)return null;let i=await o.digest("SHA-256",e);return Array.from(new Uint8Array(i),s=>s.toString(16).padStart(2,"0")).join("")}async function R(e){let i=await(await C(new URL(e.url,M).href)).arrayBuffer();if(i.byteLength!==e.size)throw new Error("\u6587\u4EF6\u5927\u5C0F\u4E0D\u5BF9\uFF0C\u53EF\u80FD\u6CA1\u6709\u4E0B\u8F7D\u5B8C\u6574");let s=await X(i);if(s!==null&&s!==e.sha256.toLowerCase())throw new Error("\u6587\u4EF6\u6821\u9A8C\u5931\u8D25");return new TextDecoder("utf-8",{fatal:!0}).decode(i)}function _(){let e=a=>document.getElementById(a),o=e("upd-bar"),i=e("upd-text"),s=e("upd-action"),c=e("upd-link"),l=e("upd-close"),p=e("upd-spinner"),m=!1,u=a=>parent.postMessage({pluginMessage:a},"*");function f(a,n,g=!1){o.dataset.kind=a,i.textContent=n,p.hidden=!g,s.hidden=a!=="ready",c.hidden=a!=="reinstall",l.hidden=g,o.hidden=!1}function h(){o.hidden=!0}async function k(a){let n;try{n=await(await C(`${M}/update/${W}`)).json()}catch{return}if(!n||typeof n.version!="string")return;let g=a.cached&&x(a.cached,a.running)>0?a.cached:a.running;if(x(n.version,g)<=0){g!==a.running&&f("ready",`\u65B0\u7248\u672C v${g} \u5DF2\u4E0B\u8F7D\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`);return}if(n.version!==a.fallback){if(n.manifest_sha256!==a.manifest||(n.min_loader||1)>a.loader){f("reinstall",`\u65B0\u7248\u672C v${n.version} \u9700\u8981\u91CD\u65B0\u4E0B\u8F7D\u5B89\u88C5`);return}f("info",`\u6B63\u5728\u4E0B\u8F7D\u65B0\u7248\u672C v${n.version}\u2026`,!0);try{let[y,v]=await Promise.all([R(n.app),R(n.ui)]);if(!v.includes(`v${n.version}`))throw new Error("\u754C\u9762\u6587\u4EF6\u4E0E\u7248\u672C\u53F7\u4E0D\u7B26");u({type:"upd:store",pkg:{version:n.version,app:y,ui:v}})}catch(y){console.warn("[\u70ED\u66F4\u65B0] \u4E0B\u8F7D\u65B0\u7248\u672C\u5931\u8D25",y),h()}}}window.addEventListener("message",a=>{let n=a.data?.pluginMessage;!n||typeof n.type!="string"||!n.type.startsWith("upd:")||(n.type==="upd:env"?(n.env.fallback&&f("warning",`\u65B0\u7248\u672C v${n.env.fallback} \u542F\u52A8\u5931\u8D25\uFF0C\u5DF2\u9000\u56DE v${n.env.running}`),m||(m=!0,k(n.env))):n.type==="upd:stored"?f("ready",`\u65B0\u7248\u672C v${n.version} \u5DF2\u5C31\u7EEA\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`):n.type==="upd:store-failed"&&(console.warn("[\u70ED\u66F4\u65B0]",n.message),h()))}),s.addEventListener("click",()=>u({type:"upd:restart"})),c.href=K,l.addEventListener("click",h),u({type:"upd:hello"})}$();_();})();
