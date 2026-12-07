@@ -5,7 +5,8 @@
   sudo -u tlhweb env GITHUB_TOKEN=... .venv/bin/python tools/sync_figma_plugins.py product-image
 私有仓库（product-image）要临时给 GITHUB_TOKEN（只读即可），令牌不会写进任何文件。
 更新后跑 test_figma，再 systemctl restart pim（页面缓存了 ZIP），确认无误后提交。
-浣客·图层搬家 v1.9.0 起，同步完已经安装的插件下次打开就会自动更新（plugin_api.py 直接读这里的文件，不用重启 pim-api）。
+浣客·图层搬家 v1.9.0 起、浣客·妙笔排图 v1.3.0 起，同步完已经安装的插件下次打开就会自动更新
+（plugin_api.py 直接读这里的文件，不用重启 pim-api）。
 """
 import io
 import json
@@ -18,6 +19,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from modules.mod_figma import PLUGINS, PLUGINS_DIR, scrub  # noqa: E402
+
+# 热更新下发的主线程代码不经过 scrub()（改了就和 code.js 里内置的对不上），所以出现 Google API Key 直接拒绝同步
+GOOGLE_KEY = re.compile(rb"AIza[0-9A-Za-z_-]{30,}")
 
 
 def _get(url, token):
@@ -59,10 +63,16 @@ def sync(slug, ref="main"):
     if slug == "figma2psd" and not built_from(files["ui.html"], files.get("src/ui.html") or b""):
         sys.exit("ui.html 与 src/ui.html 不一致，请先在插件仓库 npm run build 后提交")
 
-    # 热更新的 app.js 必须就是 code.js 里内置的那份（插件仓库 scripts/build.mjs 拼出来的），否则说明没构建
+    # 热更新的 app.js 必须就是 code.js 里内置的那份（插件仓库 scripts/build.mjs 拼出来的），否则说明没构建。
+    # code.js 在插件仓库里的路径各不相同（图层搬家在根目录、妙笔排图在 dist/），按 files 与 repo_files 的对应关系找
+    code_src = p["repo_files"][[name for name, _ in p["files"]].index("code.js")]
     for _, src in p.get("update_files", ()):
-        if files.get(src) and files[src].decode("utf-8") not in files["code.js"].decode("utf-8"):
-            sys.exit(f"{src} 与 code.js 不一致，请先在插件仓库 npm run build 后提交")
+        if not files.get(src):
+            continue
+        if files[src].decode("utf-8") not in files[code_src].decode("utf-8"):
+            sys.exit(f"{src} 与 {code_src} 不一致，请先在插件仓库 npm run build 后提交")
+        if GOOGLE_KEY.search(files[src]):
+            sys.exit(f"{src} 里有 Google API Key，未更新")
 
     version = ""
     if p.get("version_in"):

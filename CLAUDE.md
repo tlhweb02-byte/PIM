@@ -60,7 +60,7 @@
 
 ## Figma 插件账号接口（`plugin_api.py`，2026-12-07 用户要求）
 
-- 让 rako.im 的注册用户在 Figma 插件（浣客·图层搬家 v1.8.0 起）里直接登录：插件打开后先登录，登录后才能用。账号与网站**同一套**（直接调用 `modules/auth.py` 的 `login` / `register` / `create_session` / `user_from_token` / `delete_session`，读写同一个 `data/users.db`），插件里也能凭邀请码注册。
+- 让 rako.im 的注册用户在 Figma 插件（浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起）里直接登录：插件打开后先登录，登录后才能用。账号与网站**同一套**（直接调用 `modules/auth.py` 的 `login` / `register` / `create_session` / `user_from_token` / `delete_session`，读写同一个 `data/users.db`），插件里也能凭邀请码注册。
 - Streamlit 提供不了普通 HTTP 接口，所以是**单独的小服务**：只用标准库（`http.server`），不加依赖；systemd `pim-api.service` → `.venv/bin/python plugin_api.py`，以 `tlhweb` 用户运行、只监听 `127.0.0.1:8502`；nginx 把 `https://rako.im/api/plugin/` 反代过去。两份配置的模板在 `deploy/`（`pim-api.service`、`nginx-pim-api.conf`，后者放 `/etc/nginx/snippets/pim-api.conf` 并在 443 块 include）。与 pim 是两个进程，互不影响：改 `plugin_api.py` 或 `modules/auth.py` 后要 `systemctl restart pim-api`（不会断开网站上的人）。
 - 接口：`POST /login`、`POST /register`、`GET /me`、`POST /logout`、`GET /health`，请求和返回都是 JSON，出错返回 `{error: 中文提示}`（与网站表单的提示相同）。
 - 插件界面在 Figma 的 iframe 里（Origin 是 `null`），带不了 Cookie，所以用 `Authorization: Bearer <令牌>`，CORS 只能放开 `*`（不用 Cookie，别的网站借用不了登录状态）。令牌就是网站 `sessions` 表里的会话（只存 SHA-256 摘要），30 天有效；在网站上改密码会让插件里的登录一起失效。
@@ -72,6 +72,7 @@
   - 文件一律按 `text/plain` + `nosniff` 发，不让 `ui.html` 在 rako.im 域名下被当成网页打开。只发 `UPDATE_FILES` 白名单里的文件。
   - `app.js` 由同步脚本按 `mod_figma.PLUGINS[...]["update_files"]` 同步，只供热更新、不打进压缩包（`code.js` 里已内置同一份），同步时会核对它确实包含在 `code.js` 里；同步老版本（没有 `app.js`）时会删掉旧的 `app.js`。
   - v1.8.0 及更早的插件没有启动器，要手动下载安装一次 v1.9.0，之后才能自动更新。
+  - **浣客·妙笔排图 v1.3.0 起同样支持热更新**（2026-12-07 用户要求，照搬图层搬家的启动器、`upd:` 协议和登录，`LOADER_VERSION` 同为 1）：`GET /api/plugin/update/product-image`，`UPDATE_FILES` 里是 `app.js`、`ui.html`。下发的 `ui.html` 就是 `figma_plugins/product-image/ui.html`，同步时已用 `scrub()` 清空表格 ID 和 API Key（`test_plugin_api` 核对），所以热更新后插件里这两项是空的；`app.js` 不经过 `scrub()`（要和 `code.js` 里内置的一致），同步脚本发现里面有 Google API Key 就拒绝同步。v1.2.2 及更早没有启动器，要手动下载安装一次 v1.3.0。
 - 测试：`test_plugin_api`（离线，本机随机端口起真实服务，账号库、插件目录换成临时文件）。
 
 ## 素材生成（宝尊 DAM，`modules/baozun_dam/`）
@@ -178,15 +179,16 @@
   - 菜单与「浣客生图」同一套（但没有自己的页面，点按钮保持展开）：`app.py` 的分组 `:material/extension: Figma 插件`，`nav.js` 的 `ICONS` 靠图标 `extension` 认按钮、`data-figma` 高亮，`motion.css` 用 order 12 排位。改网址要同步 `nav.js`。
   - 插件文件在 `figma_plugins/<插件>/`（各仓库里已构建好的产物），版本和来源提交记在 `SOURCE.json`；各插件的文案、文件清单都在 `mod_figma.PLUGINS`。下载时在内存里打成 ZIP（插件名文件夹 + 安装说明），按文件修改时间缓存。不要在服务器上构建插件。
   - **浣客·妙笔排图原版界面预填了用户的 Google 表格 ID 和 API Key，本仓库是公开的**：入库前由同步脚本、打包时再由 `scrub()` 清空这两个输入框（用户选择清空，使用的人填自己的）。不要把原版 `ui.html` 直接放进来，`test_figma` 会检查。
-  - 插件更新后：`sudo -u tlhweb .venv/bin/python tools/sync_figma_plugins.py figma2psd`（公开仓库；v1.9.0 起同步完已安装的插件下次打开自动更新，见「Figma 插件账号接口」）；私有仓库要临时给只读令牌，从标准输入传进环境变量，不要写进文件或命令行：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py product-image`。然后跑 `test_figma` → `systemctl restart pim` → 提交。
+  - 插件更新后：`sudo -u tlhweb .venv/bin/python tools/sync_figma_plugins.py figma2psd`（公开仓库；图层搬家 v1.9.0 起、妙笔排图 v1.3.0 起，同步完已安装的插件下次打开自动更新，见「Figma 插件账号接口」）；私有仓库要临时给只读令牌，从标准输入传进环境变量，不要写进文件或命令行：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py product-image`。然后跑 `test_figma` → `systemctl restart pim` → 提交。
   - FigmaPSD 从 v1.7 起，构建会把 PSD 导入脚本内联进根目录 `ui.html`（替换 `src/ui.html` 里的 `/*__PSD_IMPORT_BUNDLE__*/` 占位），所以两份文件不再完全相同；同步脚本的 `built_from()` 按「占位前后完全一致」核对，仍能发现作者忘了构建（2026-12-07）。
-  - 浣客·图层搬家 v1.8.0 起要先登录 rako.im 账号才能用（接口见上文「Figma 插件账号接口」）。介绍页和下载仍不用登录（「免费下载」不变）；文案在 `PLUGINS["figma2psd"]` 的 `login`（安装步骤里的「登录账号」一步、压缩包安装说明都取它）、`needs`、常见问题前两条，首屏版本信息后面有「需登录 rako.im 账号」。妙笔排图没有 `login`，不加这一步（2026-12-07 用户要求）。
+  - 浣客·图层搬家 v1.8.0 起要先登录 rako.im 账号才能用（接口见上文「Figma 插件账号接口」）。介绍页和下载仍不用登录（「免费下载」不变）；文案在 `PLUGINS["figma2psd"]` 的 `login`（安装步骤里的「登录账号」一步、压缩包安装说明都取它）、`needs`、常见问题前两条，首屏版本信息后面有「需登录 rako.im 账号」。妙笔排图没有 `login`，不加这一步（2026-12-07 用户要求）。妙笔排图 v1.3.0 起插件本身也要登录（同一套接口），介绍页要不要补登录说明，等用户确认后再改，`test_figma` 目前仍按「不加这一步」检查。
+  - 妙笔排图 v1.3.0 起插件仓库改为 `npm run build` 构建（esbuild）：源码在 `src/`，产物 `dist/code.js`（启动器 + 内置版本）、`dist/app.js`（热更新下发，`update_files` 的 `("app.js", "dist/app.js")`）、`dist/ui.html`；版本号只在插件仓库 `package.json` 的 `version`，构建时写进 `dist/ui.html`（并核对它是文件里第一个 `vX.Y.Z`，网站据此认版本）。同步脚本按 `files` / `repo_files` 的对应关系找 `code.js`（图层搬家在根目录、妙笔排图在 `dist/`），核对 `app.js` 包含在里面。
   - 插件名以 manifest.json 的 `name` 为准（Figma 菜单里显示的名字、压缩包文件夹名），作者改名后要同步改 `PLUGINS` 的 `name` / `nav` 和 `use` 里的菜单路径；导航、首页的标题都取自 `nav`（首页 `mod_home.SECTIONS` 按标题取页，要一起改）。版本号从各插件 ui.html 里的 `vX.Y.Z` 读。
   - **介绍页版式参考 pszhuli.com（用户要求，2026-12-03）**，代码和文案自己写，`modules/figma_page.py` + `assets/figma.css`：首屏大标题关键词套 Figma 选框、黑色「免费下载」+「安装步骤」两个按钮 → 渐变横幅（第二屏直接讲痛点，用户要求，2026-12-03）→ 左右交替的功能行（浅灰卡片列表，悬停展开说明）→「看看实际操作」+ 深色窗口里的插件真实界面，下方三个页签（纯 CSS 单选框切换，不用脚本，样式只写了 0～2 三个；用户不要它紧跟首屏）→ 准备工作 → 场景 → 数字 → 更多能力图标墙 → 安装 → 常见问题 → 收尾下载 → 另一款插件。文案在 `PLUGINS[...]["page"]`。
   - 不放用户评价（没有真实评价，不编）；「数字」只写插件本身的事实（倍率、列数等），不写效率提升之类没有出处的数据。
   - 插件界面截图在 `assets/figma/*.webp`，由 `tools/figma_plugin_shots.py` 用无头 Chromium 打开插件自己的 ui.html、喂虚构示例数据、按 Figma 深色主题拍下（服务器上没有 Chromium，在本机拍好再传）；插件界面改版后重拍。截图以 data URI 写进一段样式，同一张图页面里用多次只传一份。示意图（PS 图层面板、表格、商品卡等）是 HTML/CSS 画的。**PS 图层面板按 Photoshop 真实界面画（用户要求，2026-12-03）**：`figma_page._ps_layers()`，页签「PS 里的效果」和「图层结构」对比图共用；有图层 / 通道 / 路径页签、类型筛选、混合模式与不透明度、锁定与填充、眼睛列、组的展开三角和文件夹、文字图层 T 缩略图、像素图层缩略图、底部按钮栏，配色是 PS 深灰主题（`--fg-ps-*`，不随网站深浅变化）。对比图里的面板是紧凑版，窄屏两块上下排列。
   - 本页专用颜色在 `figma.css` 顶部浅色 / 深色两段变量里，规则里不写死颜色；图标用 Streamlit 自带的 Material Symbols Rounded 字体（`fg-ms`，写图标名）。
-  - 测试：`test_figma`（离线）。
+  - 测试：`test_figma`（离线；`SyncTests` 用内存里伪造的仓库包跑同步脚本，覆盖清空界面、`app.js` 核对和密钥拒绝）。
 - `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，有自己的深浅切换（见下）。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里）。
   - 内容来自 Figma「2026年度作品集」，文案逐字照搬。标题和手写签名是从 Figma 导出的 SVG 轮廓（原字体没有网页授权，不要换成字体文件），图片按图层导出成 WebP；只取画板里看得见的部分（图层里有超出画板的旧内容）。
   - 尺寸按 1920 画板等比缩放：CSS 变量 `--u` 等于画板上的 1px。桌面**同时看窗口宽度和高度**，让一屏画板（1920×1200）正好放进窗口（用户嫌只按宽度铺满时画面太大），背景铺满、内容居中，`--side` 是两侧留白；品牌主图用两侧加宽的 `wide_*.webp`。820px 以下是手机布局。没有第三方脚本。

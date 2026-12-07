@@ -6,7 +6,8 @@
 
 插件文件放在 figma_plugins/<插件>/，是各仓库里构建好的产物，用 tools/sync_figma_plugins.py 更新；
 版本和来源提交记在 SOURCE.json。下载时在内存里打成 ZIP（解压后是一个文件夹，Figma 桌面版导入其中的 manifest.json）。
-浣客·妙笔排图的 ui.html 原本预填了 Google 表格 ID 和 API Key，入库和打包前都用 scrub() 清空（本仓库是公开的）。
+浣客·妙笔排图的 ui.html 原本预填了 Google 表格 ID 和 API Key，入库和打包前都用 scrub() 清空（本仓库是公开的）；
+热更新（plugin_api.py）下发的也是这里清空后的那份。
 """
 import html
 import io
@@ -113,6 +114,8 @@ PLUGINS = {
                   ("CHANGELOG.md", "更新日志.md")],
         "repo_files": ["manifest.json", "dist/code.js", "dist/ui.html", "CHANGELOG.md"],
         "scrub": ["ui.html"],
+        # 热更新下发的主线程代码（v1.3.0 起，与浣客·图层搬家相同）：插件构建输出在 dist/，只同步、不打进压缩包
+        "update_files": [("app.js", "dist/app.js")],
         "prepare": [
             ("Google 表格", "工作表命名为 Products（或保留 Sheet1），第一行是表头：style（或 SKU）、名称、中文名称、组件示例、到手价、原价、商品图、卖点。"
                            "表格要设为「知道链接的任何人可查看」，否则读取会报 403。"),

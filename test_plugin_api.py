@@ -4,6 +4,7 @@
 """
 import hashlib
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -161,15 +162,23 @@ class PluginApiTests(ServerTestCase):
 class UpdateTests(ServerTestCase):
   """热更新：版本信息和文件下发（插件目录换成临时文件夹）"""
 
+  # 两款插件都支持热更新（浣客·图层搬家 v1.9.0 起、浣客·妙笔排图 v1.3.0 起）
+  VERSIONS = {"figma2psd": "1.9.1", "product-image": "1.3.1"}
+
   def setUp(self):
     self.tmp = tempfile.TemporaryDirectory()
     root = Path(self.tmp.name)
-    self.dir = root / "figma2psd"
-    self.dir.mkdir()
-    self.files = {"manifest.json": b'{"name": "x"}', "app.js": "console.log('新')".encode(), "ui.html": b"<p>v1.9.1</p>"}
-    for name, data in self.files.items():
-      (self.dir / name).write_bytes(data)
-    (self.dir / "SOURCE.json").write_text(json.dumps({"version": "1.9.1", "commit": "abc", "date": "2026-12-07"}))
+    self.dirs, self.files = {}, {}
+    for slug, version in self.VERSIONS.items():
+      d = root / slug
+      d.mkdir()
+      files = {"manifest.json": f'{{"name": "{slug}"}}'.encode(), "app.js": f"console.log('新 {slug}')".encode(),
+               "ui.html": f"<p>v{version}</p>".encode()}
+      for name, data in files.items():
+        (d / name).write_bytes(data)
+      (d / "SOURCE.json").write_text(json.dumps({"version": version, "commit": "abc", "date": "2026-12-07"}))
+      self.dirs[slug], self.files[slug] = d, files
+    self.dir = self.dirs["figma2psd"]
     self.patch = mock.patch.object(plugin_api, "PLUGINS_DIR", root)
     self.patch.start()
     plugin_api._files.clear()
@@ -179,20 +188,33 @@ class UpdateTests(ServerTestCase):
     self.tmp.cleanup()
 
   def test_info_and_files(self):
-    status, info, headers = self.call("GET", "/update/figma2psd")
-    self.assertEqual((status, info["version"]), (200, "1.9.1"))
-    self.assertEqual(headers["Access-Control-Allow-Origin"], "*")
-    self.assertEqual(info["manifest_sha256"], hashlib.sha256(self.files["manifest.json"]).hexdigest())
-    for key, name in (("app", "app.js"), ("ui", "ui.html")):
-      meta = info[key]
-      self.assertEqual(meta["size"], len(self.files[name]))
-      self.assertEqual(meta["sha256"], hashlib.sha256(self.files[name]).hexdigest())
-      req = urllib.request.Request(self.base.replace(plugin_api.PREFIX, "") + meta["url"])
-      with urllib.request.urlopen(req, timeout=10) as resp:
-        self.assertEqual(resp.read(), self.files[name])
-        self.assertTrue(resp.headers["Content-Type"].startswith("text/plain"))
-        self.assertEqual(resp.headers["X-Content-Type-Options"], "nosniff")
-        self.assertEqual(resp.headers["Access-Control-Allow-Origin"], "*")
+    for slug, version in self.VERSIONS.items():
+      with self.subTest(slug=slug):
+        files = self.files[slug]
+        status, info, headers = self.call("GET", f"/update/{slug}")
+        self.assertEqual((status, info["version"]), (200, version))
+        self.assertEqual(headers["Access-Control-Allow-Origin"], "*")
+        self.assertEqual(info["manifest_sha256"], hashlib.sha256(files["manifest.json"]).hexdigest())
+        for key, name in (("app", "app.js"), ("ui", "ui.html")):
+          meta = info[key]
+          self.assertEqual(meta["url"], f"{plugin_api.PREFIX}/update/{slug}/{name}")
+          self.assertEqual(meta["size"], len(files[name]))
+          self.assertEqual(meta["sha256"], hashlib.sha256(files[name]).hexdigest())
+          req = urllib.request.Request(self.base.replace(plugin_api.PREFIX, "") + meta["url"])
+          with urllib.request.urlopen(req, timeout=10) as resp:
+            self.assertEqual(resp.read(), files[name])
+            self.assertTrue(resp.headers["Content-Type"].startswith("text/plain"))
+            self.assertEqual(resp.headers["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(resp.headers["Access-Control-Allow-Origin"], "*")
+
+  def test_product_ui_served_as_stored(self):
+    # 妙笔排图：发出去的就是 figma_plugins/product-image/ 里的 ui.html（同步时已清空表格 ID 和 API Key），不另外读别处
+    stored = b'<input id="spreadsheet-id" value=""><input id="api-key" value=""><p>v1.3.1</p>'
+    (self.dirs["product-image"] / "ui.html").write_bytes(stored)
+    meta = self.call("GET", "/update/product-image")[1]["ui"]
+    self.assertEqual(meta["sha256"], hashlib.sha256(stored).hexdigest())
+    with urllib.request.urlopen(self.base.replace(plugin_api.PREFIX, "") + meta["url"], timeout=10) as resp:
+      self.assertEqual(resp.read(), stored)
 
   def test_file_change_picked_up(self):
     old = self.call("GET", "/update/figma2psd")[1]["app"]["sha256"]
@@ -202,7 +224,8 @@ class UpdateTests(ServerTestCase):
     self.assertEqual(new["size"], len(b"console.log('newer one')"))
 
   def test_not_found(self):
-    self.assertEqual(self.call("GET", "/update/product-image")[0], 404)  # 不支持热更新的插件
+    self.assertEqual(self.call("GET", "/update/unknown-plugin")[0], 404)  # 不支持热更新的插件
+    self.assertEqual(self.call("GET", "/update/product-image/SOURCE.json")[0], 404)
     self.assertEqual(self.call("GET", "/update/figma2psd/SOURCE.json")[0], 404)  # 只发白名单里的文件
     self.assertEqual(self.call("GET", "/update/figma2psd/..%2F..%2Fdata%2Fusers.db")[0], 404)
     self.assertEqual(self.call("GET", "/update/..")[0], 404)
@@ -220,6 +243,26 @@ class UpdateTests(ServerTestCase):
       info = plugin_api.update_info("figma2psd")
       self.assertIn(f"v{info['version']}", (real / "ui.html").read_text(encoding="utf-8"))
       self.assertIn((real / "app.js").read_text(encoding="utf-8"), (real / "code.js").read_text(encoding="utf-8"))
+    finally:
+      self.patch.start()
+
+  def test_real_product_ui_scrubbed(self):
+    # 网站上同步好的妙笔排图：热更新下发的 ui.html 不能带表格 ID 和 API Key（输入框为空），app.js 也不能有密钥
+    self.patch.stop()
+    try:
+      real = plugin_api.PLUGINS_DIR / "product-image"
+      ui = plugin_api._plugin_file("product-image", "ui.html")[0]
+      self.assertEqual(ui, (real / "ui.html").read_bytes())
+      self.assertNotRegex(ui, rb"AIza[0-9A-Za-z_-]{20,}")
+      for field in (b"spreadsheet-id", b"api-key"):
+        m = re.search(rb'<input\b[^>]*\bid="' + field + rb'"[^>]*>', ui)
+        self.assertIsNotNone(m, field)
+        self.assertIn(b'value=""', m.group(0))
+      if (real / "app.js").exists():
+        self.assertNotRegex((real / "app.js").read_bytes(), rb"AIza[0-9A-Za-z_-]{20,}")
+        info = plugin_api.update_info("product-image")
+        self.assertIn(f"v{info['version']}", ui.decode("utf-8"))
+        self.assertIn((real / "app.js").read_text(encoding="utf-8"), (real / "code.js").read_text(encoding="utf-8"))
     finally:
       self.patch.start()
 

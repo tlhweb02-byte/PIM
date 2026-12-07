@@ -1,4 +1,4 @@
-"""Figma 插件的账号接口：让 rako.im 的注册用户在插件里直接登录（浣客·图层搬家等）。
+"""Figma 插件的账号接口：让 rako.im 的注册用户在插件里直接登录（浣客·图层搬家、浣客·妙笔排图）。
 
 Streamlit 不能提供普通的 HTTP 接口，所以单独起一个小服务（只用标准库，不加依赖）：
 - systemd `pim-api.service` → `python plugin_api.py`，只监听 127.0.0.1:8502；
@@ -14,9 +14,10 @@ Streamlit 不能提供普通的 HTTP 接口，所以单独起一个小服务（�
 - GET  /api/plugin/update/<插件>/app.js | ui.html                       → 新版本文件
 出错时返回 {error: "中文提示"}。
 
-热更新：插件的启动器（FigmaPSD 仓库 src/loader.ts）每次打开时运行本机已下载的最新版本，界面向这里查询新版本、
-下载 app.js（主线程代码）+ ui.html 并按 SHA-256 校验。文件就是 figma_plugins/<插件>/ 里同步好的那份
-（tools/sync_figma_plugins.py），所以网站同步了新版本就等于发布了更新，不用重启本服务。
+热更新：插件的启动器（FigmaPSD 仓库 src/loader.ts，妙笔排图照搬了同一份）每次打开时运行本机已下载的最新版本，
+界面向这里查询新版本、下载 app.js（主线程代码）+ ui.html 并按 SHA-256 校验。文件就是 figma_plugins/<插件>/
+里同步好的那份（tools/sync_figma_plugins.py），所以网站同步了新版本就等于发布了更新，不用重启本服务。
+妙笔排图的 ui.html 在同步时已经用 mod_figma.scrub() 清空了预填的表格 ID 和 API Key，这里发出去的就是清空后的那份。
 
 插件界面跑在 Figma 的 iframe 里（Origin 为 null），带不了 Cookie，所以用 Bearer 令牌；
 令牌和网站登录一样存在 sessions 表（只存 SHA-256 摘要），30 天有效，改密码后失效。
@@ -45,7 +46,8 @@ _hits = {}  # IP -> [本窗口次数, 窗口开始时间]
 _hits_lock = threading.Lock()
 
 PLUGINS_DIR = Path(__file__).resolve().parent / "figma_plugins"
-UPDATE_FILES = {"figma2psd": ("app.js", "ui.html")}  # 支持热更新的插件及下发的文件
+# 支持热更新的插件及下发的文件（浣客·图层搬家 v1.9.0 起、浣客·妙笔排图 v1.3.0 起）
+UPDATE_FILES = {"figma2psd": ("app.js", "ui.html"), "product-image": ("app.js", "ui.html")}
 _files = {}  # 路径 -> (mtime_ns, 大小, 内容, sha256)，文件变了自动换
 _files_lock = threading.Lock()
 

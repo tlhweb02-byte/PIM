@@ -2,8 +2,13 @@
 import io
 import json
 import re
+import sys
+import tarfile
+import tempfile
 import unittest
 import zipfile
+from pathlib import Path
+from unittest import mock
 
 from streamlit.testing.v1 import AppTest
 
@@ -70,6 +75,16 @@ class ZipTests(unittest.TestCase):
             for f in (mod_figma.PLUGINS_DIR / slug).iterdir():
                 self.assertIsNone(SECRET.search(f.read_bytes()), f)
 
+    def test_update_files_checked_for_secrets(self):
+        # 热更新的 app.js 不进压缩包，上面按目录逐个文件检查时会覆盖到；这里再单独确认一遍
+        for slug, p in mod_figma.PLUGINS.items():
+            for name, _ in p.get("update_files", ()):
+                path = mod_figma.PLUGINS_DIR / slug / name
+                if path.exists():
+                    with self.subTest(slug=slug, file=name):
+                        self.assertIsNone(SECRET.search(path.read_bytes()))
+        self.assertEqual(mod_figma.PLUGINS["product-image"]["update_files"], [("app.js", "dist/app.js")])
+
     def test_product_inputs_empty(self):
         ui = (mod_figma.PLUGINS_DIR / "product-image" / "ui.html").read_text(encoding="utf-8")
         for field in ("spreadsheet-id", "api-key"):
@@ -88,6 +103,88 @@ class ScrubTests(unittest.TestCase):
         self.assertIn(b'id="api-key" value=""', out)
         self.assertIn(b'value="keep"', out)
         self.assertNotIn(b"AIza", out)
+
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
+import sync_figma_plugins  # noqa: E402
+
+# 伪造的 Google API Key（拼出来的，不是真密钥），只用来测试清空和拒绝
+FAKE_KEY = "AIza" + "Fake0" * 7
+
+
+class SyncTests(unittest.TestCase):
+    """同步脚本（离线）：GitHub 接口换成内存里的仓库包，插件目录换成临时文件夹"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.out = Path(self.tmp.name)
+        self.patch = mock.patch.object(sync_figma_plugins, "PLUGINS_DIR", self.out)
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        self.tmp.cleanup()
+
+    def _run(self, slug, repo_files):
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+            for name, data in repo_files.items():
+                info = tarfile.TarInfo(f"owner-repo-abc1234/{name}")
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+        commit = json.dumps({"sha": "abc1234" + "0" * 33, "commit": {"committer": {"date": "2026-12-07T00:00:00Z"}}}).encode()
+
+        def fake_get(url, token):
+            return commit if "/commits/" in url else buf.getvalue()
+
+        with mock.patch.object(sync_figma_plugins, "_get", fake_get), mock.patch("builtins.print"):
+            sync_figma_plugins.sync(slug)
+        return self.out / slug
+
+    def _product(self, app=b"console.log('app 1.3.0')", code=None):
+        ui = (f'<span class="version">v1.3.0</span>'
+              f'<input class="input" type="text" id="spreadsheet-id" value="sheet-id-123" placeholder="x">'
+              f'<input class="input" type="text" id="api-key" value="{FAKE_KEY}" placeholder="y">').encode()
+        return {"manifest.json": b'{"name": "x", "main": "dist/code.js", "ui": "dist/ui.html"}',
+                "dist/code.js": code if code is not None else b"(function(){function __rakoBuiltinApp(__html__){" + app + b"}})();",
+                "dist/app.js": app, "dist/ui.html": ui, "CHANGELOG.md": "## v1.3.0".encode()}
+
+    def test_product_image_update_files(self):
+        out = self._run("product-image", self._product())
+        self.assertEqual((out / "app.js").read_bytes(), b"console.log('app 1.3.0')")
+        ui = (out / "ui.html").read_bytes()
+        self.assertNotIn(FAKE_KEY.encode(), ui)  # 热更新下发的就是这份：表格 ID 和 API Key 已清空
+        self.assertIn(b'id="spreadsheet-id" value=""', ui)
+        self.assertIn(b'id="api-key" value=""', ui)
+        self.assertEqual(json.loads((out / "SOURCE.json").read_text(encoding="utf-8"))["version"], "1.3.0")
+        self.assertEqual(sorted(f.name for f in out.iterdir()),
+                         ["CHANGELOG.md", "SOURCE.json", "app.js", "code.js", "manifest.json", "ui.html"])
+
+    def test_product_image_app_must_be_in_code(self):
+        with self.assertRaises(SystemExit) as cm:
+            self._run("product-image", self._product(code="(function(){ /* 没有重新构建 */ })();".encode()))
+        self.assertIn("dist/app.js 与 dist/code.js 不一致", str(cm.exception))
+
+    def test_product_image_app_with_key_rejected(self):
+        with self.assertRaises(SystemExit) as cm:
+            self._run("product-image", self._product(app=f"var k = '{FAKE_KEY}';".encode()))
+        self.assertIn("Google API Key", str(cm.exception))
+
+    def test_old_version_without_app_removes_stale_file(self):
+        (self.out / "product-image").mkdir()
+        (self.out / "product-image" / "app.js").write_bytes(b"old")
+        files = self._product()
+        del files["dist/app.js"]
+        out = self._run("product-image", files)
+        self.assertFalse((out / "app.js").exists())
+
+    def test_figma2psd_code_at_root(self):
+        app = b"console.log('psd')"
+        files = {"manifest.json": b"{}", "code.js": b"(function(){" + app + b"})();", "app.js": app,
+                 "ui.html": b"<p>v1.9.1</p>", "src/ui.html": b"<p>v1.9.1</p>",
+                 "photoshop-scripts/update-text-layers.jsx": b"// jsx"}
+        out = self._run("figma2psd", files)
+        self.assertEqual((out / "app.js").read_bytes(), app)
 
 
 class PageAssetTests(unittest.TestCase):
@@ -120,7 +217,7 @@ class LoginCopyTests(unittest.TestCase):
         self.assertIn(("登录账号", p["login"]), mod_figma._install(p))
         self.assertIn(p["login"], mod_figma._readme("figma2psd"))
         self.assertTrue(any("登录" in q for q, _ in p["faq"]))
-        # 妙笔排图不用登录，不能多出这一步
+        # 妙笔排图的介绍页不加这一步（2026-12-07 用户要求；插件 v1.3.0 起本身要登录，介绍页文案另行确认）
         q = mod_figma.PLUGINS["product-image"]
         self.assertNotIn("登录账号", [t for t, _ in mod_figma._install(q)])
 
