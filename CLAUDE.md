@@ -17,7 +17,7 @@
 2. **改之前备份**，命名为 `原文件名.bak-简短说明`（例如 `dam_api.py.bak-net`）。`.gitignore` 已经忽略 `*.bak-*`。
 3. **改完跑测试**，全部通过才算完成：
    ```bash
-   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api
+   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api test_cv_gate
    ```
    `test_pages`、`test_expand` 等会连真实接口，比较慢，按需运行。
 4. **改完要手动重启**才会生效：`systemctl restart pim`。
@@ -189,7 +189,12 @@
   - 插件界面截图在 `assets/figma/*.webp`，由 `tools/figma_plugin_shots.py` 用无头 Chromium 打开插件自己的 ui.html、喂虚构示例数据、按 Figma 深色主题拍下（服务器上没有 Chromium，在本机拍好再传）；插件界面改版后重拍。截图以 data URI 写进一段样式，同一张图页面里用多次只传一份。示意图（PS 图层面板、表格、商品卡等）是 HTML/CSS 画的。**PS 图层面板按 Photoshop 真实界面画（用户要求，2026-12-03）**：`figma_page._ps_layers()`，页签「PS 里的效果」和「图层结构」对比图共用；有图层 / 通道 / 路径页签、类型筛选、混合模式与不透明度、锁定与填充、眼睛列、组的展开三角和文件夹、文字图层 T 缩略图、像素图层缩略图、底部按钮栏，配色是 PS 深灰主题（`--fg-ps-*`，不随网站深浅变化）。对比图里的面板是紧凑版，窄屏两块上下排列。
   - 本页专用颜色在 `figma.css` 顶部浅色 / 深色两段变量里，规则里不写死颜色；图标用 Streamlit 自带的 Material Symbols Rounded 字体（`fg-ms`，写图标名）。
   - 测试：`test_figma`（离线；`SyncTests` 用内存里伪造的仓库包跑同步脚本，覆盖清空界面、`app.js` 核对和密钥拒绝）。
-- `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，有自己的深浅切换（见下）。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里）。
+- `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，有自己的深浅切换（见下）。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（模板在 `deploy/nginx-pim-cv.conf`，改模板后要拷过去再 `nginx -t` + reload）。
+  - **访问口令**（2026-12-07 用户要求，做法借鉴 `/vpn`，`modules/cv_gate.py`）：口令在 `secrets.toml` 的 `[cv] password`（现为用户定的 666666），改了即时生效、不用重启；清空则对所有人公开（加口令前的状态）。**只有 `longhui` 账号登录后免口令**（用户选的，其他注册用户也要输；`cv_gate.OWNER` 与 `mod_pc.OWNER` 相同，测试会核对）。
+    - 因为 `/cv` 不经过 Streamlit，口令门在 nginx：`/cv` 和 `/cv/` 下**每个文件**都先 `auth_request` 内部子请求 `/_cv/check` → pim-api（`plugin_api.py`）204 放行 / 401 转口令页（named location `@cv_gate`，同样由 pim-api 返回 HTML）；表单 `POST /cv/unlock` 输对后 303 跳回原网址（只允许 `/cv` 下的路径）。pim-api 停了时 auth_request 返回 500，不会放行。改 `cv_gate.py` / `plugin_api.py` 后 `systemctl restart pim-api`，不用重启 pim。
+    - 输对后 30 天免重输：Cookie `pim_cv`（`Path=/cv`、HttpOnly）存“到期时间 + HMAC 签名”，密钥 `data/cv_cookie.key`（不入库，600），口令参与签名，改口令所有人重输。同一 IP 连续输错 5 次锁 10 分钟（只存内存），不要去掉。
+    - 静态文件的缓存从 `public` 改成 `private`，只让访客自己的浏览器缓存。链接分享（微信等）的预览图拿不到 `og.jpg`，只显示口令页标题。
+    - pim-api 不导入 `mod_pc`（会带上 paramiko，pim-api 限 200M 内存）。测试：`test_cv_gate`（离线，本机随机端口起真实服务）。
   - 内容来自 Figma「2026年度作品集」，文案逐字照搬。标题和手写签名是从 Figma 导出的 SVG 轮廓（原字体没有网页授权，不要换成字体文件），图片按图层导出成 WebP；只取画板里看得见的部分（图层里有超出画板的旧内容）。
   - 尺寸按 1920 画板等比缩放：CSS 变量 `--u` 等于画板上的 1px。桌面**同时看窗口宽度和高度**，让一屏画板（1920×1200）正好放进窗口（用户嫌只按宽度铺满时画面太大），背景铺满、内容居中，`--side` 是两侧留白；品牌主图用两侧加宽的 `wide_*.webp`。820px 以下是手机布局。没有第三方脚本。
   - 导航跳转不要用浏览器自带的 smooth 滚动（跨章节几万像素一闪而过，用户看着不舒服）：近处平缓滚动，远处用 `#veil` 盖上章节名淡入淡出（时长按「界面连续性动画改造规范」：近处桌面约 0.4～0.5 秒、手机约 0.6～0.8 秒；遮罩淡入淡出桌面 220ms、手机 300ms；遮罩期间滚轮、触摸、点遮罩、Esc 都能取消，不要再锁住输入）；系统开了「减少动态效果」时也走淡入淡出（遮罩和看大图都是 150ms），不瞬间跳；其余动效在该模式下只切换状态。

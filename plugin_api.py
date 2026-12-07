@@ -21,6 +21,12 @@ Streamlit 不能提供普通的 HTTP 接口，所以单独起一个小服务（�
 
 插件界面跑在 Figma 的 iframe 里（Origin 为 null），带不了 Cookie，所以用 Bearer 令牌；
 令牌和网站登录一样存在 sessions 表（只存 SHA-256 摘要），30 天有效，改密码后失效。
+
+作品集 /cv 的访问口令也由本服务处理（逻辑在 modules/cv_gate.py，nginx 配置见 deploy/nginx-pim-cv.conf）：
+- GET  /_cv/check    nginx auth_request 的内部子请求（外部访问不到）：204 放行 / 401 未解锁
+- GET  /cv...        nginx 在 401 时转过来的原网址 → 口令页（HTML，状态 401）
+- POST /cv/unlock    口令页表单 → 对了 303 跳回并写 Cookie pim_cv，错了重新显示口令页
+这几个不走 /api/plugin/ 前缀，也不加 CORS 头。
 """
 import hashlib
 import json
@@ -31,11 +37,12 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from modules import auth
+from modules import auth, cv_gate
 
 PREFIX = "/api/plugin"
+CV_CHECK = "/_cv/check"  # 作品集口令检查，只由 nginx 的 auth_request 内部调用
 HOST = os.environ.get("PIM_API_HOST", "127.0.0.1")
 PORT = int(os.environ.get("PIM_API_PORT", "8502"))
 MAX_BODY = 4096  # 登录 / 注册的请求体很小，多了直接拒绝
@@ -189,16 +196,20 @@ class Handler(BaseHTTPRequestHandler):
     data = b"" if payload is None else json.dumps(payload, ensure_ascii=False).encode()
     self._send_raw(status, data, "application/json; charset=utf-8" if payload is not None else None)
 
-  def _send_raw(self, status: int, data: bytes, content_type: str | None):
+  def _send_raw(self, status: int, data: bytes, content_type: str | None, cors: bool = True, headers=()):
     self.send_response(status)
-    self._cors()
+    if cors:
+      self._cors()
     self.send_header("Cache-Control", "no-store")
     if content_type:
       self.send_header("Content-Type", content_type)
       self.send_header("X-Content-Type-Options", "nosniff")
+    for k, v in headers:
+      self.send_header(k, v)
     self.send_header("Content-Length", str(len(data)))
     self.end_headers()
-    self.wfile.write(data)
+    if self.command != "HEAD":
+      self.wfile.write(data)
 
   def _token(self) -> str:
     header = self.headers.get("Authorization", "")
@@ -208,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
       return ""
     return value
 
-  def _body(self) -> dict:
+  def _raw_body(self) -> bytes:
     try:
       length = int(self.headers.get("Content-Length") or 0)
     except ValueError:
@@ -216,7 +227,10 @@ class Handler(BaseHTTPRequestHandler):
     if length > MAX_BODY:
       self.close_connection = True  # 没读走的请求体会搅乱同一连接上的下一个请求
       raise ApiError(413, "请求内容过大")
-    raw = self.rfile.read(length) if length > 0 else b""
+    return self.rfile.read(length) if length > 0 else b""
+
+  def _body(self) -> dict:
+    raw = self._raw_body()
     if not raw:
       return {}
     try:
@@ -227,8 +241,41 @@ class Handler(BaseHTTPRequestHandler):
       raise ApiError(400, "请求格式不正确")
     return body
 
+  # ------------------------------------------------ 作品集口令（modules/cv_gate.py）
+  def _cv(self, method: str, path: str):
+    try:
+      if path == CV_CHECK:
+        ok = cv_gate.allowed(self.headers.get("Cookie", ""))
+        return self._send_raw(204 if ok else 401, b"", None, cors=False)
+      if path == "/cv/unlock" and method == "POST":
+        return self._cv_unlock()
+      return self._cv_gate(401, self.path)
+    except ApiError as e:
+      return self._send_raw(e.status, str(e).encode(), "text/plain; charset=utf-8", cors=False)
+    except Exception as e:  # secrets.toml 写坏等：返回 500，nginx 不会放行
+      print(f"[作品集口令] {method} {path} 出错：{type(e).__name__} {e}", file=sys.stderr, flush=True)
+      return self._send_raw(500, "服务器出错，请稍后再试".encode(), "text/plain; charset=utf-8", cors=False)
+
+  def _cv_gate(self, status: int, next_path: str, error: str = ""):
+    data = cv_gate.gate_html(next_path, error).encode()
+    headers = (("Content-Security-Policy", cv_gate.GATE_CSP), ("X-Robots-Tag", "noindex"),
+               ("Referrer-Policy", "same-origin"))
+    return self._send_raw(status, data, "text/html; charset=utf-8", cors=False, headers=headers)
+
+  def _cv_unlock(self):
+    form = parse_qs(self._raw_body().decode("utf-8", "replace"), max_num_fields=10)
+    next_path = cv_gate.safe_next((form.get("next") or ["/cv"])[0])
+    error = cv_gate.try_password((form.get("password") or [""])[0], self._client_ip())
+    if error:
+      return self._cv_gate(401, next_path, error)
+    token = cv_gate.make_token(cv_gate.password())
+    return self._send_raw(303, b"", None, cors=False,
+                          headers=(("Location", next_path), ("Set-Cookie", cv_gate.set_cookie_header(token))))
+
   def _handle(self, method: str):
     path = urlsplit(self.path).path
+    if path == CV_CHECK or path == "/cv" or path.startswith("/cv/"):
+      return self._cv(method, path)
     if not path.startswith(PREFIX + "/"):
       return self._send(404, {"error": "接口不存在"})
     sub = path[len(PREFIX):].rstrip("/") or "/"
@@ -260,11 +307,16 @@ class Handler(BaseHTTPRequestHandler):
   def do_POST(self):
     self._handle("POST")
 
+  def do_HEAD(self):
+    self._handle("HEAD")
+
   def do_OPTIONS(self):
     self._send(HTTPStatus.NO_CONTENT, None)
 
   def log_message(self, fmt, *args):
     # 只记方法、路径、状态码和 IP，不记请求体（含密码）
+    if urlsplit(getattr(self, "path", "")).path == CV_CHECK:
+      return  # 作品集每个文件都要检查一次，不记，免得刷屏
     print(f"[插件接口] {self._client_ip()} {fmt % args}", file=sys.stderr, flush=True)
 
 
