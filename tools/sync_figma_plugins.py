@@ -27,6 +27,19 @@ def _get(url, token):
         return r.read()
 
 
+# v1.7 起构建会把 PSD 导入脚本内联进 ui.html，替换 src/ui.html 里的这个占位（见插件仓库 scripts/build.mjs）
+BUNDLE_PLACEHOLDER = b"/*__PSD_IMPORT_BUNDLE__*/"
+
+
+def built_from(built: bytes, template: bytes) -> bool:
+    """built 是否由 template 构建而来：没有占位时两者应完全相同；有占位时，占位前后的内容都要一致，占位处换成了脚本。"""
+    if BUNDLE_PLACEHOLDER not in template:
+        return built == template
+    head, tail = template.split(BUNDLE_PLACEHOLDER, 1)
+    return (len(built) > len(head) + len(tail) and built.startswith(head) and built.endswith(tail)
+            and BUNDLE_PLACEHOLDER not in built)
+
+
 def sync(slug, ref="main"):
     p = PLUGINS[slug]
     token = os.environ.get("GITHUB_TOKEN", "").strip()
@@ -41,8 +54,8 @@ def sync(slug, ref="main"):
     for src in p["repo_files"]:
         if not files.get(src):
             sys.exit(f"仓库里缺少 {src}，未更新")
-    # Figma2PSD 根目录 ui.html 是 npm run build 从 src/ui.html 复制来的，不一致说明作者忘了构建
-    if slug == "figma2psd" and files["ui.html"] != files.get("src/ui.html"):
+    # Figma2PSD 根目录 ui.html 是 npm run build 从 src/ui.html 生成的，不一致说明作者忘了构建
+    if slug == "figma2psd" and not built_from(files["ui.html"], files.get("src/ui.html") or b""):
         sys.exit("ui.html 与 src/ui.html 不一致，请先在插件仓库 npm run build 后提交")
 
     version = ""

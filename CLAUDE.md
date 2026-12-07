@@ -174,6 +174,8 @@
   - 插件文件在 `figma_plugins/<插件>/`（各仓库里已构建好的产物），版本和来源提交记在 `SOURCE.json`；各插件的文案、文件清单都在 `mod_figma.PLUGINS`。下载时在内存里打成 ZIP（插件名文件夹 + 安装说明），按文件修改时间缓存。不要在服务器上构建插件。
   - **浣客·妙笔排图原版界面预填了用户的 Google 表格 ID 和 API Key，本仓库是公开的**：入库前由同步脚本、打包时再由 `scrub()` 清空这两个输入框（用户选择清空，使用的人填自己的）。不要把原版 `ui.html` 直接放进来，`test_figma` 会检查。
   - 插件更新后：`sudo -u tlhweb .venv/bin/python tools/sync_figma_plugins.py figma2psd`（公开仓库）；私有仓库要临时给只读令牌，从标准输入传进环境变量，不要写进文件或命令行：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py product-image`。然后跑 `test_figma` → `systemctl restart pim` → 提交。
+  - FigmaPSD 从 v1.7 起，构建会把 PSD 导入脚本内联进根目录 `ui.html`（替换 `src/ui.html` 里的 `/*__PSD_IMPORT_BUNDLE__*/` 占位），所以两份文件不再完全相同；同步脚本的 `built_from()` 按「占位前后完全一致」核对，仍能发现作者忘了构建（2026-12-07）。
+  - 浣客·图层搬家 v1.8.0 起要先登录 rako.im 账号才能用（接口见上文「Figma 插件账号接口」），介绍页文案还没提到这一点。
   - 插件名以 manifest.json 的 `name` 为准（Figma 菜单里显示的名字、压缩包文件夹名），作者改名后要同步改 `PLUGINS` 的 `name` / `nav` 和 `use` 里的菜单路径；导航、首页的标题都取自 `nav`（首页 `mod_home.SECTIONS` 按标题取页，要一起改）。版本号从各插件 ui.html 里的 `vX.Y.Z` 读。
   - **介绍页版式参考 pszhuli.com（用户要求，2026-12-03）**，代码和文案自己写，`modules/figma_page.py` + `assets/figma.css`：首屏大标题关键词套 Figma 选框、黑色「免费下载」+「安装步骤」两个按钮 → 渐变横幅（第二屏直接讲痛点，用户要求，2026-12-03）→ 左右交替的功能行（浅灰卡片列表，悬停展开说明）→「看看实际操作」+ 深色窗口里的插件真实界面，下方三个页签（纯 CSS 单选框切换，不用脚本，样式只写了 0～2 三个；用户不要它紧跟首屏）→ 准备工作 → 场景 → 数字 → 更多能力图标墙 → 安装 → 常见问题 → 收尾下载 → 另一款插件。文案在 `PLUGINS[...]["page"]`。
   - 不放用户评价（没有真实评价，不编）；「数字」只写插件本身的事实（倍率、列数等），不写效率提升之类没有出处的数据。
