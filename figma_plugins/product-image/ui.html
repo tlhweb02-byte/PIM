@@ -128,6 +128,10 @@
     .field-hint.warn { color: var(--text-danger); }
     .field-hint code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
 
+    /* ===== 高级设置（API Key 等，默认收起）===== */
+    details.advanced { border-top: 1px solid var(--border); padding-top: var(--space-1); }
+    details.advanced > .details-body { padding-top: var(--space-1); }
+
     /* ===== API Key 获取引导 ===== */
     details.guide { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-subtle); padding: 0 var(--space-2); }
     details.guide > summary { margin: 0 calc(-1 * var(--space-2)); color: var(--text-brand); }
@@ -378,7 +382,7 @@
         <h1>浣客·妙笔排图</h1>
       </div>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.3.1</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.3.2</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -477,18 +481,26 @@
               <input class="input" type="text" id="spreadsheet-id" value="" placeholder="粘贴浏览器地址栏里的表格链接" aria-describedby="spreadsheet-id-hint spreadsheet-id-error" autocomplete="off" spellcheck="false">
               <div class="field-hint" id="spreadsheet-id-hint">整条链接直接粘贴，插件会自动识别表格 ID（https://docs.google.com/spreadsheets/d/…）</div>
               <div class="field-error" id="spreadsheet-id-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span id="spreadsheet-id-error-text">请粘贴 Google 表格链接</span></div>
+              <div class="field-hint">表格要先共享：右上角「共享」→「一般访问权限」选「知道链接的任何人」（查看者）。这样就不用填 API Key。</div>
             </div>
+            <details class="advanced" id="advanced">
+              <summary>
+                <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg>
+                高级设置
+                <span class="summary-meta" id="advanced-meta">API Key（可选）</span>
+              </summary>
+              <div class="details-body">
             <div class="field">
-              <label for="api-key">Google Sheets API Key</label>
-              <input class="input" type="text" id="api-key" value="" placeholder="以 AIza 开头的密钥" aria-describedby="api-key-hint api-key-error" autocomplete="off" spellcheck="false">
+              <label for="api-key">Google Sheets API Key（可选）</label>
+              <div class="field-hint" id="api-key-about">一般不用填。不填读不到表格，或者价格等列有的格子读出来是空的，再填 API Key：用 Google 官方接口读取，数字、文字混填的列也不会丢值。</div>
+              <input class="input" type="text" id="api-key" value="" placeholder="以 AIza 开头的密钥" aria-describedby="api-key-about api-key-hint" autocomplete="off" spellcheck="false">
               <div class="field-hint" id="api-key-hint" hidden></div>
-              <div class="field-error" id="api-key-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>请填写 API Key</span></div>
             </div>
             <details class="guide" id="key-guide">
               <summary>
                 <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg>
                 <svg class="icon" aria-hidden="true"><use href="#i-key"/></svg>
-                还没有 API Key？免费获取（约 2 分钟）
+                怎么免费获取 API Key（约 2 分钟）
               </summary>
               <div class="guide-body">
                 <ol>
@@ -500,8 +512,8 @@
                     <b>创建密钥</b>：打开凭据页面，点顶部「＋ 创建凭据」→「API 密钥」，复制弹出的那串以 AIza 开头的密钥。
                     <br><a class="guide-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>打开「凭据」页面</a>
                   </li>
-                  <li><b>粘贴到上面的输入框</b>，点「获取数据」。插件会把表格链接和 API Key 记在这台电脑上，下次打开不用再填。</li>
-                  <li><b>表格要开放查看</b>：在表格右上角点「共享」，「一般访问权限」选「知道链接的任何人」（查看者）。API Key 只能读这样共享的表格。</li>
+                  <li><b>粘贴到上面的输入框</b>，点「获取数据」。插件会把 API Key 记在这台电脑上，下次打开不用再填。</li>
+                  <li><b>表格同样要共享</b>为「知道链接的任何人」可查看，API Key 也只能读这样共享的表格。</li>
                 </ol>
                 <p class="tip">不需要绑卡、不收费。想更安全可以在密钥设置里把「API 限制」设为只允许 Google Sheets API；「应用限制」保持「无」，否则插件读不到。</p>
               </div>
@@ -511,6 +523,8 @@
               <input class="input" type="text" id="wall-marker" value="商品排墙" placeholder="如：商品排墙" aria-describedby="wall-marker-hint">
               <div class="field-hint" id="wall-marker-hint">不影响排序：自动布局按子项顺序，自由布局按上到下、左到右，各容器整组填完再进入下一组。</div>
             </div>
+              </div>
+            </details>
           </div>
         </details>
         <button class="btn btn-secondary btn-block" id="fetch-data" type="button" style="margin-top:8px">
@@ -635,6 +649,7 @@
     const searchInput = $('search');
     const detailBox = $('detail');
     const settings = $('settings');
+    const advanced = $('advanced');
     const actionButtons = [fetchDataButton, processAllButton, processAllTextButton, applyButton];
 
     const ICONS = { info: 'i-info', loading: null, success: 'i-check', error: 'i-alert' };
@@ -709,13 +724,17 @@
       $(`${input.id}-error`).classList.toggle('show', !ok);
       return ok;
     }
-    [spreadsheetIdInput, apiKeyInput].forEach((input) => {
-      input.addEventListener('blur', () => { if (input.dataset.touched) validateField(input); });
-      input.addEventListener('input', () => {
-        input.dataset.touched = '1';
-        if (input.getAttribute('aria-invalid') === 'true') validateField(input);
-        updateSettingsMeta();
-      });
+    spreadsheetIdInput.addEventListener('blur', () => { if (spreadsheetIdInput.dataset.touched) validateField(spreadsheetIdInput); });
+    spreadsheetIdInput.addEventListener('input', () => {
+      spreadsheetIdInput.dataset.touched = '1';
+      if (spreadsheetIdInput.getAttribute('aria-invalid') === 'true') validateField(spreadsheetIdInput);
+      updateSettingsMeta();
+    });
+    // API Key 可选，不做必填校验；改动后清掉读表报错留下的红框
+    apiKeyInput.addEventListener('input', () => {
+      apiKeyInput.dataset.touched = '1';
+      apiKeyInput.setAttribute('aria-invalid', 'false');
+      updateSettingsMeta();
     });
     function updateSettingsMeta() {
       const parsed = parseSheetInput(spreadsheetIdInput.value);
@@ -732,13 +751,13 @@
       } else {
         hint.textContent = '整条链接直接粘贴，插件会自动识别表格 ID（https://docs.google.com/spreadsheets/d/…）';
       }
-      // API Key：格式不像时提醒（不拦截），没填时提示去看获取引导
+      // API Key（可选）：填了但格式不像时提醒（不拦截）
       const key = cleanApiKey(apiKeyInput.value);
+      $('advanced-meta').textContent = key ? '已填 API Key' : 'API Key（可选）';
       const keyHint = $('api-key-hint');
       keyHint.classList.remove('ok', 'warn');
       if (!key) {
-        keyHint.hidden = false;
-        keyHint.textContent = '没有的话，展开下方「免费获取」按步骤操作即可';
+        keyHint.hidden = true;
       } else if (!API_KEY_RE.test(key)) {
         keyHint.hidden = false;
         keyHint.classList.add('warn');
@@ -746,6 +765,26 @@
       } else {
         keyHint.hidden = true;
       }
+    }
+
+    // ===== 不用 API Key 读表格时的备用通道：主线程直接请求被跨域拦下，就由界面用 <script> 加载 gviz 数据（JSONP）=====
+    function gvizJsonp(id, url) {
+      const cb = `__rakoGviz${id}_${Date.now()}`;
+      const script = document.createElement('script');
+      let done = false;
+      const finish = (payload) => {
+        if (done) return;
+        done = true;
+        delete window[cb];
+        script.remove();
+        parent.postMessage({ pluginMessage: Object.assign({ type: 'gviz-jsonp-result', id }, payload) }, '*');
+      };
+      window[cb] = (data) => finish({ data });
+      // 脚本加载完却没回调：返回的是登录页之类（表格没共享）
+      script.onload = () => setTimeout(() => finish({ error: 'no-data' }), 0);
+      script.onerror = () => finish({ error: '网络错误' });
+      script.src = `${url}&tqx=${encodeURIComponent(`out:json;responseHandler:${cb}`)}`;
+      document.head.appendChild(script);
     }
 
     // ===== 表格设置记在本机（主线程 figma.clientStorage），下次打开自动带出 =====
@@ -756,11 +795,12 @@
       if (!stored) return;
       // 用户已经开始输入的就不覆盖
       if (stored.sheet && !spreadsheetIdInput.dataset.touched) spreadsheetIdInput.value = stored.sheet;
-      if (stored.apiKey && !apiKeyInput.dataset.touched) apiKeyInput.value = stored.apiKey;
+      // API Key 是可选的：记住的是空值也照样带出（用户清空 Key 改用公开链接时，下次不要又填回预填的 Key）
+      if (typeof stored.apiKey === 'string' && !apiKeyInput.dataset.touched) apiKeyInput.value = stored.apiKey;
       updateSettingsMeta();
       // 打开时因为没填而自动展开的表格设置，读到本机记住的设置后收起来
       const parsed = parseSheetInput(spreadsheetIdInput.value);
-      if (settingsAutoOpened && parsed && !parsed.error && cleanApiKey(apiKeyInput.value)) settings.open = false;
+      if (settingsAutoOpened && parsed && !parsed.error) settings.open = false;
       settingsAutoOpened = false;
     }
 
@@ -887,15 +927,10 @@
 
     // ===== 操作 =====
     fetchDataButton.addEventListener('click', () => {
-      const okId = validateField(spreadsheetIdInput);
-      const okKey = validateField(apiKeyInput);
-      if (!okId || !okKey) {
+      if (!validateField(spreadsheetIdInput)) {
         settings.open = true;
-        if (!okKey && okId) $('key-guide').open = true;
-        (okId ? apiKeyInput : spreadsheetIdInput).focus();
-        updateStatus(okId
-          ? '还没有 API Key：在「表格设置」里展开「免费获取」，按步骤拿到后粘贴进来'
-          : '表格链接不对：' + $('spreadsheet-id-error-text').textContent, 'error');
+        spreadsheetIdInput.focus();
+        updateStatus('表格链接不对：' + $('spreadsheet-id-error-text').textContent, 'error');
         return;
       }
       const sheet = parseSheetInput(spreadsheetIdInput.value);
@@ -999,13 +1034,16 @@
       } else if (msg.type === 'error') {
         setBusy(null);
         updateStatus(msg.message || '处理失败，请重试', 'error');
-        // 读表格出错：展开表格设置，API Key 的问题再展开获取引导
         const code = msg.code || '';
-        if (code.indexOf('key-') === 0 || code.indexOf('sheet-') === 0) {
+        // 读表格出错：展开表格设置；API Key 的问题、不用 Key 读不到时再展开高级设置
+        if (/^(key|sheet|keyless)-/.test(code)) {
           settings.open = true;
-          if (code.indexOf('key-') === 0 || code === 'sheet-private') $('key-guide').open = true;
+          if (/^(key|keyless)-/.test(code)) advanced.open = true;
+          if (code.indexOf('key-') === 0) $('key-guide').open = true;
           (code.indexOf('key-') === 0 ? apiKeyInput : spreadsheetIdInput).setAttribute('aria-invalid', 'true');
         }
+      } else if (msg.type === 'gviz-jsonp') {
+        gvizJsonp(msg.id, msg.url);
       } else if (msg.type === 'sheet:state') {
         applySheetSettings(msg.settings);
       } else if (msg.type === 'load-image') {
@@ -1019,8 +1057,8 @@
     renderProductList();
     renderDetail();
     parent.postMessage({ pluginMessage: { type: 'sheet:load' } }, '*');
-    // 表格链接或 API Key 还没填（比如网站下发的新版本是空的）时，默认展开表格设置
-    if (!parseSheetInput(spreadsheetIdInput.value) || !cleanApiKey(apiKeyInput.value)) {
+    // 表格链接还没填（比如网站下发的新版本是空的）时，默认展开表格设置
+    if (!parseSheetInput(spreadsheetIdInput.value)) {
       settings.open = true;
       settingsAutoOpened = true;
     }

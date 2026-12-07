@@ -217,7 +217,7 @@
   function _classCallCheck(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
   }
-  var PLUGIN_VERSION = "v1.3.1";
+  var PLUGIN_VERSION = "v1.3.2";
   figma.showUI(__html__, {
     width: 420,
     height: 680,
@@ -271,10 +271,10 @@
     var text;
     if (/API_KEY_INVALID|API key not valid/i.test(all)) {
       code = "key-invalid";
-      text = "API Key \u65E0\u6548\uFF1A\u8BF7\u68C0\u67E5\u662F\u5426\u5B8C\u6574\u590D\u5236\uFF08\u4EE5 AIza \u5F00\u5934\uFF0C\u5171 39 \u4F4D\uFF09\uFF0C\u6216\u6309\u300C\u8868\u683C\u8BBE\u7F6E\u300D\u91CC\u7684\u300C\u514D\u8D39\u83B7\u53D6\u300D\u5F15\u5BFC\u91CD\u65B0\u521B\u5EFA\u4E00\u4E2A";
+      text = "API Key \u65E0\u6548\uFF1A\u8BF7\u68C0\u67E5\u662F\u5426\u5B8C\u6574\u590D\u5236\uFF08\u4EE5 AIza \u5F00\u5934\uFF0C\u5171 39 \u4F4D\uFF09\uFF0C\u6216\u6309\u300C\u8868\u683C\u8BBE\u7F6E \u203A \u9AD8\u7EA7\u8BBE\u7F6E\u300D\u91CC\u7684\u300C\u514D\u8D39\u83B7\u53D6\u300D\u5F15\u5BFC\u91CD\u65B0\u521B\u5EFA\u4E00\u4E2A\uFF0C\u6216\u8005\u6E05\u7A7A API Key \u6539\u7528\u516C\u5F00\u94FE\u63A5\u8BFB\u53D6";
     } else if (/SERVICE_DISABLED|has not been used|is disabled|accessNotConfigured/i.test(all)) {
       code = "key-api-disabled";
-      text = "\u8FD9\u4E2A API Key \u6240\u5728\u7684\u9879\u76EE\u8FD8\u6CA1\u542F\u7528 Google Sheets API\uFF1A\u6309\u300C\u8868\u683C\u8BBE\u7F6E\u300D\u91CC\u300C\u514D\u8D39\u83B7\u53D6\u300D\u7684\u7B2C 1 \u6B65\u70B9\u300C\u542F\u7528\u300D\uFF0C\u7B49 1\uFF5E2 \u5206\u949F\u518D\u83B7\u53D6\u6570\u636E";
+      text = "\u8FD9\u4E2A API Key \u6240\u5728\u7684\u9879\u76EE\u8FD8\u6CA1\u542F\u7528 Google Sheets API\uFF1A\u6309\u300C\u8868\u683C\u8BBE\u7F6E \u203A \u9AD8\u7EA7\u8BBE\u7F6E\u300D\u91CC\u300C\u514D\u8D39\u83B7\u53D6\u300D\u7684\u7B2C 1 \u6B65\u70B9\u300C\u542F\u7528\u300D\uFF0C\u7B49 1\uFF5E2 \u5206\u949F\u518D\u83B7\u53D6\u6570\u636E";
     } else if (/API_KEY_\w*BLOCKED|are blocked/i.test(all)) {
       code = "key-restricted";
       text = "API Key \u8BBE\u7F6E\u4E86\u4F7F\u7528\u9650\u5236\uFF0C\u8BFB\u4E0D\u4E86\u8868\u683C\uFF1A\u5230 Google Cloud\u300C\u51ED\u636E\u300D\u91CC\u6253\u5F00\u8FD9\u4E2A\u5BC6\u94A5\uFF0C\u300C\u5E94\u7528\u9650\u5236\u300D\u9009\u300C\u65E0\u300D\uFF0C\u300CAPI \u9650\u5236\u300D\u91CC\u8981\u5305\u542B Google Sheets API";
@@ -314,9 +314,126 @@
     var url = "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(spreadsheetId) + "/values/" + encodeURIComponent(range) + "?key=" + encodeURIComponent(apiKey);
     return fetchJson(url);
   }
-  async function fetchProductData(spreadsheetId, apiKey, gid) {
-    GOOGLE_SHEETS_API_KEY = apiKey;
-    SPREADSHEET_ID = spreadsheetId;
+  var gvizPending = {};
+  var gvizSeq = 0;
+  var gvizUseJsonp = false;
+  function gvizViaUi(url) {
+    return new Promise(function(resolve, reject) {
+      var id = ++gvizSeq;
+      var timer = setTimeout(function() {
+        delete gvizPending[id];
+        reject(new Error("\u8BF7\u6C42\u8D85\u65F6"));
+      }, 2e4);
+      gvizPending[id] = function(msg) {
+        clearTimeout(timer);
+        delete gvizPending[id];
+        if (msg.error) reject(new Error(msg.error));
+        else resolve(msg.data);
+      };
+      figma.ui.postMessage({ type: "gviz-jsonp", id, url });
+    });
+  }
+  function handleGvizMessage(msg) {
+    if (!msg || msg.type !== "gviz-jsonp-result") return false;
+    var fn = gvizPending[msg.id];
+    if (fn) fn(msg);
+    return true;
+  }
+  function parseGvizText(text) {
+    var s = String(text || "");
+    var a = s.indexOf("setResponse(");
+    var b = s.lastIndexOf(")");
+    if (a < 0 || b <= a) return null;
+    try {
+      return JSON.parse(s.slice(a + "setResponse(".length, b));
+    } catch (e) {
+      return null;
+    }
+  }
+  async function gvizQuery(spreadsheetId, param) {
+    var url = "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(spreadsheetId) + "/gviz/tq?headers=1" + (param ? "&" + param : "");
+    var denied = { status: "error", errors: [{ reason: "access_denied" }] };
+    if (!gvizUseJsonp) {
+      try {
+        var res = await fetchWithTimeout(url + "&tqx=out:json");
+        var text = await res.text();
+        var obj = parseGvizText(text);
+        if (obj) return obj;
+        if (res.status === 404) return { status: "error", errors: [{ reason: "not_found" }] };
+        return denied;
+      } catch (e) {
+        if (e && e.message === "\u8BF7\u6C42\u8D85\u65F6") throw e;
+        gvizUseJsonp = true;
+      }
+    }
+    try {
+      return await gvizViaUi(url);
+    } catch (e) {
+      if (e && e.message === "no-data") return denied;
+      throw e;
+    }
+  }
+  function gvizRows(obj) {
+    var table = obj && obj.table || {};
+    var cols = table.cols || [];
+    var cell = function(c) {
+      if (!c) return "";
+      if (c.f !== void 0 && c.f !== null) return String(c.f);
+      return c.v === void 0 || c.v === null ? "" : String(c.v);
+    };
+    var body = (table.rows || []).map(function(r) {
+      return (r.c || []).map(cell);
+    });
+    var header = cols.map(function(c) {
+      return String(c.label || "").trim();
+    });
+    if (header.every(function(h) {
+      return !h;
+    }) && body.length) header = body.shift();
+    return [header].concat(body);
+  }
+  var KNOWN_HEADERS = ["style", "SKU", "sku", "\u4E2D\u6587\u540D\u79F0", "\u5546\u54C1\u540D\u79F0", "\u540D\u79F0", "\u7EC4\u4EF6\u793A\u4F8B", "\u7EC4\u4EF6\u5B9E\u4F8B", "\u5230\u624B\u4EF7", "\u539F\u4EF7", "\u5546\u54C1\u56FE", "\u5356\u70B9"];
+  function looksLikeProductSheet(header) {
+    var n = 0;
+    (header || []).forEach(function(h) {
+      if (KNOWN_HEADERS.indexOf(String(h).trim()) >= 0) n++;
+    });
+    return n >= 2;
+  }
+  function keylessError(code, text) {
+    var e = new Error(text);
+    e.code = code;
+    return e;
+  }
+  async function fetchRowsKeyless(spreadsheetId, gid) {
+    var candidates = ["sheet=Products"];
+    if (gid) candidates.push("gid=" + encodeURIComponent(gid));
+    candidates.push("sheet=Sheet1", "");
+    for (var i = 0; i < candidates.length; i++) {
+      var obj;
+      try {
+        obj = await gvizQuery(spreadsheetId, candidates[i]);
+      } catch (e) {
+        throw keylessError("keyless-failed", "\u8FDE\u4E0D\u4E0A Google \u8868\u683C\uFF08" + (e && e.message || e) + "\uFF09\uFF1A\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\uFF1B\u8FD8\u662F\u4E0D\u884C\u7684\u8BDD\uFF0C\u5728\u300C\u8868\u683C\u8BBE\u7F6E \u203A \u9AD8\u7EA7\u8BBE\u7F6E\u300D\u91CC\u586B API Key \u518D\u8BD5");
+      }
+      if (obj.status === "error") {
+        var reasons = (obj.errors || []).map(function(x) {
+          return x && x.reason;
+        }).join(" ");
+        if (/access_denied|user_not_authenticated/.test(reasons)) {
+          throw keylessError("keyless-private", "\u8BFB\u4E0D\u5230\u8FD9\u4E2A\u8868\u683C\uFF1A\u8BF7\u5728\u8868\u683C\u53F3\u4E0A\u89D2\u70B9\u300C\u5171\u4EAB\u300D\uFF0C\u300C\u4E00\u822C\u8BBF\u95EE\u6743\u9650\u300D\u6539\u6210\u300C\u77E5\u9053\u94FE\u63A5\u7684\u4EFB\u4F55\u4EBA\u300D\uFF08\u67E5\u770B\u8005\uFF09\u3002\u5DF2\u7ECF\u5171\u4EAB\u4E86\u8FD8\u8BFB\u4E0D\u5230\uFF0C\u5C31\u5728\u300C\u8868\u683C\u8BBE\u7F6E \u203A \u9AD8\u7EA7\u8BBE\u7F6E\u300D\u91CC\u586B API Key \u518D\u8BD5");
+        }
+        if (/not_found/.test(reasons) && i === 0) {
+          throw keylessError("sheet-not-found", "\u627E\u4E0D\u5230\u8FD9\u4E2A\u8868\u683C\uFF1A\u8BF7\u68C0\u67E5\u7C98\u8D34\u7684\u8868\u683C\u94FE\u63A5\u662F\u5426\u5B8C\u6574");
+        }
+        continue;
+      }
+      var rows = gvizRows(obj);
+      if (looksLikeProductSheet(rows[0])) return rows;
+    }
+    throw keylessError("sheet-tab", "\u8BFB\u5230\u4E86\u8868\u683C\uFF0C\u4F46\u6CA1\u627E\u5230\u5546\u54C1\u6570\u636E\u6240\u5728\u7684\u5DE5\u4F5C\u8868\uFF08\u8868\u5934\u8981\u6709\u300C\u4E2D\u6587\u540D\u79F0\u300D\u300C\u5230\u624B\u4EF7\u300D\u7B49\u5217\uFF09\uFF1A\u8BF7\u628A\u90A3\u4E2A\u5DE5\u4F5C\u8868\u6539\u540D\u4E3A Products");
+  }
+  async function fetchRowsWithKey(spreadsheetId, apiKey, gid) {
     var tried = [];
     var data = null;
     var metaDone = false;
@@ -347,7 +464,12 @@
       notFound.code = "sheet-tab";
       throw notFound;
     }
-    var rows = data.values || [];
+    return data.values || [];
+  }
+  async function fetchProductData(spreadsheetId, apiKey, gid) {
+    GOOGLE_SHEETS_API_KEY = apiKey || "";
+    SPREADSHEET_ID = spreadsheetId;
+    var rows = apiKey ? await fetchRowsWithKey(spreadsheetId, apiKey, gid) : await fetchRowsKeyless(spreadsheetId, gid);
     if (rows.length === 0) return [];
     var headers = rows[0].map(function(h) {
       return String(h).trim();
@@ -1076,6 +1198,7 @@
   figma.ui.onmessage = function(msg) {
     if (handleAccountMessage(msg)) return;
     if (handleSheetSettingsMessage(msg)) return;
+    if (handleGvizMessage(msg)) return;
     if (msg && typeof msg.type === "string" && msg.type.indexOf("upd:") === 0) return;
     return handlePluginMessage(msg);
   };
