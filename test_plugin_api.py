@@ -2,6 +2,7 @@
 
 在本机随机端口起一个真实的接口服务，账号库换成临时文件，不影响线上账号。
 """
+import hashlib
 import json
 import tempfile
 import threading
@@ -17,7 +18,9 @@ from modules import auth
 CODE = "2027pim"
 
 
-class PluginApiTests(unittest.TestCase):
+class ServerTestCase(unittest.TestCase):
+  """在本机随机端口起一个真实的接口服务"""
+
   @classmethod
   def setUpClass(cls):
     cls.quiet = mock.patch.object(plugin_api.Handler, "log_message", lambda *args: None)
@@ -32,21 +35,6 @@ class PluginApiTests(unittest.TestCase):
     cls.server.shutdown()
     cls.server.server_close()
     cls.quiet.stop()
-
-  def setUp(self):
-    self.tmp = tempfile.TemporaryDirectory()
-    self.patches = [mock.patch.object(auth, "DB_PATH", Path(self.tmp.name) / "users.db"),
-                    mock.patch.object(auth, "invite_code", return_value=CODE),
-                    mock.patch.object(auth.users_sheet, "notify")]
-    for p in self.patches:
-      p.start()
-    auth._fails.clear()
-    plugin_api._hits.clear()
-
-  def tearDown(self):
-    for p in self.patches:
-      p.stop()
-    self.tmp.cleanup()
 
   def call(self, method, path, body=None, token=None, headers=None, raw=None):
     data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
@@ -64,6 +52,23 @@ class PluginApiTests(unittest.TestCase):
     except urllib.error.HTTPError as e:
       text = e.read().decode()
       return e.code, (json.loads(text) if text else None), e.headers
+
+
+class PluginApiTests(ServerTestCase):
+  def setUp(self):
+    self.tmp = tempfile.TemporaryDirectory()
+    self.patches = [mock.patch.object(auth, "DB_PATH", Path(self.tmp.name) / "users.db"),
+                    mock.patch.object(auth, "invite_code", return_value=CODE),
+                    mock.patch.object(auth.users_sheet, "notify")]
+    for p in self.patches:
+      p.start()
+    auth._fails.clear()
+    plugin_api._hits.clear()
+
+  def tearDown(self):
+    for p in self.patches:
+      p.stop()
+    self.tmp.cleanup()
 
   def register(self, name="设计师 01", password="secret1"):
     return self.call("POST", "/register", {"username": name, "password": password, "confirm": password, "invite": CODE})
@@ -151,6 +156,72 @@ class PluginApiTests(unittest.TestCase):
     self.assertEqual(status, 429)
     self.assertIn("尝试次数过多", data["error"])
     self.assertEqual(self.call("POST", "/login", body, headers={"X-Real-IP": "5.6.7.8"})[0], 401)  # 别的 IP 不受影响
+
+
+class UpdateTests(ServerTestCase):
+  """热更新：版本信息和文件下发（插件目录换成临时文件夹）"""
+
+  def setUp(self):
+    self.tmp = tempfile.TemporaryDirectory()
+    root = Path(self.tmp.name)
+    self.dir = root / "figma2psd"
+    self.dir.mkdir()
+    self.files = {"manifest.json": b'{"name": "x"}', "app.js": "console.log('新')".encode(), "ui.html": b"<p>v1.9.1</p>"}
+    for name, data in self.files.items():
+      (self.dir / name).write_bytes(data)
+    (self.dir / "SOURCE.json").write_text(json.dumps({"version": "1.9.1", "commit": "abc", "date": "2026-12-07"}))
+    self.patch = mock.patch.object(plugin_api, "PLUGINS_DIR", root)
+    self.patch.start()
+    plugin_api._files.clear()
+
+  def tearDown(self):
+    self.patch.stop()
+    self.tmp.cleanup()
+
+  def test_info_and_files(self):
+    status, info, headers = self.call("GET", "/update/figma2psd")
+    self.assertEqual((status, info["version"]), (200, "1.9.1"))
+    self.assertEqual(headers["Access-Control-Allow-Origin"], "*")
+    self.assertEqual(info["manifest_sha256"], hashlib.sha256(self.files["manifest.json"]).hexdigest())
+    for key, name in (("app", "app.js"), ("ui", "ui.html")):
+      meta = info[key]
+      self.assertEqual(meta["size"], len(self.files[name]))
+      self.assertEqual(meta["sha256"], hashlib.sha256(self.files[name]).hexdigest())
+      req = urllib.request.Request(self.base.replace(plugin_api.PREFIX, "") + meta["url"])
+      with urllib.request.urlopen(req, timeout=10) as resp:
+        self.assertEqual(resp.read(), self.files[name])
+        self.assertTrue(resp.headers["Content-Type"].startswith("text/plain"))
+        self.assertEqual(resp.headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(resp.headers["Access-Control-Allow-Origin"], "*")
+
+  def test_file_change_picked_up(self):
+    old = self.call("GET", "/update/figma2psd")[1]["app"]["sha256"]
+    (self.dir / "app.js").write_bytes(b"console.log('newer one')")
+    new = self.call("GET", "/update/figma2psd")[1]["app"]
+    self.assertNotEqual(new["sha256"], old)
+    self.assertEqual(new["size"], len(b"console.log('newer one')"))
+
+  def test_not_found(self):
+    self.assertEqual(self.call("GET", "/update/product-image")[0], 404)  # 不支持热更新的插件
+    self.assertEqual(self.call("GET", "/update/figma2psd/SOURCE.json")[0], 404)  # 只发白名单里的文件
+    self.assertEqual(self.call("GET", "/update/figma2psd/..%2F..%2Fdata%2Fusers.db")[0], 404)
+    self.assertEqual(self.call("GET", "/update/..")[0], 404)
+    (self.dir / "app.js").unlink()  # 老版本没有 app.js：没有可用更新
+    status, data, _ = self.call("GET", "/update/figma2psd")
+    self.assertEqual((status, data["error"]), (404, "暂无可用更新"))
+
+  def test_real_plugin_dir(self):
+    # 网站上同步好的真实插件：有 app.js 时，信息要能正常生成，且 app.js 就是 code.js 里内置的那份
+    self.patch.stop()
+    try:
+      real = plugin_api.PLUGINS_DIR / "figma2psd"
+      if not (real / "app.js").exists():
+        self.skipTest("当前同步的插件版本还没有热更新")
+      info = plugin_api.update_info("figma2psd")
+      self.assertIn(f"v{info['version']}", (real / "ui.html").read_text(encoding="utf-8"))
+      self.assertIn((real / "app.js").read_text(encoding="utf-8"), (real / "code.js").read_text(encoding="utf-8"))
+    finally:
+      self.patch.start()
 
 
 if __name__ == "__main__":

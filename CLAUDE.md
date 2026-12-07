@@ -67,7 +67,12 @@
 - 防刷：除了 `auth` 里按用户名锁定（这个计数在 pim-api 进程里单独一份），同一 IP（nginx 的 `X-Real-IP`）10 分钟内最多 20 次登录 / 注册（`IP_LIMIT`，只存内存）。请求体最多 4KB。日志只记方法、路径、状态码和 IP，**不记请求体**（含密码），排查看 `journalctl -u pim-api`。
 - 插件里注册的用户也会同步到 Google 表格：pim-api 进程不跑同步线程，网站进程每分钟核对一次时带上。
 - 邀请码仍读 `secrets.toml` 的 `INVITE_CODE`（`st.secrets` 在普通 Python 进程里也能读，工作目录必须是 `/opt/pim`）；改了要同时重启 pim 和 pim-api。
-- 测试：`test_plugin_api`（离线，本机随机端口起真实服务，账号库换成临时文件）。
+- **插件热更新**（2026-12-07 用户要求，浣客·图层搬家 v1.9.0 起）：`GET /api/plugin/update/figma2psd` 返回版本、`app.js` / `ui.html` 的地址、大小、SHA-256 和 `manifest.json` 的 SHA-256；`GET /api/plugin/update/figma2psd/app.js|ui.html` 发文件。**不需要登录**（登录页本身也要能更新）。文件直接读 `figma_plugins/figma2psd/`（按修改时间缓存），所以**网站同步了插件新版本就等于发布更新**，不用重启 pim-api。
+  - 插件的启动器（FigmaPSD `src/loader.ts`）把下载的新版本存在 Figma 本机，下次打开时运行；新版本 `manifest.json` 有改动（SHA-256 不同）时插件只提示去 `/figma` 重新下载。`SOURCE.json` 可写 `min_loader`（整数）要求更新的启动器，平时不用写。
+  - 文件一律按 `text/plain` + `nosniff` 发，不让 `ui.html` 在 rako.im 域名下被当成网页打开。只发 `UPDATE_FILES` 白名单里的文件。
+  - `app.js` 由同步脚本按 `mod_figma.PLUGINS[...]["update_files"]` 同步，只供热更新、不打进压缩包（`code.js` 里已内置同一份），同步时会核对它确实包含在 `code.js` 里；同步老版本（没有 `app.js`）时会删掉旧的 `app.js`。
+  - v1.8.0 及更早的插件没有启动器，要手动下载安装一次 v1.9.0，之后才能自动更新。
+- 测试：`test_plugin_api`（离线，本机随机端口起真实服务，账号库、插件目录换成临时文件）。
 
 ## 素材生成（宝尊 DAM，`modules/baozun_dam/`）
 
@@ -173,7 +178,7 @@
   - 菜单与「浣客生图」同一套（但没有自己的页面，点按钮保持展开）：`app.py` 的分组 `:material/extension: Figma 插件`，`nav.js` 的 `ICONS` 靠图标 `extension` 认按钮、`data-figma` 高亮，`motion.css` 用 order 12 排位。改网址要同步 `nav.js`。
   - 插件文件在 `figma_plugins/<插件>/`（各仓库里已构建好的产物），版本和来源提交记在 `SOURCE.json`；各插件的文案、文件清单都在 `mod_figma.PLUGINS`。下载时在内存里打成 ZIP（插件名文件夹 + 安装说明），按文件修改时间缓存。不要在服务器上构建插件。
   - **浣客·妙笔排图原版界面预填了用户的 Google 表格 ID 和 API Key，本仓库是公开的**：入库前由同步脚本、打包时再由 `scrub()` 清空这两个输入框（用户选择清空，使用的人填自己的）。不要把原版 `ui.html` 直接放进来，`test_figma` 会检查。
-  - 插件更新后：`sudo -u tlhweb .venv/bin/python tools/sync_figma_plugins.py figma2psd`（公开仓库）；私有仓库要临时给只读令牌，从标准输入传进环境变量，不要写进文件或命令行：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py product-image`。然后跑 `test_figma` → `systemctl restart pim` → 提交。
+  - 插件更新后：`sudo -u tlhweb .venv/bin/python tools/sync_figma_plugins.py figma2psd`（公开仓库；v1.9.0 起同步完已安装的插件下次打开自动更新，见「Figma 插件账号接口」）；私有仓库要临时给只读令牌，从标准输入传进环境变量，不要写进文件或命令行：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py product-image`。然后跑 `test_figma` → `systemctl restart pim` → 提交。
   - FigmaPSD 从 v1.7 起，构建会把 PSD 导入脚本内联进根目录 `ui.html`（替换 `src/ui.html` 里的 `/*__PSD_IMPORT_BUNDLE__*/` 占位），所以两份文件不再完全相同；同步脚本的 `built_from()` 按「占位前后完全一致」核对，仍能发现作者忘了构建（2026-12-07）。
   - 浣客·图层搬家 v1.8.0 起要先登录 rako.im 账号才能用（接口见上文「Figma 插件账号接口」）。介绍页和下载仍不用登录（「免费下载」不变）；文案在 `PLUGINS["figma2psd"]` 的 `login`（安装步骤里的「登录账号」一步、压缩包安装说明都取它）、`needs`、常见问题前两条，首屏版本信息后面有「需登录 rako.im 账号」。妙笔排图没有 `login`，不加这一步（2026-12-07 用户要求）。
   - 插件名以 manifest.json 的 `name` 为准（Figma 菜单里显示的名字、压缩包文件夹名），作者改名后要同步改 `PLUGINS` 的 `name` / `nav` 和 `use` 里的菜单路径；导航、首页的标题都取自 `nav`（首页 `mod_home.SECTIONS` 按标题取页，要一起改）。版本号从各插件 ui.html 里的 `vX.Y.Z` 读。

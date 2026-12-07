@@ -5,6 +5,7 @@
   sudo -u tlhweb env GITHUB_TOKEN=... .venv/bin/python tools/sync_figma_plugins.py product-image
 私有仓库（product-image）要临时给 GITHUB_TOKEN（只读即可），令牌不会写进任何文件。
 更新后跑 test_figma，再 systemctl restart pim（页面缓存了 ZIP），确认无误后提交。
+浣客·图层搬家 v1.9.0 起，同步完已经安装的插件下次打开就会自动更新（plugin_api.py 直接读这里的文件，不用重启 pim-api）。
 """
 import io
 import json
@@ -58,6 +59,11 @@ def sync(slug, ref="main"):
     if slug == "figma2psd" and not built_from(files["ui.html"], files.get("src/ui.html") or b""):
         sys.exit("ui.html 与 src/ui.html 不一致，请先在插件仓库 npm run build 后提交")
 
+    # 热更新的 app.js 必须就是 code.js 里内置的那份（插件仓库 scripts/build.mjs 拼出来的），否则说明没构建
+    for _, src in p.get("update_files", ()):
+        if files.get(src) and files[src].decode("utf-8") not in files["code.js"].decode("utf-8"):
+            sys.exit(f"{src} 与 code.js 不一致，请先在插件仓库 npm run build 后提交")
+
     version = ""
     if p.get("version_in"):
         m = re.search(rb"v(\d+\.\d+\.\d+)", files[p["version_in"]])
@@ -70,6 +76,11 @@ def sync(slug, ref="main"):
         if name in p.get("scrub", ()):
             data = scrub(data)
         (out / name).write_bytes(data)
+    for name, src in p.get("update_files", ()):
+        if files.get(src):
+            (out / name).write_bytes(files[src])
+        else:  # 老版本没有热更新：删掉旧文件，免得 plugin_api 发出与版本不符的更新
+            (out / name).unlink(missing_ok=True)
     (out / "SOURCE.json").write_text(json.dumps(
         {"repo": p["repo"], "commit": sha, "date": date, "version": version}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8")

@@ -38,6 +38,9 @@ PLUGINS = {
         "files": [("manifest.json", "manifest.json"), ("code.js", "code.js"), ("ui.html", "ui.html"),
                   ("update-text-layers.jsx", "photoshop-scripts/update-text-layers.jsx")],
         "repo_files": ["manifest.json", "code.js", "ui.html", "photoshop-scripts/update-text-layers.jsx"],
+        # 热更新下发的主线程代码（v1.9.0 起，plugin_api.py 的 /api/plugin/update/）：(存放的文件名, 插件仓库里的路径)，
+        # 只同步、不打进压缩包（code.js 里已经包含同一份）
+        "update_files": [("app.js", "app.js")],
         "prepare": [],
         "use": "选中要导出的画板，菜单 → Plugins → Development → 浣客·图层搬家，选好倍率和图层结构，点「导出画板」（Ctrl / ⌘ + Enter）。",
         "faq": [

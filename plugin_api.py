@@ -10,11 +10,18 @@ Streamlit 不能提供普通的 HTTP 接口，所以单独起一个小服务（�
 - GET  /api/plugin/me        Authorization: Bearer <token>             → {user}
 - POST /api/plugin/logout    Authorization: Bearer <token>             → {ok}
 - GET  /api/plugin/health                                              → {ok}
+- GET  /api/plugin/update/<插件>                                       → 最新版本信息（热更新，不需要登录）
+- GET  /api/plugin/update/<插件>/app.js | ui.html                       → 新版本文件
 出错时返回 {error: "中文提示"}。
+
+热更新：插件的启动器（FigmaPSD 仓库 src/loader.ts）每次打开时运行本机已下载的最新版本，界面向这里查询新版本、
+下载 app.js（主线程代码）+ ui.html 并按 SHA-256 校验。文件就是 figma_plugins/<插件>/ 里同步好的那份
+（tools/sync_figma_plugins.py），所以网站同步了新版本就等于发布了更新，不用重启本服务。
 
 插件界面跑在 Figma 的 iframe 里（Origin 为 null），带不了 Cookie，所以用 Bearer 令牌；
 令牌和网站登录一样存在 sessions 表（只存 SHA-256 摘要），30 天有效，改密码后失效。
 """
+import hashlib
 import json
 import os
 import sys
@@ -22,6 +29,7 @@ import threading
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from modules import auth
@@ -35,6 +43,11 @@ IP_LIMIT, IP_WINDOW = 20, 600  # 同一 IP 10 分钟内最多 20 次登录 / 注
 
 _hits = {}  # IP -> [本窗口次数, 窗口开始时间]
 _hits_lock = threading.Lock()
+
+PLUGINS_DIR = Path(__file__).resolve().parent / "figma_plugins"
+UPDATE_FILES = {"figma2psd": ("app.js", "ui.html")}  # 支持热更新的插件及下发的文件
+_files = {}  # 路径 -> (mtime_ns, 大小, 内容, sha256)，文件变了自动换
+_files_lock = threading.Lock()
 
 
 class ApiError(Exception):
@@ -107,6 +120,43 @@ def do_health(body: dict, ip: str, token: str) -> dict:
   return {"ok": True}
 
 
+# ---------------------------------------------------------------- 热更新
+def _plugin_file(slug: str, name: str):
+  """(内容, sha256)；同步脚本写新文件后按修改时间自动重新读"""
+  path = PLUGINS_DIR / slug / name
+  try:
+    st = path.stat()
+  except FileNotFoundError:
+    raise ApiError(404, "暂无可用更新") from None
+  key = (st.st_mtime_ns, st.st_size)
+  with _files_lock:
+    hit = _files.get(path)
+    if hit and hit[0] == key:
+      return hit[1], hit[2]
+  data = path.read_bytes()
+  sha = hashlib.sha256(data).hexdigest()
+  with _files_lock:
+    _files[path] = (key, data, sha)
+  return data, sha
+
+
+def update_info(slug: str) -> dict:
+  if slug not in UPDATE_FILES:
+    raise ApiError(404, "这个插件不支持在线更新")
+  try:
+    source = json.loads((PLUGINS_DIR / slug / "SOURCE.json").read_text(encoding="utf-8"))
+  except (FileNotFoundError, json.JSONDecodeError):
+    raise ApiError(404, "暂无可用更新") from None
+  info = {"version": source.get("version", ""), "commit": source.get("commit", ""), "date": source.get("date", ""),
+          "manifest_sha256": _plugin_file(slug, "manifest.json")[1]}
+  for name in UPDATE_FILES[slug]:
+    data, sha = _plugin_file(slug, name)
+    info[name.split(".")[0]] = {"url": f"{PREFIX}/update/{slug}/{name}", "sha256": sha, "size": len(data)}
+  if source.get("min_loader"):
+    info["min_loader"] = int(source["min_loader"])
+  return info
+
+
 ROUTES = {
   ("POST", "/login"): do_login,
   ("POST", "/register"): do_register,
@@ -135,11 +185,15 @@ class Handler(BaseHTTPRequestHandler):
 
   def _send(self, status: int, payload: dict | None):
     data = b"" if payload is None else json.dumps(payload, ensure_ascii=False).encode()
+    self._send_raw(status, data, "application/json; charset=utf-8" if payload is not None else None)
+
+  def _send_raw(self, status: int, data: bytes, content_type: str | None):
     self.send_response(status)
     self._cors()
     self.send_header("Cache-Control", "no-store")
-    if payload is not None:
-      self.send_header("Content-Type", "application/json; charset=utf-8")
+    if content_type:
+      self.send_header("Content-Type", content_type)
+      self.send_header("X-Content-Type-Options", "nosniff")
     self.send_header("Content-Length", str(len(data)))
     self.end_headers()
     self.wfile.write(data)
@@ -175,8 +229,11 @@ class Handler(BaseHTTPRequestHandler):
     path = urlsplit(self.path).path
     if not path.startswith(PREFIX + "/"):
       return self._send(404, {"error": "接口不存在"})
-    route = ROUTES.get((method, path[len(PREFIX):].rstrip("/") or "/"))
+    sub = path[len(PREFIX):].rstrip("/") or "/"
     try:
+      if method == "GET" and sub.startswith("/update/"):
+        return self._update(sub.split("/")[2:])
+      route = ROUTES.get((method, sub))
       if route is None:
         raise ApiError(404, "接口不存在")
       body = self._body() if method == "POST" else {}
@@ -186,6 +243,14 @@ class Handler(BaseHTTPRequestHandler):
     except Exception as e:  # 不把内部报错给客户端看，细节在 journalctl -u pim-api
       print(f"[插件接口] {method} {path} 出错：{type(e).__name__} {e}", file=sys.stderr, flush=True)
       self._send(500, {"error": "服务器出错，请稍后再试"})
+
+  def _update(self, parts: list):
+    if len(parts) == 1:
+      return self._send(200, update_info(parts[0]))
+    if len(parts) == 2 and parts[0] in UPDATE_FILES and parts[1] in UPDATE_FILES[parts[0]]:
+      # 一律按纯文本发：只给插件的脚本读取，不让 ui.html 在 rako.im 域名下被当成网页打开
+      return self._send_raw(200, _plugin_file(*parts)[0], "text/plain; charset=utf-8")
+    raise ApiError(404, "接口不存在")
 
   def do_GET(self):
     self._handle("GET")
