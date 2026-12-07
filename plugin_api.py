@@ -1,0 +1,218 @@
+"""Figma 插件的账号接口：让 rako.im 的注册用户在插件里直接登录（浣客·图层搬家等）。
+
+Streamlit 不能提供普通的 HTTP 接口，所以单独起一个小服务（只用标准库，不加依赖）：
+- systemd `pim-api.service` → `python plugin_api.py`，只监听 127.0.0.1:8502；
+- nginx 把 https://rako.im/api/plugin/ 反向代理过来（配置见 deploy/nginx-pim-api.conf）。
+
+账号与网站是同一套（modules/auth.py、data/users.db）：
+- POST /api/plugin/login     {username, password}                     → {token, user, expires_at}
+- POST /api/plugin/register  {username, password, confirm, invite}    → {token, user, expires_at}
+- GET  /api/plugin/me        Authorization: Bearer <token>             → {user}
+- POST /api/plugin/logout    Authorization: Bearer <token>             → {ok}
+- GET  /api/plugin/health                                              → {ok}
+出错时返回 {error: "中文提示"}。
+
+插件界面跑在 Figma 的 iframe 里（Origin 为 null），带不了 Cookie，所以用 Bearer 令牌；
+令牌和网站登录一样存在 sessions 表（只存 SHA-256 摘要），30 天有效，改密码后失效。
+"""
+import json
+import os
+import sys
+import threading
+import time
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+from modules import auth
+
+PREFIX = "/api/plugin"
+HOST = os.environ.get("PIM_API_HOST", "127.0.0.1")
+PORT = int(os.environ.get("PIM_API_PORT", "8502"))
+MAX_BODY = 4096  # 登录 / 注册的请求体很小，多了直接拒绝
+MAX_TOKEN = 128
+IP_LIMIT, IP_WINDOW = 20, 600  # 同一 IP 10 分钟内最多 20 次登录 / 注册（另有 auth 里按用户名的锁定）
+
+_hits = {}  # IP -> [本窗口次数, 窗口开始时间]
+_hits_lock = threading.Lock()
+
+
+class ApiError(Exception):
+  def __init__(self, status: int, message: str):
+    super().__init__(message)
+    self.status = status
+
+
+def _rate_limit(ip: str):
+  now = time.time()
+  with _hits_lock:
+    count, start = _hits.get(ip, (0, now))
+    if now - start > IP_WINDOW:
+      count, start = 0, now
+    if count >= IP_LIMIT:
+      raise ApiError(429, f"尝试次数过多，请 {IP_WINDOW // 60} 分钟后再试")
+    _hits[ip] = [count + 1, start]
+
+
+def _session_payload(user: dict) -> dict:
+  token = auth.create_session(user["id"], remember=True)
+  return {"token": token, "user": _public(user), "expires_at": int(time.time() + auth.SESSION_DAYS * 86400)}
+
+
+def _public(user: dict) -> dict:
+  return {"id": user["id"], "username": user["username"], "created_at": int(user["created_at"])}
+
+
+def _text(body: dict, key: str) -> str:
+  value = body.get(key, "")
+  if not isinstance(value, str):
+    raise ApiError(400, "请求格式不正确")
+  return value
+
+
+# ---------------------------------------------------------------- 各接口
+def do_login(body: dict, ip: str, token: str) -> dict:
+  _rate_limit(ip)
+  try:
+    user = auth.login(_text(body, "username"), _text(body, "password"))
+  except ValueError as e:
+    raise ApiError(401, str(e)) from None
+  return _session_payload(user)
+
+
+def do_register(body: dict, ip: str, token: str) -> dict:
+  _rate_limit(ip)
+  password = _text(body, "password")
+  confirm = _text(body, "confirm") if "confirm" in body else password
+  try:
+    user = auth.register(_text(body, "username"), password, confirm, _text(body, "invite"))
+  except ValueError as e:
+    raise ApiError(400, str(e)) from None
+  return _session_payload(user)
+
+
+def do_me(body: dict, ip: str, token: str) -> dict:
+  user = auth.user_from_token(token)
+  if not user:
+    raise ApiError(401, "登录已过期，请重新登录")
+  return {"user": _public(user)}
+
+
+def do_logout(body: dict, ip: str, token: str) -> dict:
+  auth.delete_session(token)
+  return {"ok": True}
+
+
+def do_health(body: dict, ip: str, token: str) -> dict:
+  return {"ok": True}
+
+
+ROUTES = {
+  ("POST", "/login"): do_login,
+  ("POST", "/register"): do_register,
+  ("GET", "/me"): do_me,
+  ("POST", "/logout"): do_logout,
+  ("GET", "/health"): do_health,
+}
+
+
+# ---------------------------------------------------------------- HTTP
+class Handler(BaseHTTPRequestHandler):
+  server_version = "rako-plugin-api"
+  sys_version = ""
+  protocol_version = "HTTP/1.1"
+
+  def _client_ip(self) -> str:
+    # 只监听本机，请求都来自 nginx；真实 IP 在 X-Real-IP
+    return (self.headers.get("X-Real-IP") or self.client_address[0]).strip()
+
+  def _cors(self):
+    # 插件 iframe 的 Origin 是 null，只能放开 *；不用 Cookie，所以不会被别的网站借用登录状态
+    self.send_header("Access-Control-Allow-Origin", "*")
+    self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+    self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+    self.send_header("Access-Control-Max-Age", "600")
+
+  def _send(self, status: int, payload: dict | None):
+    data = b"" if payload is None else json.dumps(payload, ensure_ascii=False).encode()
+    self.send_response(status)
+    self._cors()
+    self.send_header("Cache-Control", "no-store")
+    if payload is not None:
+      self.send_header("Content-Type", "application/json; charset=utf-8")
+    self.send_header("Content-Length", str(len(data)))
+    self.end_headers()
+    self.wfile.write(data)
+
+  def _token(self) -> str:
+    header = self.headers.get("Authorization", "")
+    scheme, _, value = header.partition(" ")
+    value = value.strip()
+    if scheme.lower() != "bearer" or not value or len(value) > MAX_TOKEN:
+      return ""
+    return value
+
+  def _body(self) -> dict:
+    try:
+      length = int(self.headers.get("Content-Length") or 0)
+    except ValueError:
+      raise ApiError(400, "请求格式不正确") from None
+    if length > MAX_BODY:
+      self.close_connection = True  # 没读走的请求体会搅乱同一连接上的下一个请求
+      raise ApiError(413, "请求内容过大")
+    raw = self.rfile.read(length) if length > 0 else b""
+    if not raw:
+      return {}
+    try:
+      body = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+      raise ApiError(400, "请求格式不正确") from None
+    if not isinstance(body, dict):
+      raise ApiError(400, "请求格式不正确")
+    return body
+
+  def _handle(self, method: str):
+    path = urlsplit(self.path).path
+    if not path.startswith(PREFIX + "/"):
+      return self._send(404, {"error": "接口不存在"})
+    route = ROUTES.get((method, path[len(PREFIX):].rstrip("/") or "/"))
+    try:
+      if route is None:
+        raise ApiError(404, "接口不存在")
+      body = self._body() if method == "POST" else {}
+      self._send(200, route(body, self._client_ip(), self._token()))
+    except ApiError as e:
+      self._send(e.status, {"error": str(e)})
+    except Exception as e:  # 不把内部报错给客户端看，细节在 journalctl -u pim-api
+      print(f"[插件接口] {method} {path} 出错：{type(e).__name__} {e}", file=sys.stderr, flush=True)
+      self._send(500, {"error": "服务器出错，请稍后再试"})
+
+  def do_GET(self):
+    self._handle("GET")
+
+  def do_POST(self):
+    self._handle("POST")
+
+  def do_OPTIONS(self):
+    self._send(HTTPStatus.NO_CONTENT, None)
+
+  def log_message(self, fmt, *args):
+    # 只记方法、路径、状态码和 IP，不记请求体（含密码）
+    print(f"[插件接口] {self._client_ip()} {fmt % args}", file=sys.stderr, flush=True)
+
+
+def make_server(host: str = HOST, port: int = PORT) -> ThreadingHTTPServer:
+  server = ThreadingHTTPServer((host, port), Handler)
+  server.daemon_threads = True
+  return server
+
+
+if __name__ == "__main__":
+  if not auth.invite_code():
+    print("[插件接口] 没有配置 INVITE_CODE，插件里暂不开放注册（登录不受影响）", file=sys.stderr, flush=True)
+  srv = make_server()
+  print(f"[插件接口] 监听 http://{HOST}:{PORT}{PREFIX}/", file=sys.stderr, flush=True)
+  try:
+    srv.serve_forever()
+  except KeyboardInterrupt:
+    pass

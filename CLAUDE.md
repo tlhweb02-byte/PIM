@@ -17,7 +17,7 @@
 2. **改之前备份**，命名为 `原文件名.bak-简短说明`（例如 `dam_api.py.bak-net`）。`.gitignore` 已经忽略 `*.bak-*`。
 3. **改完跑测试**，全部通过才算完成：
    ```bash
-   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial
+   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api
    ```
    `test_pages`、`test_expand` 等会连真实接口，比较慢，按需运行。
 4. **改完要手动重启**才会生效：`systemctl restart pim`。
@@ -57,6 +57,17 @@
   - 写入用「数据统计」同一个 Google 服务账号，表格要共享给它「编辑者」。Google API key 不能写表格（401），服务账号云端硬盘配额为 0、不能自己新建表格。
   - 只写编号、用户名、注册时间，不要写密码哈希、令牌。表格不要开「知道链接的任何人可查看」。
   - 测试：`test_users_sheet`（离线）。
+
+## Figma 插件账号接口（`plugin_api.py`，2026-12-07 用户要求）
+
+- 让 rako.im 的注册用户在 Figma 插件（浣客·图层搬家 v1.8.0 起）里直接登录：插件打开后先登录，登录后才能用。账号与网站**同一套**（直接调用 `modules/auth.py` 的 `login` / `register` / `create_session` / `user_from_token` / `delete_session`，读写同一个 `data/users.db`），插件里也能凭邀请码注册。
+- Streamlit 提供不了普通 HTTP 接口，所以是**单独的小服务**：只用标准库（`http.server`），不加依赖；systemd `pim-api.service` → `.venv/bin/python plugin_api.py`，以 `tlhweb` 用户运行、只监听 `127.0.0.1:8502`；nginx 把 `https://rako.im/api/plugin/` 反代过去。两份配置的模板在 `deploy/`（`pim-api.service`、`nginx-pim-api.conf`，后者放 `/etc/nginx/snippets/pim-api.conf` 并在 443 块 include）。与 pim 是两个进程，互不影响：改 `plugin_api.py` 或 `modules/auth.py` 后要 `systemctl restart pim-api`（不会断开网站上的人）。
+- 接口：`POST /login`、`POST /register`、`GET /me`、`POST /logout`、`GET /health`，请求和返回都是 JSON，出错返回 `{error: 中文提示}`（与网站表单的提示相同）。
+- 插件界面在 Figma 的 iframe 里（Origin 是 `null`），带不了 Cookie，所以用 `Authorization: Bearer <令牌>`，CORS 只能放开 `*`（不用 Cookie，别的网站借用不了登录状态）。令牌就是网站 `sessions` 表里的会话（只存 SHA-256 摘要），30 天有效；在网站上改密码会让插件里的登录一起失效。
+- 防刷：除了 `auth` 里按用户名锁定（这个计数在 pim-api 进程里单独一份），同一 IP（nginx 的 `X-Real-IP`）10 分钟内最多 20 次登录 / 注册（`IP_LIMIT`，只存内存）。请求体最多 4KB。日志只记方法、路径、状态码和 IP，**不记请求体**（含密码），排查看 `journalctl -u pim-api`。
+- 插件里注册的用户也会同步到 Google 表格：pim-api 进程不跑同步线程，网站进程每分钟核对一次时带上。
+- 邀请码仍读 `secrets.toml` 的 `INVITE_CODE`（`st.secrets` 在普通 Python 进程里也能读，工作目录必须是 `/opt/pim`）；改了要同时重启 pim 和 pim-api。
+- 测试：`test_plugin_api`（离线，本机随机端口起真实服务，账号库换成临时文件）。
 
 ## 素材生成（宝尊 DAM，`modules/baozun_dam/`）
 

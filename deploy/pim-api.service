@@ -1,0 +1,20 @@
+# Figma 插件账号接口（plugin_api.py）。安装：
+#   cp deploy/pim-api.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now pim-api
+# 与网站同一个用户、同一个目录、同一个虚拟环境，读写同一个 data/users.db
+[Unit]
+Description=Rako 工作台 Figma 插件账号接口
+After=network.target
+
+[Service]
+User=tlhweb
+WorkingDirectory=/opt/pim
+Environment=PYTHONUNBUFFERED=1
+Environment=PIM_API_HOST=127.0.0.1
+Environment=PIM_API_PORT=8502
+ExecStart=/opt/pim/.venv/bin/python plugin_api.py
+Restart=always
+RestartSec=3
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target
