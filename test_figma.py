@@ -211,15 +211,15 @@ class PageAssetTests(unittest.TestCase):
 
 class LoginCopyTests(unittest.TestCase):
     def test_login_copy(self):
-        # 浣客·图层搬家 v1.8.0 起要登录 rako.im 账号：安装步骤、安装说明.txt、常见问题都要写到
-        p = mod_figma.PLUGINS["figma2psd"]
-        self.assertIn("rako.im", p["login"])
-        self.assertIn(("登录账号", p["login"]), mod_figma._install(p))
-        self.assertIn(p["login"], mod_figma._readme("figma2psd"))
-        self.assertTrue(any("登录" in q for q, _ in p["faq"]))
-        # 妙笔排图的介绍页不加这一步（2026-12-07 用户要求；插件 v1.3.0 起本身要登录，介绍页文案另行确认）
-        q = mod_figma.PLUGINS["product-image"]
-        self.assertNotIn("登录账号", [t for t, _ in mod_figma._install(q)])
+        # 图层搬家 v1.8.0 起、妙笔排图 v1.3.0 起要登录 rako.im 账号：安装步骤、安装说明.txt、常见问题、needs 都要写到
+        for slug, since in (("figma2psd", "v1.8.0"), ("product-image", "v1.3.0")):
+            with self.subTest(slug=slug):
+                p = mod_figma.PLUGINS[slug]
+                self.assertIn("rako.im", p["login"])
+                self.assertIn("rako.im", p["needs"])
+                self.assertIn(("登录账号", p["login"]), mod_figma._install(p))
+                self.assertIn(p["login"], mod_figma._readme(slug))
+                self.assertTrue(any("登录" in q and since in a for q, a in p["faq"]))
 
 
 class PageTests(unittest.TestCase):

@@ -1,5 +1,5 @@
 """Figma 插件页：导航「Figma 插件」下拉菜单里的两个插件，各一页介绍和下载，不需要登录。
-（页面和下载不用登录；浣客·图层搬家 v1.8.0 起插件本身要登录 rako.im 账号，文案见 PLUGINS 的 login。）
+（页面和下载不用登录；浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起插件本身要登录 rako.im 账号，文案见 PLUGINS 的 login。）
 
 - /figma          浣客·图层搬家（原 Figma2PSD-Pro，Figma 画板导出分层 PSD），GitHub 公开仓库 tlhweb02-byte/FigmaPSD
 - /figma-product  浣客·妙笔排图（原 商品图片生成器，Google 表格填商品卡），GitHub 私有仓库 tlhweb02-byte/ProductImageGenerator-order-fixed
@@ -23,6 +23,22 @@ ASSETS = ROOT / "assets"
 PLUGINS_DIR = ROOT / "figma_plugins"
 
 # name 是插件 manifest.json 里的名字（Figma 菜单里显示的名字、压缩包文件夹名），插件改名后要同步，test_figma 会检查
+# 插件里登录 rako.im 账号的说明（图层搬家 v1.8.0 起、妙笔排图 v1.3.0 起，同一套 plugin_api.py 接口）
+LOGIN = "插件打开后先用 rako.im 的账号登录，和本站是同一个账号；还没有账号的，在插件里或本站「登录 / 注册」页凭邀请码注册。登录一次 30 天内不用再登。"
+
+
+def _login_faq(since, work):
+    """常见问题前两条：为什么要登录、连不上 rako.im。since 是开始要登录的版本，work 是网络不通时不受影响的操作。"""
+    return [
+        ("为什么要登录？用哪个账号？",
+         f"从 {since} 起，插件要登录 rako.im 账号后才能使用，账号和本站是同一个：在本站注册过的直接登录；"
+         "还没有的，在插件的登录页点「注册」，或到本站「登录 / 注册」页，凭邀请码注册。"
+         "登录一次 30 天内不用再登；在本站改了密码，插件里要重新登录。登录只核对账号，设计稿仍在 Figma 里本地处理，不会上传。"),
+        ("登录时提示「无法连接 rako.im」？",
+         f"插件要能访问 https://rako.im 才能登录，换个网络或打开代理后再试。已经登录过的，网络暂时不通时插件会先用本机记住的登录，不影响{work}。"),
+    ]
+
+
 PLUGINS = {
     "figma2psd": {
         "url": "figma",
@@ -34,7 +50,7 @@ PLUGINS = {
         "lead": "<b>浣客·图层搬家</b>（原名 Figma2PSD-Pro）：把 Figma 画板导出成分层 PSD，文字保持可编辑，设计稿交给只用 Photoshop 的同事也不用重做。",
         "needs": "需要 Figma 桌面版和 rako.im 账号",
         # 插件要登录 rako.im 账号才能用（v1.8.0 起，接口是 plugin_api.py）：安装步骤、首屏说明、安装说明.txt 都取这一句
-        "login": "插件打开后先用 rako.im 的账号登录，和本站是同一个账号；还没有账号的，在插件里或本站「登录 / 注册」页凭邀请码注册。登录一次 30 天内不用再登。",
+        "login": LOGIN,
         # (figma_plugins/<插件>/ 里的文件名, 压缩包里的路径)；repo_files 是插件仓库里对应的路径，顺序一致
         "files": [("manifest.json", "manifest.json"), ("code.js", "code.js"), ("ui.html", "ui.html"),
                   ("update-text-layers.jsx", "photoshop-scripts/update-text-layers.jsx")],
@@ -45,12 +61,7 @@ PLUGINS = {
         "prepare": [],
         "use": "选中要导出的画板，菜单 → Plugins → Development → 浣客·图层搬家，选好倍率和图层结构，点「导出画板」（Ctrl / ⌘ + Enter）。",
         "faq": [
-            ("为什么要登录？用哪个账号？",
-             "从 v1.8.0 起，插件要登录 rako.im 账号后才能使用，账号和本站是同一个：在本站注册过的直接登录；"
-             "还没有的，在插件的登录页点「注册」，或到本站「登录 / 注册」页，凭邀请码注册。"
-             "登录一次 30 天内不用再登；在本站改了密码，插件里要重新登录。登录只核对账号，设计稿仍在 Figma 里本地处理，不会上传。"),
-            ("登录时提示「无法连接 rako.im」？",
-             "插件要能访问 https://rako.im 才能登录，换个网络或打开代理后再试。已经登录过的，网络暂时不通时插件会先用本机记住的登录，不影响导出。"),
+            *_login_faq("v1.8.0", "导出"),
             ("Photoshop 打开时提示「更新文字图层」？",
              "这是正常的，点「更新」即可。插件写不出 Photoshop 自己的排版缓存，所以每个导出文件都会提示一次；更新后位置按 Figma 计算的结果重排。"
              "文件多的话，在 Photoshop 里用「文件 → 脚本 → 浏览…」运行压缩包里的 photoshop-scripts/update-text-layers.jsx，"
@@ -109,7 +120,9 @@ PLUGINS = {
         "public": False,
         "version_in": "dist/ui.html",
         "lead": "<b>浣客·妙笔排图</b>（原名商品图片生成器）：从 Google 表格读取商品信息，一键填进 Figma 商品卡——切换变体、改名称价格卖点、换商品图，整面排墙按表格顺序批量完成。",
-        "needs": "需要 Figma 桌面版和 Google 表格",
+        "needs": "需要 Figma 桌面版、Google 表格和 rako.im 账号",
+        # v1.3.0 起插件要登录 rako.im 账号（与图层搬家同一套接口），介绍页同样补上登录说明（2026-12-07 用户要求）
+        "login": LOGIN,
         "files": [("manifest.json", "manifest.json"), ("code.js", "dist/code.js"), ("ui.html", "dist/ui.html"),
                   ("CHANGELOG.md", "更新日志.md")],
         "repo_files": ["manifest.json", "dist/code.js", "dist/ui.html", "CHANGELOG.md"],
@@ -124,6 +137,7 @@ PLUGINS = {
         ],
         "use": "选中商品卡或整个「跑价格」组，菜单 → Plugins → Development → 浣客·妙笔排图，在表格设置里填表格 ID 和 API Key，点「获取数据」，再点「批量处理（全部）」或「只跑价格/文案」。",
         "faq": [
+            *_login_faq("v1.3.0", "使用"),
             ("点「获取数据」报错？",
              "403 一般是表格没有设为「知道链接的任何人可查看」，或这个 API Key 没开 Google Sheets API；"
              "找不到数据时检查工作表名是不是 Products 或 Sheet1。Google 接口在国内需要代理。"),
@@ -134,7 +148,7 @@ PLUGINS = {
             ("商品卡数量和表格行数不一样？",
              "插件会提示，并按两者中较少的数量依次填充，多出来的不动。"),
             ("每次都要重新填 API Key？",
-             "网站提供的版本不带任何预填的表格 ID 和 API Key，每次打开插件填一次自己的即可。"),
+             "网站提供的版本不带任何预填的表格 ID 和 API Key，每次打开插件填一次自己的即可；插件自动更新到新版本后也要重新填一次。"),
         ],
         "page": {
             "short": "Google 表格驱动，整面商品卡自动排好。",
