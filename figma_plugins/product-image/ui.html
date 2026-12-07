@@ -186,6 +186,7 @@
       padding: var(--space-2) var(--space-3); border-radius: var(--radius);
       background: var(--bg-subtle); color: var(--text);
     }
+    .status[hidden] { display: none; }
     .status .status-icon { display: inline-flex; margin-top: 1px; }
     .status .status-body { flex: 1; min-width: 0; }
     .status.info { background: var(--bg-info); }
@@ -255,6 +256,68 @@
     ol.steps { margin: 0; padding-left: 18px; color: var(--text-secondary); }
     ol.steps li { margin-bottom: 2px; }
 
+    /* ===== 右上角账号（src/account/ui.ts）===== */
+    .header-side { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+    .account { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: var(--space-2); border-left: 1px solid var(--border); }
+    .account[hidden] { display: none; }
+    .account .avatar {
+      display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 999px;
+      background: var(--bg-brand); color: var(--text-onbrand); font-size: 11px; font-weight: 600; line-height: 1;
+    }
+    .account .name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .icon-btn {
+      display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0;
+      background: none; border: none; border-radius: var(--radius-sm); color: var(--text-secondary); cursor: pointer;
+      transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+    .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .icon-btn svg.icon { width: 14px; height: 14px; }
+
+    /* ===== 热更新提示条（src/update/ui.ts）：登录前后都显示 ===== */
+    .update-bar {
+      display: flex; align-items: center; gap: var(--space-2);
+      margin: var(--space-3) var(--space-4) 0; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+      border-radius: var(--radius); background: var(--bg-info);
+    }
+    .update-bar[hidden] { display: none; }
+    .update-bar > svg.icon { color: var(--text-brand); }
+    .update-bar[data-kind="warning"] { background: var(--bg-danger); }
+    .update-bar[data-kind="warning"] > svg.icon { color: var(--text-danger); }
+    .update-bar .text { flex: 1; min-width: 0; }
+    .update-bar .spinner { color: var(--text-brand); }
+    .update-bar .spinner[hidden], .update-bar [hidden] { display: none; }
+    .update-bar .link-btn { color: var(--text-brand); font-weight: 600; text-decoration: none; white-space: nowrap; }
+
+    /* ===== 登录页（src/account/ui.ts）：登录后才显示插件原来的功能 ===== */
+    .app:not([data-auth="in"]) > main, .app[data-auth="in"] > .auth-gate { display: none !important; }
+    .auth-gate { flex: 1; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; }
+    .auth-card { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6) var(--space-4) var(--space-4); }
+    .auth-intro { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); text-align: center; }
+    .auth-intro .logo-mark { width: 40px; height: 40px; margin-bottom: var(--space-1); }
+    .auth-intro h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .auth-intro p { margin: 0; color: var(--text-secondary); }
+    .auth-checking { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 120px; color: var(--text-secondary); }
+    .auth-checking[hidden], #auth-forms[hidden], .auth-form [hidden] { display: none; }
+    .auth-form { display: flex; flex-direction: column; gap: var(--space-3); }
+    .seg {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; margin: 0; border: none;
+      border-radius: var(--radius); background: var(--bg-subtle);
+    }
+    .seg label { position: relative; display: block; cursor: pointer; }
+    .seg input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .seg span {
+      display: flex; align-items: center; justify-content: center; min-height: 28px; border-radius: var(--radius-sm);
+      color: var(--text-secondary); font-weight: 500; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+    }
+    .seg input:checked + span { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+    .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .auth-form .status { align-items: flex-start; }
+    .auth-form .btn-primary { min-height: 36px; }
+    .auth-foot { margin: 0; text-align: center; color: var(--text-tertiary); }
+    .auth-foot a { color: var(--text-brand); text-decoration: none; }
+    .auth-foot a:hover { text-decoration: underline; }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 1.5s !important; }
       .btn:active:not(:disabled) { transform: none; }
@@ -278,18 +341,99 @@
     <symbol id="i-pointer" viewBox="0 0 24 24"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></symbol>
     <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></symbol>
   </svg>
 
-  <div class="app">
+  <div class="app" id="app" data-auth="checking">
     <header class="header">
       <div class="brand">
         <svg class="logo-mark" role="img" aria-label="rako.im"><use href="#logo-mark"/></svg>
         <h1>浣客·妙笔排图</h1>
       </div>
-      <span class="version" id="plugin-version" title="插件版本">v1.2.2</span>
+      <div class="header-side">
+        <span class="version" id="plugin-version" title="插件版本">v1.3.0</span>
+        <div class="account" id="acct-chip" hidden>
+          <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
+          <span class="name" id="acct-name"></span>
+          <button type="button" class="icon-btn" id="acct-logout" aria-label="退出登录" title="退出登录">
+            <svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg>
+          </button>
+        </div>
+      </div>
     </header>
 
-    <main>
+    <!-- 热更新提示（src/update/ui.ts）：登录前后都显示 -->
+    <div class="update-bar" id="upd-bar" role="status" aria-live="polite" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+      <span class="text" id="upd-text"></span>
+      <span class="spinner" id="upd-spinner" aria-hidden="true" hidden></span>
+      <button type="button" class="link-btn" id="upd-action" hidden>立即重启</button>
+      <a class="link-btn" id="upd-link" target="_blank" rel="noopener" hidden>前往下载</a>
+      <button type="button" class="icon-btn" id="upd-close" aria-label="关闭提示" title="关闭提示">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+      </button>
+    </div>
+
+    <!-- ================= rako.im 账号登录（src/account/ui.ts）：登录后才显示下面的插件功能 ================= -->
+    <section class="auth-gate" id="auth-gate" aria-labelledby="auth-title">
+      <div class="card auth-card">
+        <div class="auth-intro">
+          <svg class="logo-mark" aria-hidden="true"><use href="#logo-mark"/></svg>
+          <h2 id="auth-title">登录 Rako 账号</h2>
+          <p id="auth-sub">使用 rako.im 的账号登录后即可使用插件</p>
+        </div>
+
+        <div class="auth-checking" id="auth-checking" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>正在核对登录状态…</span>
+        </div>
+
+        <div id="auth-forms" hidden>
+          <div class="auth-form">
+            <fieldset class="seg">
+              <legend class="sr-only">登录或注册</legend>
+              <label><input type="radio" name="auth-mode" value="login" checked><span>登录</span></label>
+              <label><input type="radio" name="auth-mode" value="register"><span>注册</span></label>
+            </fieldset>
+
+            <form class="auth-form" id="auth-form" novalidate>
+              <div class="field">
+                <label for="auth-username">用户名</label>
+                <input class="input" id="auth-username" name="username" autocomplete="username" maxlength="20" required>
+              </div>
+              <div class="field">
+                <label for="auth-password">密码</label>
+                <input class="input" id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+              </div>
+              <div class="field" data-register hidden>
+                <label for="auth-confirm">确认密码</label>
+                <input class="input" id="auth-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128">
+              </div>
+              <div class="field" data-register hidden>
+                <label for="auth-invite">邀请码</label>
+                <input class="input" id="auth-invite" name="invite" autocomplete="off" maxlength="64">
+              </div>
+
+              <div class="status error" id="auth-error" role="alert" hidden>
+                <span class="status-icon"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg></span>
+                <div class="status-body" id="auth-error-text"></div>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block" id="auth-submit">
+                <span class="spinner" id="auth-spinner" aria-hidden="true" hidden></span>
+                <span id="auth-submit-label">登录</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <p class="auth-foot">与 <a href="https://rako.im" target="_blank" rel="noopener">rako.im</a> 共用账号 · 忘记密码请联系管理员</p>
+      </div>
+    </section>
+
+    <main id="plugin-main">
       <!-- 1. 数据源 -->
       <section class="card" aria-labelledby="sec-data">
         <div class="card-head">
@@ -744,5 +888,8 @@
     renderProductList();
     renderDetail();
   </script>
+  <!-- rako.im 账号登录、热更新（src/ui/entry.ts，构建时内联进来） -->
+  <script>"use strict";(()=>{var M="https://rako.im/api/plugin";var T=class extends Error{constructor(i,s){super(i);this.status=s}};async function S(e,o={}){let i=new AbortController,s=setTimeout(()=>i.abort(),15e3),c={};o.body!==void 0&&(c["Content-Type"]="application/json"),o.token&&(c.Authorization=`Bearer ${o.token}`);let l;try{l=await fetch(M+e,{method:o.method||"GET",headers:c,body:o.body===void 0?void 0:JSON.stringify(o.body),signal:i.signal})}catch{throw new T("\u65E0\u6CD5\u8FDE\u63A5 rako.im\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5",0)}finally{clearTimeout(s)}let p={};try{p=await l.json()}catch{}if(!l.ok)throw new T(p.error||`rako.im \u6682\u65F6\u65E0\u6CD5\u8BBF\u95EE\uFF08${l.status}\uFF09`,l.status);return p}function $(){let e=t=>document.getElementById(t),o=e("app"),i=e("auth-checking"),s=e("auth-forms"),c=e("auth-title"),l=e("auth-sub"),p=e("auth-form"),m=e("auth-username"),u=e("auth-password"),f=e("auth-confirm"),h=e("auth-invite"),k=e("auth-error"),a=e("auth-error-text"),n=e("auth-submit"),g=e("auth-submit-label"),y=e("auth-spinner"),v=e("acct-chip"),O=e("acct-avatar"),D=e("acct-name"),F=e("acct-logout"),N=e("auth-gate"),j=e("upd-bar"),w="login",U=null,P=!1,A=t=>parent.postMessage({pluginMessage:t},"*");function b(t){o.dataset.auth=t,i.hidden=t!=="checking",s.hidden=t!=="out",v.hidden=t!=="in"}function E(t){a.textContent=t,k.hidden=!t}function I(t){w=t;let r=w==="register";p.querySelectorAll("[data-register]").forEach(d=>d.hidden=!r),u.autocomplete=r?"new-password":"current-password",c.textContent=r?"\u6CE8\u518C Rako \u8D26\u53F7":"\u767B\u5F55 Rako \u8D26\u53F7",l.textContent=r?"\u6CE8\u518C\u9700\u8981\u9080\u8BF7\u7801\uFF0C\u6CE8\u518C\u540E\u7F51\u7AD9\u548C\u63D2\u4EF6\u90FD\u80FD\u7528":"\u4F7F\u7528 rako.im \u7684\u8D26\u53F7\u767B\u5F55\u540E\u5373\u53EF\u4F7F\u7528\u63D2\u4EF6",g.textContent=r?"\u6CE8\u518C\u5E76\u767B\u5F55":"\u767B\u5F55",E("")}function H(t){P=t,n.disabled=t,n.classList.toggle("is-loading",t),y.hidden=!t,p.querySelectorAll("input").forEach(r=>r.disabled=t)}function L(t,r=!0){U=t,r&&A({type:"acct:save",account:t});let d=t.user;D.textContent=d.username,v.title=`rako.im \u8D26\u53F7\uFF1A${d.username}`,O.textContent=Array.from(d.username.trim())[0]?.toUpperCase()||"?",b("in")}function B(t=""){let r=U?.token;U=null,A({type:"acct:clear"}),r&&S("/logout",{method:"POST",body:{},token:r}).catch(()=>{}),u.value="",f.value="",I("login"),b("out"),E(t),(m.value?u:m).focus()}function q(){if(!m.value.trim()||!u.value)return"\u8BF7\u8F93\u5165\u7528\u6237\u540D\u548C\u5BC6\u7801";if(w==="register"){if(u.value.length<6)return"\u5BC6\u7801\u81F3\u5C11 6 \u4F4D";if(u.value!==f.value)return"\u4E24\u6B21\u8F93\u5165\u7684\u5BC6\u7801\u4E0D\u4E00\u81F4";if(!h.value.trim())return"\u8BF7\u8F93\u5165\u9080\u8BF7\u7801"}return""}async function z(t){if(t.preventDefault(),P)return;let r=q();if(r)return E(r);E(""),H(!0);try{let d=w==="login"?{username:m.value,password:u.value}:{username:m.value,password:u.value,confirm:f.value,invite:h.value.trim()},V=await S(w==="login"?"/login":"/register",{method:"POST",body:d});u.value="",f.value="",h.value="",L(V)}catch(d){E(d instanceof Error?d.message:String(d)),u.focus()}finally{H(!1)}}async function G(t){if(!t){b("out"),m.focus();return}try{let r=await S("/me",{token:t.token});L({...t,user:r.user},!0)}catch(r){r instanceof T&&r.status===401?B(r.message):L(t,!1)}}document.querySelectorAll('input[name="auth-mode"]').forEach(t=>t.addEventListener("change",()=>t.checked&&I(t.value))),p.addEventListener("submit",z),F.addEventListener("click",()=>B()),window.addEventListener("keydown",t=>{if(o.dataset.auth==="in")return;if((t.metaKey||t.ctrlKey)&&t.key==="Enter"){t.preventDefault(),t.stopImmediatePropagation(),s.hidden||p.requestSubmit();return}let r=t.target instanceof Node?t.target:null;r&&(N.contains(r)||j.contains(r))||t.stopImmediatePropagation()},!0),window.addEventListener("message",t=>{let r=t.data?.pluginMessage;r?.type==="acct:state"&&G(r.account)}),I("login"),b("checking"),A({type:"acct:load"})}function x(e,o){let i=e.replace(/^v/,"").split(".").map(c=>parseInt(c,10)||0),s=o.replace(/^v/,"").split(".").map(c=>parseInt(c,10)||0);for(let c=0;c<Math.max(i.length,s.length);c++){let l=(i[c]||0)-(s[c]||0);if(l)return l}return 0}var W="product-image",K="https://rako.im/figma-product",J=6e4;async function C(e){let o=new AbortController,i=setTimeout(()=>o.abort(),J);try{let s=await fetch(e,{signal:o.signal,cache:"no-store"});if(!s.ok)throw new Error(`HTTP ${s.status}`);return s}finally{clearTimeout(i)}}async function X(e){let o=globalThis.crypto?.subtle;if(!o)return null;let i=await o.digest("SHA-256",e);return Array.from(new Uint8Array(i),s=>s.toString(16).padStart(2,"0")).join("")}async function R(e){let i=await(await C(new URL(e.url,M).href)).arrayBuffer();if(i.byteLength!==e.size)throw new Error("\u6587\u4EF6\u5927\u5C0F\u4E0D\u5BF9\uFF0C\u53EF\u80FD\u6CA1\u6709\u4E0B\u8F7D\u5B8C\u6574");let s=await X(i);if(s!==null&&s!==e.sha256.toLowerCase())throw new Error("\u6587\u4EF6\u6821\u9A8C\u5931\u8D25");return new TextDecoder("utf-8",{fatal:!0}).decode(i)}function _(){let e=a=>document.getElementById(a),o=e("upd-bar"),i=e("upd-text"),s=e("upd-action"),c=e("upd-link"),l=e("upd-close"),p=e("upd-spinner"),m=!1,u=a=>parent.postMessage({pluginMessage:a},"*");function f(a,n,g=!1){o.dataset.kind=a,i.textContent=n,p.hidden=!g,s.hidden=a!=="ready",c.hidden=a!=="reinstall",l.hidden=g,o.hidden=!1}function h(){o.hidden=!0}async function k(a){let n;try{n=await(await C(`${M}/update/${W}`)).json()}catch{return}if(!n||typeof n.version!="string")return;let g=a.cached&&x(a.cached,a.running)>0?a.cached:a.running;if(x(n.version,g)<=0){g!==a.running&&f("ready",`\u65B0\u7248\u672C v${g} \u5DF2\u4E0B\u8F7D\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`);return}if(n.version!==a.fallback){if(n.manifest_sha256!==a.manifest||(n.min_loader||1)>a.loader){f("reinstall",`\u65B0\u7248\u672C v${n.version} \u9700\u8981\u91CD\u65B0\u4E0B\u8F7D\u5B89\u88C5`);return}f("info",`\u6B63\u5728\u4E0B\u8F7D\u65B0\u7248\u672C v${n.version}\u2026`,!0);try{let[y,v]=await Promise.all([R(n.app),R(n.ui)]);if(!v.includes(`v${n.version}`))throw new Error("\u754C\u9762\u6587\u4EF6\u4E0E\u7248\u672C\u53F7\u4E0D\u7B26");u({type:"upd:store",pkg:{version:n.version,app:y,ui:v}})}catch(y){console.warn("[\u70ED\u66F4\u65B0] \u4E0B\u8F7D\u65B0\u7248\u672C\u5931\u8D25",y),h()}}}window.addEventListener("message",a=>{let n=a.data?.pluginMessage;!n||typeof n.type!="string"||!n.type.startsWith("upd:")||(n.type==="upd:env"?(n.env.fallback&&f("warning",`\u65B0\u7248\u672C v${n.env.fallback} \u542F\u52A8\u5931\u8D25\uFF0C\u5DF2\u9000\u56DE v${n.env.running}`),m||(m=!0,k(n.env))):n.type==="upd:stored"?f("ready",`\u65B0\u7248\u672C v${n.version} \u5DF2\u5C31\u7EEA\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`):n.type==="upd:store-failed"&&(console.warn("[\u70ED\u66F4\u65B0]",n.message),h()))}),s.addEventListener("click",()=>u({type:"upd:restart"})),c.href=K,l.addEventListener("click",h),u({type:"upd:hello"})}$();_();})();
+</script>
 </body>
 </html>

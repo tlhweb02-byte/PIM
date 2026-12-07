@@ -1,0 +1,1079 @@
+"use strict";
+(() => {
+  // src/account/protocol.ts
+  var ACCOUNT_PREFIX = "acct:";
+
+  // src/account/main.ts
+  var STORAGE_KEY = "rako-account";
+  function isStoredAccount(v) {
+    const a = v;
+    return !!a && typeof a.token === "string" && !!a.user && typeof a.user.username === "string";
+  }
+  function post(msg) {
+    figma.ui.postMessage(msg);
+  }
+  function handleAccountMessage(msg) {
+    if (typeof msg?.type !== "string" || !msg.type.startsWith(ACCOUNT_PREFIX)) return false;
+    const m = msg;
+    if (m.type === "acct:load") {
+      figma.clientStorage.getAsync(STORAGE_KEY).then((v) => post({ type: "acct:state", account: isStoredAccount(v) ? v : null })).catch(() => post({ type: "acct:state", account: null }));
+    } else if (m.type === "acct:save") {
+      if (isStoredAccount(m.account)) figma.clientStorage.setAsync(STORAGE_KEY, m.account).catch(() => {
+      });
+    } else if (m.type === "acct:clear") {
+      figma.clientStorage.deleteAsync(STORAGE_KEY).catch(() => {
+      });
+    }
+    return true;
+  }
+
+  // src/plugin.js
+  function _typeof(o) {
+    "@babel/helpers - typeof";
+    return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o2) {
+      return typeof o2;
+    } : function(o2) {
+      return o2 && "function" == typeof Symbol && o2.constructor === Symbol && o2 !== Symbol.prototype ? "symbol" : typeof o2;
+    }, _typeof(o);
+  }
+  function _regeneratorValues(e) {
+    if (null != e) {
+      var t = e["function" == typeof Symbol && Symbol.iterator || "@@iterator"], r = 0;
+      if (t) return t.call(e);
+      if ("function" == typeof e.next) return e;
+      if (!isNaN(e.length)) return { next: function next() {
+        return e && r >= e.length && (e = void 0), { value: e && e[r++], done: !e };
+      } };
+    }
+    throw new TypeError(_typeof(e) + " is not iterable");
+  }
+  function _regenerator() {
+    var e, t, r = "function" == typeof Symbol ? Symbol : {}, n = r.iterator || "@@iterator", o = r.toStringTag || "@@toStringTag";
+    function i(r2, n2, o2, i2) {
+      var c2 = n2 && n2.prototype instanceof Generator ? n2 : Generator, u2 = Object.create(c2.prototype);
+      return _regeneratorDefine2(u2, "_invoke", (function(r3, n3, o3) {
+        var i3, c3, u3, f2 = 0, p = o3 || [], y = false, G = { p: 0, n: 0, v: e, a: d, f: d.bind(e, 4), d: function d2(t2, r4) {
+          return i3 = t2, c3 = 0, u3 = e, G.n = r4, a;
+        } };
+        function d(r4, n4) {
+          for (c3 = r4, u3 = n4, t = 0; !y && f2 && !o4 && t < p.length; t++) {
+            var o4, i4 = p[t], d2 = G.p, l = i4[2];
+            r4 > 3 ? (o4 = l === n4) && (u3 = i4[(c3 = i4[4]) ? 5 : (c3 = 3, 3)], i4[4] = i4[5] = e) : i4[0] <= d2 && ((o4 = r4 < 2 && d2 < i4[1]) ? (c3 = 0, G.v = n4, G.n = i4[1]) : d2 < l && (o4 = r4 < 3 || i4[0] > n4 || n4 > l) && (i4[4] = r4, i4[5] = n4, G.n = l, c3 = 0));
+          }
+          if (o4 || r4 > 1) return a;
+          throw y = true, n4;
+        }
+        return function(o4, p2, l) {
+          if (f2 > 1) throw TypeError("Generator is already running");
+          for (y && 1 === p2 && d(p2, l), c3 = p2, u3 = l; (t = c3 < 2 ? e : u3) || !y; ) {
+            i3 || (c3 ? c3 < 3 ? (c3 > 1 && (G.n = -1), d(c3, u3)) : G.n = u3 : G.v = u3);
+            try {
+              if (f2 = 2, i3) {
+                if (c3 || (o4 = "next"), t = i3[o4]) {
+                  if (!(t = t.call(i3, u3))) throw TypeError("iterator result is not an object");
+                  if (!t.done) return t;
+                  u3 = t.value, c3 < 2 && (c3 = 0);
+                } else 1 === c3 && (t = i3["return"]) && t.call(i3), c3 < 2 && (u3 = TypeError("The iterator does not provide a '" + o4 + "' method"), c3 = 1);
+                i3 = e;
+              } else if ((t = (y = G.n < 0) ? u3 : r3.call(n3, G)) !== a) break;
+            } catch (t2) {
+              i3 = e, c3 = 1, u3 = t2;
+            } finally {
+              f2 = 1;
+            }
+          }
+          return { value: t, done: y };
+        };
+      })(r2, o2, i2), true), u2;
+    }
+    var a = {};
+    function Generator() {
+    }
+    function GeneratorFunction() {
+    }
+    function GeneratorFunctionPrototype() {
+    }
+    t = Object.getPrototypeOf;
+    var c = [][n] ? t(t([][n]())) : (_regeneratorDefine2(t = {}, n, function() {
+      return this;
+    }), t), u = GeneratorFunctionPrototype.prototype = Generator.prototype = Object.create(c);
+    function f(e2) {
+      return Object.setPrototypeOf ? Object.setPrototypeOf(e2, GeneratorFunctionPrototype) : (e2.__proto__ = GeneratorFunctionPrototype, _regeneratorDefine2(e2, o, "GeneratorFunction")), e2.prototype = Object.create(u), e2;
+    }
+    return GeneratorFunction.prototype = GeneratorFunctionPrototype, _regeneratorDefine2(u, "constructor", GeneratorFunctionPrototype), _regeneratorDefine2(GeneratorFunctionPrototype, "constructor", GeneratorFunction), GeneratorFunction.displayName = "GeneratorFunction", _regeneratorDefine2(GeneratorFunctionPrototype, o, "GeneratorFunction"), _regeneratorDefine2(u), _regeneratorDefine2(u, o, "Generator"), _regeneratorDefine2(u, n, function() {
+      return this;
+    }), _regeneratorDefine2(u, "toString", function() {
+      return "[object Generator]";
+    }), (_regenerator = function _regenerator2() {
+      return { w: i, m: f };
+    })();
+  }
+  function _regeneratorDefine2(e, r, n, t) {
+    var i = Object.defineProperty;
+    try {
+      i({}, "", {});
+    } catch (e2) {
+      i = 0;
+    }
+    _regeneratorDefine2 = function _regeneratorDefine(e2, r2, n2, t2) {
+      function o(r3, n3) {
+        _regeneratorDefine2(e2, r3, function(e3) {
+          return this._invoke(r3, n3, e3);
+        });
+      }
+      r2 ? i ? i(e2, r2, { value: n2, enumerable: !t2, configurable: !t2, writable: !t2 }) : e2[r2] = n2 : (o("next", 0), o("throw", 1), o("return", 2));
+    }, _regeneratorDefine2(e, r, n, t);
+  }
+  function _toConsumableArray(r) {
+    return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread();
+  }
+  function _nonIterableSpread() {
+    throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+  }
+  function _iterableToArray(r) {
+    if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r);
+  }
+  function _arrayWithoutHoles(r) {
+    if (Array.isArray(r)) return _arrayLikeToArray(r);
+  }
+  function _createForOfIteratorHelper(r, e) {
+    var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
+    if (!t) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e && r && "number" == typeof r.length) {
+        t && (r = t);
+        var _n = 0, F = function F2() {
+        };
+        return { s: F, n: function n() {
+          return _n >= r.length ? { done: true } : { done: false, value: r[_n++] };
+        }, e: function e2(r2) {
+          throw r2;
+        }, f: F };
+      }
+      throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+    }
+    var o, a = true, u = false;
+    return { s: function s() {
+      t = t.call(r);
+    }, n: function n() {
+      var r2 = t.next();
+      return a = r2.done, r2;
+    }, e: function e2(r2) {
+      u = true, o = r2;
+    }, f: function f() {
+      try {
+        a || null == t["return"] || t["return"]();
+      } finally {
+        if (u) throw o;
+      }
+    } };
+  }
+  function _unsupportedIterableToArray(r, a) {
+    if (r) {
+      if ("string" == typeof r) return _arrayLikeToArray(r, a);
+      var t = {}.toString.call(r).slice(8, -1);
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0;
+    }
+  }
+  function _arrayLikeToArray(r, a) {
+    (null == a || a > r.length) && (a = r.length);
+    for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
+    return n;
+  }
+  function asyncGeneratorStep(n, t, e, r, o, a, c) {
+    try {
+      var i = n[a](c), u = i.value;
+    } catch (n2) {
+      return void e(n2);
+    }
+    i.done ? t(u) : Promise.resolve(u).then(r, o);
+  }
+  function _asyncToGenerator(n) {
+    return function() {
+      var t = this, e = arguments;
+      return new Promise(function(r, o) {
+        var a = n.apply(t, e);
+        function _next(n2) {
+          asyncGeneratorStep(a, r, o, _next, _throw, "next", n2);
+        }
+        function _throw(n2) {
+          asyncGeneratorStep(a, r, o, _next, _throw, "throw", n2);
+        }
+        _next(void 0);
+      });
+    };
+  }
+  function _defineProperties(e, r) {
+    for (var t = 0; t < r.length; t++) {
+      var o = r[t];
+      o.enumerable = o.enumerable || false, o.configurable = true, "value" in o && (o.writable = true), Object.defineProperty(e, _toPropertyKey(o.key), o);
+    }
+  }
+  function _createClass(e, r, t) {
+    return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: false }), e;
+  }
+  function _toPropertyKey(t) {
+    var i = _toPrimitive(t, "string");
+    return "symbol" == _typeof(i) ? i : i + "";
+  }
+  function _toPrimitive(t, r) {
+    if ("object" != _typeof(t) || !t) return t;
+    var e = t[Symbol.toPrimitive];
+    if (void 0 !== e) {
+      var i = e.call(t, r || "default");
+      if ("object" != _typeof(i)) return i;
+      throw new TypeError("@@toPrimitive must return a primitive value.");
+    }
+    return ("string" === r ? String : Number)(t);
+  }
+  function _classCallCheck(a, n) {
+    if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
+  }
+  var PLUGIN_VERSION = "v1.3.0";
+  figma.showUI(__html__, {
+    width: 420,
+    height: 680,
+    // 让界面跟随 Figma 浅色/深色主题（注入 --figma-color-* 变量）
+    themeColors: true
+  });
+  var GOOGLE_SHEETS_API_KEY = "";
+  var SPREADSHEET_ID = "";
+  var ProductData = /* @__PURE__ */ _createClass(function ProductData2(data) {
+    _classCallCheck(this, ProductData2);
+    this.id = data.id || "";
+    this.name = data.name || "";
+    this.fullName = data.fullName || "";
+    this.variant = data.variant || "";
+    this.componentInstance = data.componentInstance || "";
+    this.price = data.price || "";
+    this.originalPrice = data.originalPrice || "";
+    this.imageUrl = data.imageUrl || "";
+    this.sellingPoint = data.sellingPoint || "";
+    this.\u6587\u6848 = data.\u6587\u6848 || "";
+  });
+  function fetchWithTimeout(url) {
+    var timeoutMs = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 15e3;
+    var timeoutPromise = new Promise(function(_, reject) {
+      setTimeout(function() {
+        return reject(new Error("\u8BF7\u6C42\u8D85\u65F6"));
+      }, timeoutMs);
+    });
+    return Promise.race([fetch(url), timeoutPromise]);
+  }
+  function fetchProductData(_x, _x2) {
+    return _fetchProductData.apply(this, arguments);
+  }
+  function _fetchProductData() {
+    _fetchProductData = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee2(spreadsheetId, apiKey) {
+      var sheetCandidates, data, lastError, _i2, _sheetCandidates, sheet, range, url, response, rows, headers, colIndex, products, _loop, i, _t2, _t3;
+      return _regenerator().w(function(_context3) {
+        while (1) switch (_context3.p = _context3.n) {
+          case 0:
+            _context3.p = 0;
+            GOOGLE_SHEETS_API_KEY = apiKey;
+            SPREADSHEET_ID = spreadsheetId;
+            sheetCandidates = ["Products", "Sheet1", "sheet1"];
+            data = null;
+            lastError = "";
+            _i2 = 0, _sheetCandidates = sheetCandidates;
+          case 1:
+            if (!(_i2 < _sheetCandidates.length)) {
+              _context3.n = 9;
+              break;
+            }
+            sheet = _sheetCandidates[_i2];
+            range = "".concat(sheet, "!A:M");
+            url = "https://sheets.googleapis.com/v4/spreadsheets/".concat(SPREADSHEET_ID, "/values/").concat(range, "?key=").concat(GOOGLE_SHEETS_API_KEY);
+            _context3.p = 2;
+            _context3.n = 3;
+            return fetchWithTimeout(url);
+          case 3:
+            response = _context3.v;
+            if (!response.ok) {
+              _context3.n = 5;
+              break;
+            }
+            _context3.n = 4;
+            return response.json();
+          case 4:
+            data = _context3.v;
+            return _context3.a(3, 9);
+          case 5:
+            lastError = "HTTP ".concat(response.status);
+          case 6:
+            _context3.n = 8;
+            break;
+          case 7:
+            _context3.p = 7;
+            _t2 = _context3.v;
+            lastError = _t2.message || String(_t2);
+          case 8:
+            _i2++;
+            _context3.n = 1;
+            break;
+          case 9:
+            if (data) {
+              _context3.n = 10;
+              break;
+            }
+            console.error("\u8BFB\u53D6\u8868\u683C\u5931\u8D25:", lastError);
+            throw new Error("\u8BFB\u53D6Google\u8868\u683C\u5931\u8D25: " + lastError + '\uFF0C\u8BF7\u68C0\u67E5\u5DE5\u4F5C\u8868\u662F\u5426\u4E3A"Products"\u6216"Sheet1"');
+          case 10:
+            rows = data.values || [];
+            if (!(rows.length === 0)) {
+              _context3.n = 11;
+              break;
+            }
+            return _context3.a(2, []);
+          case 11:
+            headers = rows[0];
+            colIndex = {
+              style: headers.findIndex(function(h) {
+                return h === "style" || h === "SKU" || h === "sku";
+              }),
+              // 中文名称必须精确匹配 H列；不能用 '名称'，因为 G列也叫"名称"(长名称)
+              name: headers.findIndex(function(h) {
+                return h === "\u4E2D\u6587\u540D\u79F0" || h === "\u5546\u54C1\u540D\u79F0";
+              }),
+              fullName: headers.findIndex(function(h) {
+                return h === "\u540D\u79F0";
+              }),
+              // G列长名称，用于列表显示
+              componentInstance: headers.findIndex(function(h) {
+                return h === "\u7EC4\u4EF6\u793A\u4F8B" || h === "\u7EC4\u4EF6\u5B9E\u4F8B";
+              }),
+              price: headers.findIndex(function(h) {
+                return h === "\u5230\u624B\u4EF7";
+              }),
+              originalPrice: headers.findIndex(function(h) {
+                return h === "\u539F\u4EF7";
+              }),
+              imageUrl: headers.findIndex(function(h) {
+                return h === "\u5546\u54C1\u56FE";
+              }),
+              sellingPoint: headers.findIndex(function(h) {
+                return h === "\u5356\u70B9";
+              })
+            };
+            products = [];
+            _loop = /* @__PURE__ */ _regenerator().m(function _loop2() {
+              var row, get;
+              return _regenerator().w(function(_context2) {
+                while (1) switch (_context2.n) {
+                  case 0:
+                    row = rows[i];
+                    if (!(!row || row.every(function(cell) {
+                      return cell === "" || cell === void 0 || cell === null;
+                    }))) {
+                      _context2.n = 1;
+                      break;
+                    }
+                    return _context2.a(2, 1);
+                  case 1:
+                    get = function get2(idx) {
+                      return idx >= 0 && row[idx] !== void 0 ? row[idx] : "";
+                    };
+                    products.push(new ProductData({
+                      id: get(colIndex.style),
+                      variant: get(colIndex.style),
+                      name: get(colIndex.name),
+                      // H列 中文名称（短）
+                      fullName: get(colIndex.fullName),
+                      // G列 名称（长）
+                      componentInstance: get(colIndex.componentInstance),
+                      price: get(colIndex.price),
+                      originalPrice: get(colIndex.originalPrice),
+                      imageUrl: get(colIndex.imageUrl),
+                      sellingPoint: get(colIndex.sellingPoint),
+                      \u6587\u6848: get(colIndex.name)
+                    }));
+                  case 2:
+                    return _context2.a(2);
+                }
+              }, _loop2);
+            });
+            i = 1;
+          case 12:
+            if (!(i < rows.length)) {
+              _context3.n = 15;
+              break;
+            }
+            return _context3.d(_regeneratorValues(_loop()), 13);
+          case 13:
+            if (!_context3.v) {
+              _context3.n = 14;
+              break;
+            }
+            return _context3.a(3, 14);
+          case 14:
+            i++;
+            _context3.n = 12;
+            break;
+          case 15:
+            return _context3.a(2, products);
+          case 16:
+            _context3.p = 16;
+            _t3 = _context3.v;
+            console.error("Error fetching data from Google Sheets:", _t3);
+            throw _t3;
+          case 17:
+            return _context3.a(2);
+        }
+      }, _callee2, null, [[2, 7], [0, 16]]);
+    }));
+    return _fetchProductData.apply(this, arguments);
+  }
+  function normalize(s) {
+    if (s === void 0 || s === null) return "";
+    return String(s).replace(/[（）()\[\]【】{}]/g, "").replace(/\s+/g, "").replace(/类型[=:：]/g, "").replace(/模式[=:：]/g, "").toLowerCase();
+  }
+  function isVariantMatch(child, product) {
+    if (child.type !== "COMPONENT") return false;
+    var wantValues = [];
+    var addWant = function addWant2(raw) {
+      if (!raw) return;
+      String(raw).split(/[,，、]/).forEach(function(seg) {
+        var n = normalize(seg);
+        if (n && !wantValues.includes(n)) wantValues.push(n);
+      });
+    };
+    addWant(product.componentInstance);
+    if (wantValues.length === 0) return false;
+    var variantValues = (child.name || "").split(/[,，、]/).map(function(p) {
+      return normalize(p);
+    }).filter(function(p) {
+      return p !== "";
+    });
+    return wantValues.every(function(want) {
+      return variantValues.includes(want);
+    });
+  }
+  function findNestedInstances(node) {
+    var results = [];
+    if (node.type === "INSTANCE" || node.type === "COMPONENT_SET" || node.type === "COMPONENT") {
+      results.push(node);
+    }
+    if (node.children) {
+      var _iterator = _createForOfIteratorHelper(node.children), _step;
+      try {
+        for (_iterator.s(); !(_step = _iterator.n()).done; ) {
+          var child = _step.value;
+          results.push.apply(results, _toConsumableArray(findNestedInstances(child)));
+        }
+      } catch (err) {
+        _iterator.e(err);
+      } finally {
+        _iterator.f();
+      }
+    }
+    return results;
+  }
+  function findAllTextNodes(node) {
+    var texts = [];
+    if (node.type === "TEXT") texts.push(node);
+    if (node.children) {
+      var _iterator2 = _createForOfIteratorHelper(node.children), _step2;
+      try {
+        for (_iterator2.s(); !(_step2 = _iterator2.n()).done; ) {
+          var child = _step2.value;
+          texts.push.apply(texts, _toConsumableArray(findAllTextNodes(child)));
+        }
+      } catch (err) {
+        _iterator2.e(err);
+      } finally {
+        _iterator2.f();
+      }
+    }
+    return texts;
+  }
+  function switchVariant(_x3, _x4) {
+    return _switchVariant.apply(this, arguments);
+  }
+  function _switchVariant() {
+    _switchVariant = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee3(node, product) {
+      var nested, processedCount, _iterator6, _step6, instance, mainComponent, parent, targetVariant, variant, newInstance;
+      return _regenerator().w(function(_context4) {
+        while (1) switch (_context4.n) {
+          case 0:
+            nested = findNestedInstances(node);
+            if (!(nested.length === 0)) {
+              _context4.n = 1;
+              break;
+            }
+            figma.notify("\u9009\u4E2D\u7684\u8282\u70B9\u5185\u6CA1\u6709\u627E\u5230\u7EC4\u4EF6\u5B9E\u4F8B\u6216\u7EC4\u4EF6\u96C6");
+            return _context4.a(2, false);
+          case 1:
+            processedCount = 0;
+            _iterator6 = _createForOfIteratorHelper(nested);
+            try {
+              for (_iterator6.s(); !(_step6 = _iterator6.n()).done; ) {
+                instance = _step6.value;
+                try {
+                  if (instance.type === "INSTANCE") {
+                    mainComponent = instance.mainComponent;
+                    if (mainComponent) {
+                      parent = mainComponent.parent;
+                      if (parent && parent.type === "COMPONENT_SET") {
+                        targetVariant = parent.children.find(function(child) {
+                          return isVariantMatch(child, product);
+                        });
+                        if (targetVariant) {
+                          instance.swapComponent(targetVariant);
+                          processedCount++;
+                        }
+                      }
+                    }
+                  } else if (instance.type === "COMPONENT_SET") {
+                    variant = instance.children.find(function(child) {
+                      return isVariantMatch(child, product);
+                    });
+                    if (variant) {
+                      newInstance = variant.createInstance();
+                      newInstance.x = instance.x;
+                      newInstance.y = instance.y;
+                      newInstance.resize(instance.width, instance.height);
+                      instance.parent.appendChild(newInstance);
+                      instance.remove();
+                      figma.currentPage.selection = [newInstance];
+                      processedCount++;
+                    }
+                  }
+                } catch (error) {
+                  console.error("\u8282\u70B9\u5904\u7406\u51FA\u9519:", error);
+                }
+              }
+            } catch (err) {
+              _iterator6.e(err);
+            } finally {
+              _iterator6.f();
+            }
+            return _context4.a(2, processedCount);
+        }
+      }, _callee3);
+    }));
+    return _switchVariant.apply(this, arguments);
+  }
+  function updateTextContent(_x5, _x6) {
+    return _updateTextContent.apply(this, arguments);
+  }
+  function _updateTextContent() {
+    _updateTextContent = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee4(node, product) {
+      var texts, updated, _iterator7, _step7, text, newText, name, saved, _t4, _t5;
+      return _regenerator().w(function(_context5) {
+        while (1) switch (_context5.p = _context5.n) {
+          case 0:
+            texts = findAllTextNodes(node);
+            updated = 0;
+            _iterator7 = _createForOfIteratorHelper(texts);
+            _context5.p = 1;
+            _iterator7.s();
+          case 2:
+            if ((_step7 = _iterator7.n()).done) {
+              _context5.n = 8;
+              break;
+            }
+            text = _step7.value;
+            _context5.p = 3;
+            newText = null;
+            name = (text.name || "").trim();
+            if (name === "#\u4E2D\u6587\u540D\u79F0" || name.includes("\u4E2D\u6587\u540D\u79F0")) {
+              newText = product.name;
+            } else if (name === "#\u5230\u624B\u4EF7" || name.includes("\u5230\u624B\u4EF7") || name.includes("\u73B0\u4EF7")) {
+              newText = PRICE_SYMBOL && product.price ? "\xA5" + product.price : product.price;
+            } else if (name === "#\u539F\u4EF7" || name.includes("\u539F\u4EF7") || name.includes("\u5212\u7EBF\u4EF7")) {
+              newText = PRICE_SYMBOL && product.originalPrice ? "\xA5" + product.originalPrice : product.originalPrice;
+            } else if (name === "#\u5356\u70B9" || name.includes("\u5356\u70B9") || name.includes("\u4EAE\u70B9")) {
+              newText = product.sellingPoint;
+            } else if (name === "#\u7ACB\u7701\u4EF7" || name.includes("\u7ACB\u7701")) {
+              if (product.originalPrice && product.price) {
+                saved = Number(product.originalPrice) - Number(product.price);
+                newText = PRICE_SYMBOL ? "\xA5" + (saved >= 0 ? saved : 0) : String(saved >= 0 ? saved : 0);
+              }
+            }
+            if (!(newText !== null && newText !== void 0 && newText !== "")) {
+              _context5.n = 5;
+              break;
+            }
+            _context5.n = 4;
+            return figma.loadFontAsync(text.fontName);
+          case 4:
+            text.characters = String(newText);
+            updated++;
+          case 5:
+            _context5.n = 7;
+            break;
+          case 6:
+            _context5.p = 6;
+            _t4 = _context5.v;
+            console.error("\u6587\u672C\u66F4\u65B0\u5931\u8D25:", _t4);
+          case 7:
+            _context5.n = 2;
+            break;
+          case 8:
+            _context5.n = 10;
+            break;
+          case 9:
+            _context5.p = 9;
+            _t5 = _context5.v;
+            _iterator7.e(_t5);
+          case 10:
+            _context5.p = 10;
+            _iterator7.f();
+            return _context5.f(10);
+          case 11:
+            return _context5.a(2, updated);
+        }
+      }, _callee4, null, [[3, 6], [1, 9, 10, 11]]);
+    }));
+    return _updateTextContent.apply(this, arguments);
+  }
+  function applyImageBytes(node, bytes) {
+    try {
+      if (!bytes || bytes.length === 0) return 0;
+      var imageNode = null;
+      var _walk = function walk(n) {
+        if (imageNode) return;
+        var name = (n.name || "").trim();
+        if (name === "#\u5546\u54C1\u56FE") {
+          imageNode = n;
+          return;
+        }
+        if (n.children) {
+          var _iterator3 = _createForOfIteratorHelper(n.children), _step3;
+          try {
+            for (_iterator3.s(); !(_step3 = _iterator3.n()).done; ) {
+              var child = _step3.value;
+              _walk(child);
+            }
+          } catch (err) {
+            _iterator3.e(err);
+          } finally {
+            _iterator3.f();
+          }
+        }
+      };
+      _walk(node);
+      if (!imageNode) return 0;
+      var image = figma.createImage(bytes);
+      var hash = image.hash;
+      imageNode.fills = [{
+        type: "IMAGE",
+        scaleMode: "FILL",
+        imageHash: hash
+      }];
+      return 1;
+    } catch (error) {
+      console.error("\u56FE\u7247\u5E94\u7528\u5931\u8D25:", error);
+      return 0;
+    }
+  }
+  function findImageNodes(node) {
+    var result = [];
+    var walk = function walk2(n) {
+      if ((n.name || "").trim() === "#\u5546\u54C1\u56FE") result.push(n);
+      if (n.children) {
+        for (var k = 0; k < n.children.length; k++) walk2(n.children[k]);
+      }
+    };
+    try {
+      walk(node);
+    } catch (e) {
+      console.error("\u67E5\u627E#\u5546\u54C1\u56FE\u5931\u8D25:", e);
+    }
+    return result;
+  }
+  function snapshotImageFills(node) {
+    return findImageNodes(node).map(function(n) {
+      try {
+        return n.fills === figma.mixed ? null : JSON.parse(JSON.stringify(n.fills));
+      } catch (e) {
+        return null;
+      }
+    });
+  }
+  function restoreImageFills(node, snapshot) {
+    if (!snapshot || snapshot.length === 0) return;
+    var nodes = findImageNodes(node);
+    for (var k = 0; k < nodes.length && k < snapshot.length; k++) {
+      if (!snapshot[k]) continue;
+      try {
+        nodes[k].fills = snapshot[k];
+      } catch (e) {
+        console.error("\u6062\u590D\u4EA7\u54C1\u56FE\u5931\u8D25:", e);
+      }
+    }
+  }
+  function downloadImageBytes(_x7) {
+    return _downloadImageBytes.apply(this, arguments);
+  }
+  function _downloadImageBytes() {
+    _downloadImageBytes = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee5(url) {
+      var resp, buf, _t6;
+      return _regenerator().w(function(_context6) {
+        while (1) switch (_context6.p = _context6.n) {
+          case 0:
+            _context6.p = 0;
+            _context6.n = 1;
+            return fetch(url);
+          case 1:
+            resp = _context6.v;
+            if (resp.ok) {
+              _context6.n = 2;
+              break;
+            }
+            console.error("\u56FE\u7247\u4E0B\u8F7D\u5931\u8D25 status:", resp.status);
+            return _context6.a(2, null);
+          case 2:
+            _context6.n = 3;
+            return resp.arrayBuffer();
+          case 3:
+            buf = _context6.v;
+            return _context6.a(2, new Uint8Array(buf));
+          case 4:
+            _context6.p = 4;
+            _t6 = _context6.v;
+            console.error("\u56FE\u7247\u4E0B\u8F7D\u5F02\u5E38:", _t6);
+            return _context6.a(2, null);
+        }
+      }, _callee5, null, [[0, 4]]);
+    }));
+    return _downloadImageBytes.apply(this, arguments);
+  }
+  function getAbsolutePos(node) {
+    try {
+      var t = node.absoluteTransform;
+      return {
+        x: t[0][2],
+        y: t[1][2]
+      };
+    } catch (e) {
+      var x = 0, y = 0, cur = node;
+      while (cur && cur.type !== "PAGE") {
+        if (typeof cur.x === "number") x += cur.x;
+        if (typeof cur.y === "number") y += cur.y;
+        cur = cur.parent;
+      }
+      return {
+        x,
+        y
+      };
+    }
+  }
+  var WALL_MARKER = "\u5546\u54C1\u6392\u5899";
+  var PRICE_SYMBOL = false;
+  var SKIP_IMAGE = false;
+  function isCard(n) {
+    if (n.type !== "INSTANCE") return false;
+    try {
+      var set = n.mainComponent && n.mainComponent.parent;
+      return n.name === "\u65B0\u7684\u5546\u54C1\u5361" || set && set.type === "COMPONENT_SET" && set.name === "\u65B0\u7684\u5546\u54C1\u5361";
+    } catch (e) {
+      return n.name === "\u65B0\u7684\u5546\u54C1\u5361";
+    }
+  }
+  function getProductCards(nodes) {
+    const roots = Array.from(new Set(Array.isArray(nodes) ? nodes : [nodes]));
+    const selected = new Set(roots);
+    const ordered = [];
+    const seen = /* @__PURE__ */ new Set();
+    const childOrder = /* @__PURE__ */ new Map();
+    const orderedChildren = (parent) => {
+      if (childOrder.has(parent)) return childOrder.get(parent);
+      const children = Array.from(parent.children || []);
+      if (!parent.layoutMode || parent.layoutMode === "NONE") {
+        children.sort((a, b) => {
+          const A = getAbsolutePos(a), B = getAbsolutePos(b);
+          return A.y - B.y || A.x - B.x;
+        });
+      }
+      childOrder.set(parent, children);
+      return children;
+    };
+    const path = (node) => {
+      const result = [];
+      for (let current = node; current; current = current.parent) result.unshift(current);
+      return result;
+    };
+    const compareRoots = (a, b) => {
+      const A = path(a), B = path(b);
+      let i = 0;
+      while (i < A.length && i < B.length && A[i] === B[i]) i++;
+      if (i > 0 && i < A.length && i < B.length) {
+        const siblings = orderedChildren(A[i - 1]);
+        return siblings.indexOf(A[i]) - siblings.indexOf(B[i]);
+      }
+      const posA = getAbsolutePos(a), posB = getAbsolutePos(b);
+      return posA.y - posB.y || posA.x - posB.x;
+    };
+    const walk = (node) => {
+      if (seen.has(node)) return;
+      seen.add(node);
+      if (isCard(node)) {
+        ordered.push(node);
+        return;
+      }
+      for (const child of orderedChildren(node)) walk(child);
+    };
+    roots.filter((node) => {
+      for (let parent = node.parent; parent; parent = parent.parent) {
+        if (selected.has(parent)) return false;
+      }
+      return true;
+    }).sort(compareRoots).forEach(walk);
+    return ordered;
+  }
+  function processSingleCardWithImage(_x0, _x1) {
+    return _processSingleCardWithImage.apply(this, arguments);
+  }
+  function _processSingleCardWithImage() {
+    _processSingleCardWithImage = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee7(card, product) {
+      var switched, textUpdated, imgUpdated, bytes, imgSnapshot;
+      return _regenerator().w(function(_context8) {
+        while (1) switch (_context8.n) {
+          case 0:
+            imgSnapshot = snapshotImageFills(card);
+            _context8.n = 1;
+            return switchVariant(card, product);
+          case 1:
+            switched = _context8.v;
+            if (switched) restoreImageFills(card, imgSnapshot);
+            _context8.n = 2;
+            return updateTextContent(card, product);
+          case 2:
+            textUpdated = _context8.v;
+            imgUpdated = 0;
+            if (SKIP_IMAGE || !product.imageUrl) {
+              _context8.n = 4;
+              break;
+            }
+            _context8.n = 3;
+            return downloadImageBytes(product.imageUrl);
+          case 3:
+            bytes = _context8.v;
+            if (bytes) {
+              imgUpdated = applyImageBytes(card, bytes);
+              if (imgUpdated === 0) console.error("\u627E\u5230\u56FE\u7247\u4F46\u5E94\u7528\u5931\u8D25, url:", product.imageUrl);
+            } else {
+              console.error("\u56FE\u7247\u4E0B\u8F7D\u5931\u8D25(\u5B57\u8282\u4E3A\u7A7A), url:", product.imageUrl);
+            }
+          case 4:
+            return _context8.a(2, {
+              switched,
+              textUpdated,
+              imgUpdated
+            });
+        }
+      }, _callee7);
+    }));
+    return _processSingleCardWithImage.apply(this, arguments);
+  }
+  function processProduct(_x10) {
+    return _processProduct.apply(this, arguments);
+  }
+  function _processProduct() {
+    _processProduct = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee8(product) {
+      var selection, node, result;
+      return _regenerator().w(function(_context9) {
+        while (1) switch (_context9.n) {
+          case 0:
+            selection = figma.currentPage.selection;
+            if (!(selection.length === 0)) {
+              _context9.n = 1;
+              break;
+            }
+            figma.notify("\u8BF7\u5148\u5728 Figma \u9009\u4E2D\u8981\u5904\u7406\u7684\u4EA7\u54C1\u5361");
+            return _context9.a(2, {
+              switched: 0,
+              textUpdated: 0,
+              imgUpdated: 0,
+              error: "\u8BF7\u5148\u5728 Figma \u4E2D\u9009\u4E2D\u8981\u5904\u7406\u7684\u5546\u54C1\u5361\uFF0C\u518D\u70B9\u51FB\u5E94\u7528"
+            });
+          case 1:
+            node = selection[0];
+            _context9.n = 2;
+            return processSingleCardWithImage(node, product);
+          case 2:
+            result = _context9.v;
+            return _context9.a(2, result);
+        }
+      }, _callee8);
+    }));
+    return _processProduct.apply(this, arguments);
+  }
+  function processAllInOrder(_x11) {
+    return _processAllInOrder.apply(this, arguments);
+  }
+  function _processAllInOrder() {
+    _processAllInOrder = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee9(products) {
+      var selection, cards, count, totalSwitched, totalText, totalImg, i, result, summary;
+      return _regenerator().w(function(_context0) {
+        while (1) switch (_context0.n) {
+          case 0:
+            selection = figma.currentPage.selection;
+            if (!(selection.length === 0)) {
+              _context0.n = 1;
+              break;
+            }
+            figma.notify('\u8BF7\u5148\u9009\u4E2D\u5305\u542B\u5546\u54C1\u5361\u7684"\u8DD1\u4EF7\u683C"\u7EC4');
+            figma.ui.postMessage({
+              type: "error",
+              message: '\u8BF7\u5148\u5728 Figma \u4E2D\u9009\u4E2D\u5305\u542B\u5546\u54C1\u5361\u7684"\u8DD1\u4EF7\u683C"\u7EC4\uFF0C\u518D\u70B9\u51FB\u6279\u91CF\u5904\u7406'
+            });
+            return _context0.a(2);
+          case 1:
+            cards = getProductCards(selection);
+            if (!(cards.length === 0)) {
+              _context0.n = 2;
+              break;
+            }
+            figma.notify('\u672A\u627E\u5230"\u65B0\u7684\u5546\u54C1\u5361"\u5B9E\u4F8B\uFF0C\u8BF7\u9009\u4E2D"\u8DD1\u4EF7\u683C"\u7EC4');
+            figma.ui.postMessage({
+              type: "error",
+              message: '\u9009\u4E2D\u8303\u56F4\u5185\u6CA1\u6709\u627E\u5230"\u65B0\u7684\u5546\u54C1\u5361"\u5B9E\u4F8B\uFF0C\u8BF7\u786E\u8BA4\u9009\u4E2D\u7684\u662F"\u8DD1\u4EF7\u683C"\u7EC4'
+            });
+            return _context0.a(2);
+          case 2:
+            if (cards.length !== products.length) {
+              figma.notify("\u6CE8\u610F\uFF1A\u627E\u5230 ".concat(cards.length, " \u4E2A\u5546\u54C1\u5361\uFF0C\u8868\u683C\u6709 ").concat(products.length, " \u884C\uFF0C\u5C06\u6309\u4E24\u8005\u8F83\u5C0F\u503C ").concat(Math.min(cards.length, products.length), " \u5904\u7406"));
+            }
+            count = Math.min(cards.length, products.length);
+            figma.notify("\u627E\u5230 ".concat(cards.length, " \u4E2A\u5546\u54C1\u5361\uFF0C\u5F00\u59CB\u6309\u987A\u5E8F\u66F4\u65B0 ").concat(count, " \u4E2A..."));
+            totalSwitched = 0, totalText = 0, totalImg = 0;
+            i = 0;
+          case 3:
+            if (!(i < count)) {
+              _context0.n = 6;
+              break;
+            }
+            figma.ui.postMessage({
+              type: "progress",
+              current: i + 1,
+              total: count
+            });
+            _context0.n = 4;
+            return processSingleCardWithImage(cards[i], products[i]);
+          case 4:
+            result = _context0.v;
+            totalSwitched += result.switched;
+            totalText += result.textUpdated;
+            totalImg += result.imgUpdated;
+          case 5:
+            i++;
+            _context0.n = 3;
+            break;
+          case 6:
+            summary = "\u5DF2\u5904\u7406 ".concat(count, " \u4E2A\u5546\u54C1\u5361\uFF08\u53D8\u4F53\xD7").concat(totalSwitched, ", \u6587\u6848\xD7").concat(totalText, SKIP_IMAGE ? "\uFF0C\u672A\u5904\u7406\u4EA7\u54C1\u56FE\uFF09" : ", \u56FE\xD7".concat(totalImg, "\uFF09"));
+            figma.notify(summary);
+            figma.ui.postMessage({
+              type: "result",
+              message: summary
+            });
+          case 7:
+            return _context0.a(2);
+        }
+      }, _callee9);
+    }));
+    return _processAllInOrder.apply(this, arguments);
+  }
+  var handlePluginMessage = /* @__PURE__ */ (function() {
+    var _ref = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee(msg) {
+      var products, result, parts, m, _t;
+      return _regenerator().w(function(_context) {
+        while (1) switch (_context.p = _context.n) {
+          case 0:
+            _context.p = 0;
+            if (!(msg.type === "fetch-data")) {
+              _context.n = 2;
+              break;
+            }
+            _context.n = 1;
+            return fetchProductData(msg.spreadsheetId, msg.apiKey);
+          case 1:
+            products = _context.v;
+            figma.ui.postMessage({
+              type: "data-loaded",
+              products
+            });
+            figma.notify("\u5DF2\u52A0\u8F7D ".concat(products.length, " \u4E2A\u5546\u54C1"));
+            _context.n = 7;
+            break;
+          case 2:
+            if (!(msg.type === "process-product")) {
+              _context.n = 4;
+              break;
+            }
+            if (typeof msg.priceSymbol === "boolean") PRICE_SYMBOL = msg.priceSymbol;
+            SKIP_IMAGE = msg.skipImage === true;
+            _context.n = 3;
+            return processProduct(msg.product);
+          case 3:
+            result = _context.v;
+            if (result && result.error) {
+              figma.ui.postMessage({
+                type: "error",
+                message: result.error
+              });
+              _context.n = 7;
+              break;
+            }
+            parts = [];
+            if (result.switched) parts.push("\u53D8\u4F53\xD7".concat(result.switched));
+            if (result.textUpdated) parts.push("\u6587\u6848\xD7".concat(result.textUpdated));
+            if (result.imgUpdated) parts.push("\u56FE\u7247\xD7".concat(result.imgUpdated));
+            figma.notify(parts.length > 0 ? "\u5B8C\u6210: ".concat(parts.join(" / ")) : "\u672A\u66F4\u65B0\u4EFB\u4F55\u5185\u5BB9");
+            figma.ui.postMessage({
+              type: "result",
+              message: parts.length > 0 ? "\u5B8C\u6210\uFF1A".concat(parts.join(" / ")) : "\u672A\u66F4\u65B0\u4EFB\u4F55\u5185\u5BB9\uFF1A\u8BF7\u68C0\u67E5\u9009\u4E2D\u7684\u5546\u54C1\u5361\u548C\u8868\u683C\u6570\u636E"
+            });
+            _context.n = 7;
+            break;
+          case 4:
+            if (!(msg.type === "process-all-products")) {
+              _context.n = 6;
+              break;
+            }
+            if (msg.wallMarker !== void 0 && msg.wallMarker !== null) {
+              m = String(msg.wallMarker).trim();
+              if (m) WALL_MARKER = m;
+            }
+            if (typeof msg.priceSymbol === "boolean") PRICE_SYMBOL = msg.priceSymbol;
+            SKIP_IMAGE = msg.skipImage === true;
+            _context.n = 5;
+            return processAllInOrder(msg.products);
+          case 5:
+            _context.n = 7;
+            break;
+          case 6:
+            if (msg.type === "cancel") {
+              figma.closePlugin();
+            }
+          case 7:
+            _context.n = 9;
+            break;
+          case 8:
+            _context.p = 8;
+            _t = _context.v;
+            console.error("Plugin error:", _t);
+            figma.ui.postMessage({
+              type: "error",
+              message: _t.message
+            });
+          case 9:
+            return _context.a(2);
+        }
+      }, _callee, null, [[0, 8]]);
+    }));
+    return function(_x12) {
+      return _ref.apply(this, arguments);
+    };
+  })();
+  figma.ui.postMessage({
+    type: "ready",
+    version: PLUGIN_VERSION
+  });
+  figma.ui.onmessage = function(msg) {
+    if (handleAccountMessage(msg)) return;
+    if (msg && typeof msg.type === "string" && msg.type.indexOf("upd:") === 0) return;
+    return handlePluginMessage(msg);
+  };
+})();
+/*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */
