@@ -112,6 +112,19 @@ class PageAssetTests(unittest.TestCase):
                 self.assertTrue(all(r["visual"] in __import__("modules.figma_page", fromlist=["x"]).VISUALS for r in pg["rows"]))
 
 
+class LoginCopyTests(unittest.TestCase):
+    def test_login_copy(self):
+        # 浣客·图层搬家 v1.8.0 起要登录 rako.im 账号：安装步骤、安装说明.txt、常见问题都要写到
+        p = mod_figma.PLUGINS["figma2psd"]
+        self.assertIn("rako.im", p["login"])
+        self.assertIn(("登录账号", p["login"]), mod_figma._install(p))
+        self.assertIn(p["login"], mod_figma._readme("figma2psd"))
+        self.assertTrue(any("登录" in q for q, _ in p["faq"]))
+        # 妙笔排图不用登录，不能多出这一步
+        q = mod_figma.PLUGINS["product-image"]
+        self.assertNotIn("登录账号", [t for t, _ in mod_figma._install(q)])
+
+
 class PageTests(unittest.TestCase):
     def test_pages_render_with_download(self):
         for fn, slug in (("render_psd", "figma2psd"), ("render_product", "product-image")):

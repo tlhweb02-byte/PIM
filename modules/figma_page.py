@@ -233,7 +233,7 @@ def _more(m):
 
 def _install(steps):
     cells = "".join(f'<div><i>{n}</i><b>{_esc(t)}</b><p>{_esc(d)}</p></div>' for n, (t, d) in enumerate(steps, 1))
-    return '<div id="fg-install"></div>' + _h2("三分钟装好", "需要 Figma 桌面版（Windows / macOS），网页版不能导入本地插件") + f'<div class="fg-flow">{cells}</div>'
+    return '<div id="fg-install"></div>' + _h2("三分钟装好", "需要 Figma 桌面版（Windows / macOS），网页版不能导入本地插件") + f'<div class="fg-flow fg-flow-{len(steps)}">{cells}</div>'
 
 
 def _other(slug, plugins):
@@ -267,7 +267,7 @@ def render(slug, plugins, info, zip_name, zip_data, install_steps):
                                    icon=":material/download:", key="fg-download", width="content")
                 st.html(f'<a class="fg-btn2" href="#fg-install" target="_self">安装步骤 {_icon("arrow_downward")}</a>', width="content")
             st.html(f'<p class="fg-meta">{_esc(ver)}{" · " if ver else ""}{_esc(info["date"])} 更新 · ZIP {size} KB · '
-                    f'支持 Figma 桌面版（Windows / macOS）</p>')
+                    f'支持 Figma 桌面版（Windows / macOS）{" · 需登录 rako.im 账号" if p.get("login") else ""}</p>')
         # 第二屏直接讲痛点（用户要求）：渐变横幅提到功能行前面，插件窗口演示放到功能行后面
         st.html(_banner(slug, page["banner"]))
         for i, row in enumerate(page["rows"]):

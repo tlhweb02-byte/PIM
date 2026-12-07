@@ -1,4 +1,5 @@
 """Figma 插件页：导航「Figma 插件」下拉菜单里的两个插件，各一页介绍和下载，不需要登录。
+（页面和下载不用登录；浣客·图层搬家 v1.8.0 起插件本身要登录 rako.im 账号，文案见 PLUGINS 的 login。）
 
 - /figma          浣客·图层搬家（原 Figma2PSD-Pro，Figma 画板导出分层 PSD），GitHub 公开仓库 tlhweb02-byte/FigmaPSD
 - /figma-product  浣客·妙笔排图（原 商品图片生成器，Google 表格填商品卡），GitHub 私有仓库 tlhweb02-byte/ProductImageGenerator-order-fixed
@@ -30,7 +31,9 @@ PLUGINS = {
         "public": True,
         "version_in": "ui.html",
         "lead": "<b>浣客·图层搬家</b>（原名 Figma2PSD-Pro）：把 Figma 画板导出成分层 PSD，文字保持可编辑，设计稿交给只用 Photoshop 的同事也不用重做。",
-        "needs": "需要 Figma 桌面版",
+        "needs": "需要 Figma 桌面版和 rako.im 账号",
+        # 插件要登录 rako.im 账号才能用（v1.8.0 起，接口是 plugin_api.py）：安装步骤、首屏说明、安装说明.txt 都取这一句
+        "login": "插件打开后先用 rako.im 的账号登录，和本站是同一个账号；还没有账号的，在插件里或本站「登录 / 注册」页凭邀请码注册。登录一次 30 天内不用再登。",
         # (figma_plugins/<插件>/ 里的文件名, 压缩包里的路径)；repo_files 是插件仓库里对应的路径，顺序一致
         "files": [("manifest.json", "manifest.json"), ("code.js", "code.js"), ("ui.html", "ui.html"),
                   ("update-text-layers.jsx", "photoshop-scripts/update-text-layers.jsx")],
@@ -38,6 +41,12 @@ PLUGINS = {
         "prepare": [],
         "use": "选中要导出的画板，菜单 → Plugins → Development → 浣客·图层搬家，选好倍率和图层结构，点「导出画板」（Ctrl / ⌘ + Enter）。",
         "faq": [
+            ("为什么要登录？用哪个账号？",
+             "从 v1.8.0 起，插件要登录 rako.im 账号后才能使用，账号和本站是同一个：在本站注册过的直接登录；"
+             "还没有的，在插件的登录页点「注册」，或到本站「登录 / 注册」页，凭邀请码注册。"
+             "登录一次 30 天内不用再登；在本站改了密码，插件里要重新登录。登录只核对账号，设计稿仍在 Figma 里本地处理，不会上传。"),
+            ("登录时提示「无法连接 rako.im」？",
+             "插件要能访问 https://rako.im 才能登录，换个网络或打开代理后再试。已经登录过的，网络暂时不通时插件会先用本机记住的登录，不影响导出。"),
             ("Photoshop 打开时提示「更新文字图层」？",
              "这是正常的，点「更新」即可。插件写不出 Photoshop 自己的排版缓存，所以每个导出文件都会提示一次；更新后位置按 Figma 计算的结果重排。"
              "文件多的话，在 Photoshop 里用「文件 → 脚本 → 浏览…」运行压缩包里的 photoshop-scripts/update-text-layers.jsx，"
@@ -179,6 +188,7 @@ def _install(p):
         ("下载解压", "点页面上的「免费下载」，解压到一个固定的位置。导入后不要移动或删除这个文件夹，否则 Figma 找不到插件。"),
         ("导入插件", "打开 Figma 桌面版，任意设计文件里点左上角菜单 → Plugins → Development → Import plugin from manifest…"),
         ("选择清单", f"选中解压出来的「{p['name']}」文件夹里的 manifest.json，导入完成。"),
+        *([("登录账号", p["login"])] if p.get("login") else []),
         ("开始使用", p["use"]),
     ]
 
@@ -190,7 +200,7 @@ def _readme(slug):
     steps = [("放好文件夹", "把本文件夹放到一个固定的位置。导入后不要移动或删除，否则 Figma 找不到插件。"), *_install(p)[1:]]
     lines = "\n".join(f"{n}. {t}：{d}" for n, (t, d) in enumerate(steps, 1))
     alias = f"（{p['nav']}）" if p["nav"] != p["name"] else ""
-    return (f"{p['name']}{ver}{alias}\n\n安装（需要 Figma 桌面版）\n{lines}\n\n{p['readme_extra']}\n\n"
+    return (f"{p['name']}{ver}{alias}\n\n安装（{p['needs']}）\n{lines}\n\n{p['readme_extra']}\n\n"
             f"更多说明：https://rako.im/{p['url']}\n")
 
 

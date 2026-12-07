@@ -262,6 +262,7 @@ html[data-theme="dark"] {
 .fg-prep, .fg-flow { display: grid; gap: 1rem; }
 .fg-prep { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .fg-flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fg-flow-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } /* 图层搬家多一步「登录账号」；窄屏规则在后面，照样覆盖 */
 .fg-prep > div, .fg-flow > div { padding: 1.5rem 1.4rem; border-radius: 18px; background: var(--fg-tile); color: var(--ink); }
 .fg-prep i, .fg-flow i { display: block; width: 2rem; height: 2rem; line-height: 2rem; margin-bottom: 0.9rem; border-radius: 10px; text-align: center;
   font-style: normal; font-weight: 800; font-size: 0.9rem; background: var(--solid); color: var(--on-solid); }
