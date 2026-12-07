@@ -1,4 +1,4 @@
-"""素材生成页面（宝尊 DAM）：输入描述（可选参考图）→ 选模型 / 尺寸 / 质量 / 格式 / 张数 → 直接出图。
+"""素材生成页面（宝尊 DAM）：输入描述（可选参考图）→ 选模型 / 尺寸 / 格式 / 张数（质量固定「标准」） → 直接出图。
 
 与智能扩图共用同一个宝尊账号。会话 id 和消息 id 一拿到就存进 session_state，
 页面中途被打断只会继续查结果，不会重复提交扣费。
@@ -252,10 +252,8 @@ def render_ui():
       elif size_error:
         st.error(size_error)
       st.caption(custom_size_rule(caps))
-    quality = "low"
-    if caps.get("supportsQuality"):
-      q = st.segmented_control("质量", list(QUALITIES), default="标准", key="dam_quality") or "标准"
-      quality = QUALITIES[q]
+    # 用户要求去掉「质量」选择项（2026-12-07），一律按「标准」出图；不支持质量参数的模型 build_payload 不会带上
+    quality = QUALITIES["标准"]
     fmts = caps.get("outputFormats") or ["png"]
     fmt = fmts[0]
     if len(fmts) > 1:
