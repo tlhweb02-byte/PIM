@@ -1,4 +1,4 @@
-/* Figma 插件介绍页（/figma、/figma-product），版式参考 pszhuli.com（用户要求），结构见 modules/figma_page.py。
+/* Figma 插件介绍页（/figma、/figma-product、/figma-table），版式参考 pszhuli.com（用户要求），结构见 modules/figma_page.py。
    通用颜色用 motion.css 的变量；本页专用的颜色在下面两段里定义浅色、深色两套，不要在规则里写死颜色。
    注意：本文件（包括注释）不能出现尖括号标签，否则 st.html 会丢掉整段样式。 */
 :root {
@@ -14,11 +14,15 @@
   --fg-ps-bg: #323232; --fg-ps-tabbar: #262626; --fg-ps-field: #262626; --fg-ps-line: #1E1E1E; --fg-ps-on: #4A4A4A;
   --fg-ps-text: #D6D6D6; --fg-ps-strong: #F0F0F0; --fg-ps-muted: #8C8C8C; --fg-ps-thumb: #FFFFFF; --fg-ps-thumb-ink: #3A3A3A;
   --fg-p7a: #7FD0F0; --fg-p7b: #3A8FC7; --fg-p8a: #A98BF0; --fg-p8b: #6D4FD1;
+  --fg-hl-bg: #E5F4FF; --fg-hl-text: #0B6BB8; --fg-flag-bg: #FFE2E0; --fg-flag-text: #C4320A;
+  --fg-table-head: #1F2937; --fg-table-head-text: #FFFFFF;
 }
 html[data-theme="dark"] {
   --fg-hero-1: #141C33; --fg-hero-2: #0F1322; --fg-hero-3: #0B0B0C;
   --fg-tile: #16161A; --fg-tile-2: #1D1D22; --fg-item-on: #24242A; --fg-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
   --fg-canvas: #1A1A1A; --fg-canvas-dot: rgba(255, 255, 255, 0.06); --fg-board: #2A2A2E; --fg-board-text: #A0A0A8;
+  --fg-hl-bg: #13314D; --fg-hl-text: #7CC4F8; --fg-flag-bg: #4A2622; --fg-flag-text: #FCA397;
+  --fg-table-head: #0F1115; --fg-table-head-text: #EDEDED;
 }
 
 /* 整页：居中、最宽 1200 */
@@ -244,6 +248,17 @@ html[data-theme="dark"] {
 .fg-sheet th { background: var(--soft); color: var(--muted); font-weight: 600; }
 .fg-sheet td:nth-child(3) { color: var(--bad); font-weight: 700; }
 .fg-wall-1 { grid-template-columns: 1fr; width: 120px; flex: none; }
+/* 浣客·表格转稿的示意表格：不套用上面第 3 列标红；新增列高亮、待确认单元格标红 */
+.fg-sheet-plain td:nth-child(3) { color: inherit; font-weight: 400; }
+.fg-sheet-plain th.fg-hl, .fg-sheet-plain td.fg-hl { background: var(--fg-hl-bg); color: var(--fg-hl-text); font-weight: 700; }
+.fg-sheet-plain td.fg-flag { background: var(--fg-flag-bg); color: var(--fg-flag-text); font-weight: 700; }
+.fg-sheet-raw td:first-child, .fg-sheet-raw th { color: var(--muted); }
+.fg-vis-rules { gap: 0.8rem; }
+.fg-vis-rules .fg-sheet { font-size: 0.68rem; }
+.fg-figtable th { background: var(--fg-table-head); color: var(--fg-table-head-text); }
+.fg-figtable tr:nth-child(odd) td { background: var(--soft); }
+.fg-figtable tr:nth-child(odd) td.fg-flag { background: var(--fg-flag-bg); }
+.fg-canvas-table { flex: none; width: min(100%, 460px); outline: 2px solid var(--fg-sel); border-radius: 4px; }
 .fg-vis-wall .fg-wall { padding: 0.6rem; }
 
 /* 示意：变体 */
@@ -325,7 +340,7 @@ html[data-theme="dark"] {
 .st-key-fg-end { align-items: center; text-align: center; gap: 1.6rem; margin-top: clamp(4rem, 9vw, 7rem); padding: clamp(3rem, 7vw, 5rem) 1rem;
   border-radius: 28px; background: radial-gradient(120% 120% at 50% 100%, var(--fg-hero-1), var(--fg-hero-3)); }
 .fg-end-t { font-size: clamp(2rem, 4.4vw, 3.4rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: var(--ink); }
-.fg-others { display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; }
+.fg-others { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 560px)); justify-content: center; gap: 1.4rem; }
 .fg-other { display: block; padding: 1.6rem 1.6rem 0; border-radius: 22px; background: var(--fg-tile); color: var(--ink) !important;
   text-decoration: none !important; overflow: hidden; transition: box-shadow 0.25s ease, transform 0.25s var(--ease); }
 .fg-other:hover { box-shadow: var(--fg-shadow); transform: translateY(-2px); }

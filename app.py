@@ -44,6 +44,7 @@ upscale = st.Page(members_only(mod_dam_tools.render_upscale), title="高清放�
 # Figma 插件介绍和下载页是公开页，不需要登录；收在导航「Figma 插件」下拉菜单
 figma_psd = st.Page(mod_figma.render_psd, title=mod_figma.PLUGINS["figma2psd"]["nav"], icon=":material/drive_file_move:", url_path="figma")
 figma_product = st.Page(mod_figma.render_product, title=mod_figma.PLUGINS["product-image"]["nav"], icon=":material/grid_view:", url_path="figma-product")
+figma_table = st.Page(mod_figma.render_table, title=mod_figma.PLUGINS["table-to-figma"]["nav"], icon=":material/table_view:", url_path="figma-table")
 fonts = st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/text_fields:", url_path="fonts")
 stats = st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":material/bar_chart:", url_path="stats")
 # 电脑开关只给站长用：站长在「更多」里能看到；未登录访问 /pc 只显示登录页；其他账号没有这个页面
@@ -76,7 +77,7 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
 main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), cv, account]
 services = [ai, claude, claude_lower, gpt, split, fingerprint]  # 「AI 服务」下拉菜单（原「环境检测」并入，用户要求）：悬停展开、点按钮进 /ai（assets/nav.js）
 create = [expand, dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单（智能扩图排第一，用户要求）：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
-plugins = [figma_psd, figma_product]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（没有自己的页面）
+plugins = [figma_psd, figma_product, figma_table]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（没有自己的页面）
 more = [excel, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
 # 导航图标统一用线性（描边）风格、互不重复（用户要求）：不要用 hd、font_download 这类实心字块图标
 st.navigation({"": main, ":material/auto_awesome: AI 服务": services, ":material/photo_library: 浣客生图": create, ":material/extension: Figma 插件": plugins, ":material/apps: 更多": more}, position="top").run()

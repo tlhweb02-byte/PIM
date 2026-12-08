@@ -76,7 +76,7 @@
     // 菜单里的页面：对应的导航按钮高亮
     document.documentElement.toggleAttribute("data-create", /^\/(expand|dam|cutout|layers|upscale|compress)\/?$/.test(location.pathname));
     document.documentElement.toggleAttribute("data-check", /^\/(ai|claude|gpt|split)\/?$/i.test(location.pathname));
-    document.documentElement.toggleAttribute("data-figma", /^\/figma(-product)?\/?$/.test(location.pathname));
+    document.documentElement.toggleAttribute("data-figma", /^\/figma(-product|-table)?\/?$/.test(location.pathname));
   };
   const queue = () => {
     if (queued) return;

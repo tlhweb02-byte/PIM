@@ -117,6 +117,35 @@ setTimeout(() => {{
 ]
 
 
+# 浣客·表格转稿：粘贴一份虚构的运营排期表（会自动选用「运营线框提取」预设），再切到各页签
+TABLE_TSV = "\\n".join("\\t".join(r) for r in [
+    ["模块", "坑位", "名称", "图片链接", "到手价", "商品卖点"],
+    ["主推", "1", "男子速干透气跑步鞋", "https://img.example.com/a.jpg", "599", "轻便缓震"],
+    ["主推", "2", "女子休闲宽松卫衣", "https://img.example.com/b.jpg", "359", "保暖"],
+    ["新品", "3", "大童加绒保暖运动裤", "https://img.example.com/c.jpg", "199", ""],
+    ["新品", "4", "运动水壶 750ml", "https://img.example.com/d.jpg", "89", "经典"],
+    ["新品", "5", "女子羊毛衫", "https://img.example.com/e.jpg", "459", "速干透气"],
+    ["新品", "6", "男子复古板鞋", "https://img.example.com/f.jpg", "529", "百搭"],
+])
+TABLE_LOAD = f"""
+setTimeout(() => {{
+  const t = document.getElementById('paste'); t.value = "{TABLE_TSV}"; t.dispatchEvent(new Event('input'));
+}}, 200);
+"""
+TABLE_TAB = lambda tab, extra="": TABLE_LOAD + f"""
+setTimeout(() => {{ document.querySelector('nav button[data-tab={tab}]').click(); {extra} }}, 900);
+"""
+SHOTS += [
+    ("table-to-figma", "data", 720, TABLE_LOAD + "setTimeout(() => window.scrollTo(0, 0), 900);"),
+    ("table-to-figma", "rules", 720, TABLE_TAB("rules")),
+    ("table-to-figma", "output", 720, TABLE_TAB("output", """
+document.querySelector('.seg button[data-mode=fill]').click();
+window.postMessage({ pluginMessage: { type: 'selection', selection: { count: 1, name: '商品卡', kind: 'COMPONENT_SET',
+  bound: ['中文名称', '到手价', '商品图', '卖点'], variants: ['类型：上装模特 / 下装模特 / 静物 / 鞋子静物A（男子）', '模式：跑图'] } } }, '*');
+""")),
+]
+
+
 def _chrome():
     for name in ("chromium", "chromium-browser", "google-chrome"):
         if shutil.which(name):
@@ -132,7 +161,9 @@ def shoot(root: Path, scale=2):
         for slug, state, height, script in SHOTS:
             ui = (root / "figma_plugins" / slug / "ui.html").read_text(encoding="utf-8")
             ui = ui.replace("<html", '<html class="figma-dark"', 1).replace("</head>", f"<style>{theme}</style></head>", 1)
-            ui = ui.replace("</body>", f"<script>{script}</script></body>", 1)
+            # 在最后一个 </body> 前注入：内联的 SheetJS（浣客·表格转稿）代码里也有 "</body>" 字样
+            cut = ui.rindex("</body>")
+            ui = ui[:cut] + f"<script>{script}</script>" + ui[cut:]
             page, png = Path(tmp) / f"{slug}-{state}.html", Path(tmp) / f"{slug}-{state}.png"
             page.write_text(ui, encoding="utf-8")
             subprocess.run([_chrome(), "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",

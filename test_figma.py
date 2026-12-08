@@ -209,6 +209,22 @@ class PageAssetTests(unittest.TestCase):
                 self.assertTrue(all(r["visual"] in __import__("modules.figma_page", fromlist=["x"]).VISUALS for r in pg["rows"]))
 
 
+class TablePluginTests(unittest.TestCase):
+    """浣客·表格转稿（2026-12-07，由 /excel 改造）：不用登录、没有热更新、manifest 指向 dist/ 下的文件"""
+
+    def test_no_login_no_update(self):
+        p = mod_figma.PLUGINS["table-to-figma"]
+        self.assertNotIn("login", p)
+        self.assertNotIn("update_files", p)
+        self.assertNotIn("rako.im 账号", p["needs"])
+        self.assertNotIn(("登录账号", mod_figma.LOGIN), mod_figma._install(p))
+
+    def test_manifest_network_reason(self):
+        m = json.loads((mod_figma.PLUGINS_DIR / "table-to-figma" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((m["main"], m["ui"]), ("dist/code.js", "dist/ui.html"))
+        self.assertTrue(m["networkAccess"]["reasoning"])
+
+
 class LoginCopyTests(unittest.TestCase):
     def test_login_copy(self):
         # 图层搬家 v1.8.0 起、妙笔排图 v1.3.0 起要登录 rako.im 账号：安装步骤、安装说明.txt、常见问题、needs 都要写到
@@ -224,7 +240,7 @@ class LoginCopyTests(unittest.TestCase):
 
 class PageTests(unittest.TestCase):
     def test_pages_render_with_download(self):
-        for fn, slug in (("render_psd", "figma2psd"), ("render_product", "product-image")):
+        for fn, slug in (("render_psd", "figma2psd"), ("render_product", "product-image"), ("render_table", "table-to-figma")):
             with self.subTest(slug=slug):
                 app = AppTest.from_string(f"from modules.mod_figma import {fn}\n{fn}()").run(timeout=30)
                 self.assertEqual(len(app.exception), 0)

@@ -152,7 +152,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、AI 服务（悬停菜单，点按钮进 `/ai`：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测；原来单独有个「环境检测」菜单，2026-12-03 用户要求并进来、不要了）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`）、作品集 `/cv`（所有人可见）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、AI 服务（悬停菜单，点按钮进 `/ai`：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测；原来单独有个「环境检测」菜单，2026-12-03 用户要求并进来、不要了）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`）、作品集 `/cv`（所有人可见）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
@@ -175,7 +175,7 @@
 - 首页每屏的按钮（ui-ux-pro-max，2026-12-04，用户要求）：原来是「→ 打开」文字链接，改成高 44px 的胶囊按钮，文字写清去处（`mod_home.CTA`，按首页上的名字取，没写的显示「打开」）；前两屏实心、其余描边，样式在 `home.css`「每屏的按钮」一段。右侧章节圆点外观不变，`home.css` 用伪元素把点击区扩到 44px 宽并加焦点框，没有改 `particles.js`。增减章节时给 `CTA` 补一条。
 - **右侧章节圆点是一个共用的选中胶囊**（2026-12-04，用户按「界面连续性动画改造规范」要求，模式 g）：`particles.js` 的 `syncDots`。11 个圆点固定 6px、间距 10px，只用 `transform` 定位；选中位空出 16px，跟着滚动进度连续打开 / 合上，相邻圆点平移让位。胶囊（`nav` 的最后一个子元素，`aria-hidden`）只改 `translateY` + `scale`，两端各自追目标：顺着运动方向的一端快（速率 34/秒）、另一端慢（桌面 10/秒约 0.3 秒、手机 7/秒），途中拉长、最长时宽度约 85%，中途反向从当前帧接着走。被胶囊整个盖住的圆点不画（否则从圆角抗锯齿边上透出来），静止画面与原来「选中点变成 6×22」逐像素一致。不要改回给 `height` 做动画。「减少动态效果」时直接落到最近一屏、不拉伸。当前圆点带 `aria-current`。
 - 首页左右两个「AI」联动（用户要求）：左边标题的「AI」先是黑色，右边粒子「AI」分出粒子流飞过去，从右往左点亮，之后留少量细流，滚到第二屏归零、回来重播。`particles.js` 的 `link()` 在第一屏容器上写 `--ai-charge` / `--ai-pulse`，`home.css` 据此显示；默认值 0 就是黑色，去掉脚本里的赋值左边会一直黑。开了「减少动态效果」时直接彩色、不飞粒子。
-- **Figma 插件**（`modules/mod_figma.py` + `assets/figma.css`）：导航里是下拉菜单（用户要求，排在浣客生图后面；原来在智能扩图后面，智能扩图已收进浣客生图菜单），两个插件各一页介绍和下载，不需要登录。都是用户自己做的插件。
+- **Figma 插件**（`modules/mod_figma.py` + `assets/figma.css`）：导航里是下拉菜单（用户要求，排在浣客生图后面；原来在智能扩图后面，智能扩图已收进浣客生图菜单），三个插件各一页介绍和下载，不需要登录。都是用户自己做的插件。
   - `/figma` 浣客·图层搬家（原 Figma2PSD-Pro，画板导出分层 PSD），GitHub **公开**仓库 `tlhweb02-byte/FigmaPSD`；`/figma-product` 浣客·妙笔排图（原 商品图片生成器 / Product Image Generator，从 Google 表格填 Figma 商品卡），GitHub **私有**仓库 `tlhweb02-byte/ProductImageGenerator-order-fixed`，页面上不放源码链接。
   - 菜单与「浣客生图」同一套（但没有自己的页面，点按钮保持展开）：`app.py` 的分组 `:material/extension: Figma 插件`，`nav.js` 的 `ICONS` 靠图标 `extension` 认按钮、`data-figma` 高亮，`motion.css` 用 order 12 排位。改网址要同步 `nav.js`。
   - 插件文件在 `figma_plugins/<插件>/`（各仓库里已构建好的产物），版本和来源提交记在 `SOURCE.json`；各插件的文案、文件清单都在 `mod_figma.PLUGINS`。下载时在内存里打成 ZIP（插件名文件夹 + 安装说明），按文件修改时间缓存。不要在服务器上构建插件。
@@ -190,6 +190,11 @@
   - 插件界面截图在 `assets/figma/*.webp`，由 `tools/figma_plugin_shots.py` 用无头 Chromium 打开插件自己的 ui.html、喂虚构示例数据、按 Figma 深色主题拍下（服务器上没有 Chromium，在本机拍好再传）；插件界面改版后重拍。截图以 data URI 写进一段样式，同一张图页面里用多次只传一份。示意图（PS 图层面板、表格、商品卡等）是 HTML/CSS 画的。**PS 图层面板按 Photoshop 真实界面画（用户要求，2026-12-03）**：`figma_page._ps_layers()`，页签「PS 里的效果」和「图层结构」对比图共用；有图层 / 通道 / 路径页签、类型筛选、混合模式与不透明度、锁定与填充、眼睛列、组的展开三角和文件夹、文字图层 T 缩略图、像素图层缩略图、底部按钮栏，配色是 PS 深灰主题（`--fg-ps-*`，不随网站深浅变化）。对比图里的面板是紧凑版，窄屏两块上下排列。
   - 本页专用颜色在 `figma.css` 顶部浅色 / 深色两段变量里，规则里不写死颜色；图标用 Streamlit 自带的 Material Symbols Rounded 字体（`fg-ms`，写图标名）。
   - 测试：`test_figma`（离线；`SyncTests` 用内存里伪造的仓库包跑同步脚本，覆盖清空界面、`app.js` 核对和密钥拒绝）。
+  - **`/figma-table` 浣客·表格转稿**（2026-12-07 用户要求：把 `/excel` 表格转化做成通用、可自定义规则的 Figma 插件），GitHub **公开**仓库 `tlhweb02-byte/TableToFigma`（Release 里也有压缩包），`PLUGINS["table-to-figma"]`。插件**不需要登录、没有热更新**（没有 `login` / `update_files`，`test_figma` 会核对）；以后要加登录 / 热更新，照搬妙笔排图的做法并先问用户。
+    - 插件仓库用 `npm run build`（esbuild）构建，`dist/` 随源码提交，网站照常 `tools/sync_figma_plugins.py table-to-figma` 同步（公开仓库不用令牌）。版本号在插件仓库 `package.json` 和 `src/core.js` 的 `VERSION`，构建时核对并写进 `dist/ui.html`。界面内联了 SheetJS（读写 Excel），所以 `ui.html` 约 540KB，且代码里有 `</body>` 字样：`figma_plugin_shots.py` 已改成在**最后一个** `</body>` 前注入脚本，别改回 `replace(..., 1)`。
+    - 内置预设「运营线框提取（同 rako.im 表格转化）」是 `mod_07_excel.py` 的 `process_excel` / `simplify_title` / `get_component_example` 的 JS 移植（插件仓库 `src/rako.js`），插件仓库 `test/fixtures/` 是用网站原版函数生成的对照样例，`npm test` 逐格核对。**改 `/excel` 的规则时要同步改插件**（重新生成样例、发新版本）；唯一有意的差别：插件默认跳过整行为空的行。
+    - `/excel` 页顶部第二行说明链接到 `/figma-table`（`test_excel_titles` 要求第一行 caption 只有版本号）。
+    - 介绍页示意图是 `figma_page._vis_rules` / `_vis_table` / `_canvas_table`，颜色变量 `--fg-hl-*`、`--fg-flag-*`、`--fg-table-head*` 在 `figma.css` 顶部两段；三个插件时页尾标题自动变成「浣客的其他插件」，卡片两列。
 - `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，有自己的深浅切换（见下）。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（模板在 `deploy/nginx-pim-cv.conf`，改模板后要拷过去再 `nginx -t` + reload）。
   - **访问口令**（2026-12-07 用户要求，做法借鉴 `/vpn`，`modules/cv_gate.py`）：口令在 `secrets.toml` 的 `[cv] password`（现为用户定的 666666），改了即时生效、不用重启；清空则对所有人公开（加口令前的状态）。**只有 `longhui` 账号登录后免口令**（用户选的，其他注册用户也要输；`cv_gate.OWNER` 与 `mod_pc.OWNER` 相同，测试会核对）。
     - 因为 `/cv` 不经过 Streamlit，口令门在 nginx：`/cv` 和 `/cv/` 下**每个文件**都先 `auth_request` 内部子请求 `/_cv/check` → pim-api（`plugin_api.py`）204 放行 / 401 转口令页（named location `@cv_gate`，同样由 pim-api 返回 HTML）；表单 `POST /cv/unlock` 输对后 303 跳回原网址（只允许 `/cv` 下的路径）。pim-api 停了时 auth_request 返回 500，不会放行。改 `cv_gate.py` / `plugin_api.py` 后 `systemctl restart pim-api`，不用重启 pim。

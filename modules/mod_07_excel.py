@@ -388,6 +388,8 @@ def process_excel(uploaded_file):
 def render_ui():
     st.title("表格转化", anchor=False)
     st.caption(f"v{MODULE_VERSION}")
+    # 2026-12-07：同样的整理规则做成了可自定义的 Figma 插件（/figma-table）
+    st.caption("想在 Figma 里直接用、或自己定整理规则：[浣客·表格转稿 Figma 插件](/figma-table)")
     banner = trial.Banner("excel")
 
     uploaded_file = st.file_uploader(

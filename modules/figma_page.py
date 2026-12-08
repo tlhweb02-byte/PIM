@@ -2,7 +2,7 @@
 
 从上到下：首屏（大标题里的关键词套 Figma 选框、下载 + 安装步骤两个按钮）→ 渐变横幅（痛点）→ 左右交替的功能行 →
 深色窗口里的插件真实界面截图，下方页签切换（纯 CSS 单选框，不用脚本）→ 准备工作 → 适用场景 →
-数字 → 更多能力图标墙 → 安装 → 常见问题 → 收尾下载 → 另一款插件。
+数字 → 更多能力图标墙 → 安装 → 常见问题 → 收尾下载 → 其他插件。
 文案在 mod_figma.PLUGINS[...]["page"]；截图是 assets/figma/*.webp（tools/figma_plugin_shots.py 拍的），
 以 data URI 写进一段样式里，同一张图在页面里用多次也只传一份。样式在 assets/figma.css。
 """
@@ -160,8 +160,44 @@ def _vis_variant():
             '</div>')
 
 
-VISUALS = {"text": _vis_text, "tree": _vis_tree, "files": _vis_files, "sheet": _vis_sheet, "wall": _vis_wall, "variant": _vis_variant}
-CANVAS = {"artboards": _canvas_artboards, "cards": _canvas_cards}
+def _table_html(head, rows, hl=(), flag=None):
+    """示意表格：hl 是要高亮的列（新增列），flag 是 (行, 列) 标红的单元格"""
+    th = "".join(f'<th{" class=fg-hl" if i in hl else ""}>{_esc(h)}</th>' for i, h in enumerate(head))
+    trs = "".join("<tr>" + "".join(
+        f'<td class="{"fg-hl" if i in hl else ""}{" fg-flag" if flag == (r, i) else ""}">{_esc(c)}</td>' for i, c in enumerate(row)) + "</tr>"
+        for r, row in enumerate(rows))
+    return f"<table><tr>{th}</tr>{trs}</table>"
+
+
+# 浣客·表格转稿（table-to-figma）的示意：整理规则、Figma 表格
+TABLE_HEAD = ["名称", "中文名称", "到手价", "卖点"]
+TABLE_ROWS = [("男子速干透气跑步鞋", "男子透气跑步鞋", "599", "轻便缓震"), ("女子休闲宽松卫衣", "女子宽松卫衣", "359", "保暖"),
+              ("大童加绒运动裤", "大童保暖长裤", "199", "加绒"), ("运动水壶 750ml", "男子运动服装", "89", "经典")]
+
+
+def _vis_rules():
+    raw = [("12月首页排期", "", "", ""), ("模块", "名称", "产品图", "商品卖点"), ("主推", "男子速干透气跑步鞋", "a.jpg", "轻便缓震"),
+           ("热门分类导航", "", "", "")]
+    raw_t = _table_html(["A", "B", "C", "D"], raw)
+    tidy = _table_html(["名称", "中文名称", "商品图", "卖点"], [("男子速干透气跑步鞋", "男子透气跑步鞋", "a.jpg", "轻便缓震")], hl=(1,))
+    return (f'<div class="fg-vis fg-vis-sheet fg-vis-rules"><div class="fg-sheet fg-sheet-plain fg-sheet-raw"><div class="fg-sheet-bar">{_icon("table")} 原始表格</div>{raw_t}</div>'
+            f'<div class="fg-arrow">{_icon("arrow_forward")}</div>'
+            f'<div class="fg-sheet fg-sheet-plain"><div class="fg-sheet-bar">{_icon("tune")} 按规则整理</div>{tidy}</div></div>')
+
+
+def _vis_table():
+    return (f'<div class="fg-vis fg-vis-sheet"><div class="fg-sheet fg-sheet-plain fg-figtable">'
+            f'<div class="fg-sheet-bar">{_icon("grid_on")} 表格 · 12月首页排期</div>{_table_html(TABLE_HEAD, TABLE_ROWS, flag=(3, 1))}</div></div>')
+
+
+def _canvas_table():
+    return (f'<div class="fg-sheet fg-sheet-plain fg-figtable fg-canvas-table">'
+            f'{_table_html(TABLE_HEAD, TABLE_ROWS, flag=(3, 1))}</div>')
+
+
+VISUALS = {"text": _vis_text, "tree": _vis_tree, "files": _vis_files, "sheet": _vis_sheet, "wall": _vis_wall, "variant": _vis_variant,
+           "rules": _vis_rules, "table": _vis_table}
+CANVAS = {"artboards": _canvas_artboards, "cards": _canvas_cards, "table": _canvas_table}
 
 
 # ---------- 各段 ----------
@@ -245,7 +281,7 @@ def _other(slug, plugins):
         cards.append(f'<a class="fg-other" href="/{o["url"]}" target="_self"><div class="fg-other-h"><div><b>{_esc(o["nav"])}</b>'
                      f'<p>{_esc(pg["short"])}</p></div><span>前往了解</span></div>'
                      f'<div class="fg-other-img"><div class="fg-shot fg-shot-{s}-{pg["tabs"][0][0]}" role="img" aria-label="{_esc(o["nav"])} 界面"></div></div></a>')
-    return _h2("浣客的另一款插件") + f'<div class="fg-others">{"".join(cards)}</div>'
+    return _h2("浣客的另一款插件" if len(cards) == 1 else "浣客的其他插件") + f'<div class="fg-others">{"".join(cards)}</div>'
 
 
 def render(slug, plugins, info, zip_name, zip_data, install_steps):
