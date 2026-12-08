@@ -210,14 +210,14 @@ class PageAssetTests(unittest.TestCase):
 
 
 class TablePluginTests(unittest.TestCase):
-    """浣客·表格转稿（2026-12-07，由 /excel 改造）：不用登录、没有热更新、manifest 指向 dist/ 下的文件"""
+    """浣客·表格转稿（2026-12-07，由 /excel 改造）：v1.1.0 起要登录、可热更新（2026-12-08），manifest 指向 dist/ 下的文件"""
 
-    def test_no_login_no_update(self):
+    def test_login_and_update(self):
         p = mod_figma.PLUGINS["table-to-figma"]
-        self.assertNotIn("login", p)
-        self.assertNotIn("update_files", p)
-        self.assertNotIn("rako.im 账号", p["needs"])
-        self.assertNotIn(("登录账号", mod_figma.LOGIN), mod_figma._install(p))
+        self.assertEqual(p["login"], mod_figma.LOGIN)
+        self.assertEqual(p["update_files"], [("app.js", "dist/app.js")])
+        self.assertIn("rako.im 账号", p["needs"])
+        self.assertFalse(any("不需要登录" in a for _, a in p["faq"]))
 
     def test_manifest_network_reason(self):
         m = json.loads((mod_figma.PLUGINS_DIR / "table-to-figma" / "manifest.json").read_text(encoding="utf-8"))
@@ -227,8 +227,8 @@ class TablePluginTests(unittest.TestCase):
 
 class LoginCopyTests(unittest.TestCase):
     def test_login_copy(self):
-        # 图层搬家 v1.8.0 起、妙笔排图 v1.3.0 起要登录 rako.im 账号：安装步骤、安装说明.txt、常见问题、needs 都要写到
-        for slug, since in (("figma2psd", "v1.8.0"), ("product-image", "v1.3.0")):
+        # 图层搬家 v1.8.0 起、妙笔排图 v1.3.0 起、表格转稿 v1.1.0 起要登录 rako.im 账号：安装步骤、安装说明.txt、常见问题、needs 都要写到
+        for slug, since in (("figma2psd", "v1.8.0"), ("product-image", "v1.3.0"), ("table-to-figma", "v1.1.0")):
             with self.subTest(slug=slug):
                 p = mod_figma.PLUGINS[slug]
                 self.assertIn("rako.im", p["login"])
