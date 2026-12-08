@@ -60,7 +60,7 @@
 
 ## Figma 插件账号接口（`plugin_api.py`，2026-12-07 用户要求）
 
-- 让 rako.im 的注册用户在 Figma 插件（浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起）里直接登录：插件打开后先登录，登录后才能用。账号与网站**同一套**（直接调用 `modules/auth.py` 的 `login` / `register` / `create_session` / `user_from_token` / `delete_session`，读写同一个 `data/users.db`），插件里也能凭邀请码注册。
+- 让 rako.im 的注册用户在 Figma 插件（浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起、浣客·表格转稿 v1.1.0 起）里直接登录：插件打开后先登录，登录后才能用。账号与网站**同一套**（直接调用 `modules/auth.py` 的 `login` / `register` / `create_session` / `user_from_token` / `delete_session`，读写同一个 `data/users.db`），插件里也能凭邀请码注册。
 - Streamlit 提供不了普通 HTTP 接口，所以是**单独的小服务**：只用标准库（`http.server`），不加依赖；systemd `pim-api.service` → `.venv/bin/python plugin_api.py`，以 `tlhweb` 用户运行、只监听 `127.0.0.1:8502`；nginx 把 `https://rako.im/api/plugin/` 反代过去。两份配置的模板在 `deploy/`（`pim-api.service`、`nginx-pim-api.conf`，后者放 `/etc/nginx/snippets/pim-api.conf` 并在 443 块 include）。与 pim 是两个进程，互不影响：改 `plugin_api.py` 或 `modules/auth.py` 后要 `systemctl restart pim-api`（不会断开网站上的人）。
 - 接口：`POST /login`、`POST /register`、`GET /me`、`POST /logout`、`GET /health`，请求和返回都是 JSON，出错返回 `{error: 中文提示}`（与网站表单的提示相同）。
 - 插件界面在 Figma 的 iframe 里（Origin 是 `null`），带不了 Cookie，所以用 `Authorization: Bearer <令牌>`，CORS 只能放开 `*`（不用 Cookie，别的网站借用不了登录状态）。令牌就是网站 `sessions` 表里的会话（只存 SHA-256 摘要），30 天有效；在网站上改密码会让插件里的登录一起失效。
@@ -73,6 +73,7 @@
   - `app.js` 由同步脚本按 `mod_figma.PLUGINS[...]["update_files"]` 同步，只供热更新、不打进压缩包（`code.js` 里已内置同一份），同步时会核对它确实包含在 `code.js` 里；同步老版本（没有 `app.js`）时会删掉旧的 `app.js`。
   - v1.8.0 及更早的插件没有启动器，要手动下载安装一次 v1.9.0，之后才能自动更新。
   - **浣客·妙笔排图 v1.3.0 起同样支持热更新**（2026-12-07 用户要求，照搬图层搬家的启动器、`upd:` 协议和登录，`LOADER_VERSION` 同为 1）：`GET /api/plugin/update/product-image`，`UPDATE_FILES` 里是 `app.js`、`ui.html`。下发的 `ui.html` 就是 `figma_plugins/product-image/ui.html`，同步时已用 `scrub()` 清空表格 ID 和 API Key（`test_plugin_api` 核对），所以热更新后插件里这两项是空的；`app.js` 不经过 `scrub()`（要和 `code.js` 里内置的一致），同步脚本发现里面有 Google API Key 就拒绝同步。v1.2.2 及更早没有启动器，要手动下载安装一次 v1.3.0。
+  - **浣客·表格转稿 v1.1.0 起同样支持热更新和登录**（2026-12-08 用户要求，照搬妙笔排图，`LOADER_VERSION` 同为 1）：`GET /api/plugin/update/table-to-figma`，`UPDATE_FILES` 里是 `app.js`、`ui.html`；界面没有预填内容，不经过 `scrub()`。v1.0.0 没有启动器，要手动下载安装一次 v1.1.0。
 - 测试：`test_plugin_api`（离线，本机随机端口起真实服务，账号库、插件目录换成临时文件）。
 
 ## 素材生成（宝尊 DAM，`modules/baozun_dam/`）
@@ -190,7 +191,8 @@
   - 插件界面截图在 `assets/figma/*.webp`，由 `tools/figma_plugin_shots.py` 用无头 Chromium 打开插件自己的 ui.html、喂虚构示例数据、按 Figma 深色主题拍下（服务器上没有 Chromium，在本机拍好再传）；插件界面改版后重拍。截图以 data URI 写进一段样式，同一张图页面里用多次只传一份。示意图（PS 图层面板、表格、商品卡等）是 HTML/CSS 画的。**PS 图层面板按 Photoshop 真实界面画（用户要求，2026-12-03）**：`figma_page._ps_layers()`，页签「PS 里的效果」和「图层结构」对比图共用；有图层 / 通道 / 路径页签、类型筛选、混合模式与不透明度、锁定与填充、眼睛列、组的展开三角和文件夹、文字图层 T 缩略图、像素图层缩略图、底部按钮栏，配色是 PS 深灰主题（`--fg-ps-*`，不随网站深浅变化）。对比图里的面板是紧凑版，窄屏两块上下排列。
   - 本页专用颜色在 `figma.css` 顶部浅色 / 深色两段变量里，规则里不写死颜色；图标用 Streamlit 自带的 Material Symbols Rounded 字体（`fg-ms`，写图标名）。
   - 测试：`test_figma`（离线；`SyncTests` 用内存里伪造的仓库包跑同步脚本，覆盖清空界面、`app.js` 核对和密钥拒绝）。
-  - **`/figma-table` 浣客·表格转稿**（2026-12-07 用户要求：把 `/excel` 表格转化做成通用、可自定义规则的 Figma 插件），GitHub **公开**仓库 `tlhweb02-byte/TableToFigma`（Release 里也有压缩包），`PLUGINS["table-to-figma"]`。插件**不需要登录、没有热更新**（没有 `login` / `update_files`，`test_figma` 会核对）；以后要加登录 / 热更新，照搬妙笔排图的做法并先问用户。
+  - **`/figma-table` 浣客·表格转稿**（2026-12-07 用户要求：把 `/excel` 表格转化做成通用、可自定义规则的 Figma 插件），GitHub **公开**仓库 `tlhweb02-byte/TableToFigma`（Release 里也有压缩包），`PLUGINS["table-to-figma"]`。v1.0.0 不需要登录、没有热更新；**v1.1.0 起（2026-12-08 用户要求）界面与另外两款统一，照搬妙笔排图的 rako.im 账号登录和热更新**：`login` 用 `mod_figma.LOGIN`，常见问题前两条 `_login_faq("v1.1.0", …)`，`update_files` 是 `("app.js", "dist/app.js")`，`test_figma` 核对。
+    - 截图脚本给表格转稿注入了虚构的登录状态（先让 `fetch` 失败，插件按离线处理、用本机记住的登录），并关掉过渡动画（无头 Chromium 下页签下划线会停在半路）。
     - 插件仓库用 `npm run build`（esbuild）构建，`dist/` 随源码提交，网站照常 `tools/sync_figma_plugins.py table-to-figma` 同步（公开仓库不用令牌）。版本号在插件仓库 `package.json` 和 `src/core.js` 的 `VERSION`，构建时核对并写进 `dist/ui.html`。界面内联了 SheetJS（读写 Excel），所以 `ui.html` 约 540KB，且代码里有 `</body>` 字样：`figma_plugin_shots.py` 已改成在**最后一个** `</body>` 前注入脚本，别改回 `replace(..., 1)`。
     - 内置预设「运营线框提取（同 rako.im 表格转化）」是 `mod_07_excel.py` 的 `process_excel` / `simplify_title` / `get_component_example` 的 JS 移植（插件仓库 `src/rako.js`），插件仓库 `test/fixtures/` 是用网站原版函数生成的对照样例，`npm test` 逐格核对。**改 `/excel` 的规则时要同步改插件**（重新生成样例、发新版本）；唯一有意的差别：插件默认跳过整行为空的行。
     - `/excel` 页顶部第二行说明链接到 `/figma-table`（`test_excel_titles` 要求第一行 caption 只有版本号）。

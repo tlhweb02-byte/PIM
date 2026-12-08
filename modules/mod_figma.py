@@ -1,9 +1,9 @@
 """Figma 插件页：导航「Figma 插件」下拉菜单里的三个插件，各一页介绍和下载，不需要登录。
-（页面和下载不用登录；浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起插件本身要登录 rako.im 账号，文案见 PLUGINS 的 login。）
+（页面和下载不用登录；浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起、浣客·表格转稿 v1.1.0 起插件本身要登录 rako.im 账号，文案见 PLUGINS 的 login。）
 
 - /figma          浣客·图层搬家（原 Figma2PSD-Pro，Figma 画板导出分层 PSD），GitHub 公开仓库 tlhweb02-byte/FigmaPSD
 - /figma-product  浣客·妙笔排图（原 商品图片生成器，Google 表格填商品卡），GitHub 私有仓库 tlhweb02-byte/ProductImageGenerator-order-fixed
-- /figma-table    浣客·表格转稿（由 /excel 表格转化改造的通用表格 → Figma 插件，不用登录），GitHub 公开仓库 tlhweb02-byte/TableToFigma
+- /figma-table    浣客·表格转稿（由 /excel 表格转化改造的通用表格 → Figma 插件，v1.1.0 起要登录、可热更新），GitHub 公开仓库 tlhweb02-byte/TableToFigma
 
 插件文件放在 figma_plugins/<插件>/，是各仓库里构建好的产物，用 tools/sync_figma_plugins.py 更新；
 版本和来源提交记在 SOURCE.json。下载时在内存里打成 ZIP（解压后是一个文件夹，Figma 桌面版导入其中的 manifest.json）。
@@ -189,7 +189,8 @@ PLUGINS = {
         },
         "readme_extra": "使用前请准备好 Google 表格（设为知道链接的任何人可查看），在插件里粘贴表格链接即可读取；API Key 可选，详见网页说明。",
     },
-    # 2026-12-07 用户要求：把 /excel 表格转化做成通用、可自定义规则的 Figma 插件（不需要登录，没有热更新）
+    # 2026-12-07 用户要求：把 /excel 表格转化做成通用、可自定义规则的 Figma 插件。
+    # 2026-12-08 用户要求：v1.1.0 起界面与另外两款统一，照搬妙笔排图的 rako.im 账号登录和热更新
     "table-to-figma": {
         "url": "figma-table",
         "nav": "浣客·表格转稿",
@@ -198,10 +199,13 @@ PLUGINS = {
         "public": True,
         "version_in": "dist/ui.html",
         "lead": "<b>浣客·表格转稿</b>：把 Excel / CSV / Google 表格按自己定的规则整理好，一键生成 Figma 表格，或批量填进商品卡等设计模板。",
-        "needs": "需要 Figma 桌面版",
+        "needs": "需要 Figma 桌面版和 rako.im 账号",
+        "login": LOGIN,
         "files": [("manifest.json", "manifest.json"), ("code.js", "dist/code.js"), ("ui.html", "dist/ui.html"),
                   ("CHANGELOG.md", "更新日志.md")],
         "repo_files": ["manifest.json", "dist/code.js", "dist/ui.html", "CHANGELOG.md"],
+        # 热更新下发的主线程代码（v1.1.0 起，与妙笔排图相同）：插件构建输出在 dist/，只同步、不打进压缩包
+        "update_files": [("app.js", "dist/app.js")],
         "prepare": [
             ("一份表格", "Excel（.xlsx / .xls）、CSV，或设为「知道链接的任何人可查看」的 Google 表格；也可以直接从表格里复制一块区域粘贴进插件。"),
             ("整理规则", "表头在哪一行、要哪些列、改什么列名、要算出哪些新列。本站「表格转化」的运营线框规则已内置成预设，其他表格从「通用」预设改起，存成自己的预设。"),
@@ -209,11 +213,12 @@ PLUGINS = {
         ],
         "use": "菜单 → Plugins → Development → 浣客·表格转稿，在「① 数据」读入表格，「② 规则」调整整理方式并看预览，「③ 输出」选生成表格、填充模板或导出 Excel，点下方按钮（Ctrl / ⌘ + Enter）。",
         "faq": [
+            *_login_faq("v1.1.0", "整理表格和生成"),
             ("和本站「表格转化」是什么关系？",
              "插件由「表格转化」改造而来：选内置预设「运营线框提取」，读同一份运营表得到的中文名称、组件示例和列顺序与网页一致（标红的品类未识别也一样）。"
              "区别是插件不只认这一种表：表头位置、列名、新增列的规则都能自己改，整理好的结果可以直接生成到 Figma。"),
-            ("插件需要登录吗？表格会上传吗？",
-             "不需要登录。表格在插件里本地读取和整理，不经过本站；只有读 Google 表格链接、下载表格里的图片地址时，会直接访问对应的网址。"),
+            ("表格会上传吗？",
+             "不会。登录只核对账号，表格在插件里本地读取和整理，不经过本站；只有读 Google 表格链接、下载表格里的图片地址时，会直接访问对应的网址。"),
             ("提示「未在表格中找到包含…的单元格」？",
              "当前预设按关键词找表头，这张表里没有这个词。到「② 规则 › 表头和范围」改成「第一个非空行」或「指定行号」，或者把关键词换成这张表表头里有的词。"),
             ("「新增列」的规则怎么写？",
@@ -260,7 +265,7 @@ PLUGINS = {
                 ("image", "WebP 自动转换"), ("contrast", "跟随深浅主题"), ("lock", "本地处理不上传")]},
             "cta": "把时间留给设计本身",
         },
-        "readme_extra": "插件不需要登录，表格只在本机处理。源码和更新：https://github.com/tlhweb02-byte/TableToFigma",
+        "readme_extra": "表格只在本机处理，登录只核对账号。v1.1.0 起有新版本时插件会自动更新。源码：https://github.com/tlhweb02-byte/TableToFigma",
     },
 }
 

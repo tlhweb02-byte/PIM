@@ -117,7 +117,8 @@ setTimeout(() => {{
 ]
 
 
-# 浣客·表格转稿：粘贴一份虚构的运营排期表（会自动选用「运营线框提取」预设），再切到各页签
+# 浣客·表格转稿：粘贴一份虚构的运营排期表（会自动选用「运营线框提取」预设），再切到各页签。
+# v1.1.0 起要先登录：断开 rako.im（核对令牌失败时插件按离线处理，用本机记住的登录），再发一份虚构的登录状态
 TABLE_TSV = "\\n".join("\\t".join(r) for r in [
     ["模块", "坑位", "名称", "图片链接", "到手价", "商品卖点"],
     ["主推", "1", "男子速干透气跑步鞋", "https://img.example.com/a.jpg", "599", "轻便缓震"],
@@ -128,15 +129,17 @@ TABLE_TSV = "\\n".join("\\t".join(r) for r in [
     ["新品", "6", "男子复古板鞋", "https://img.example.com/f.jpg", "529", "百搭"],
 ])
 TABLE_LOAD = f"""
+window.fetch = () => Promise.reject(new Error('offline'));
+window.postMessage({{ pluginMessage: {{ type: 'acct:state', account: {{ token: 'x', user: {{ id: 1, username: '设计师' }} }} }} }}, '*');
 setTimeout(() => {{
   const t = document.getElementById('paste'); t.value = "{TABLE_TSV}"; t.dispatchEvent(new Event('input'));
 }}, 200);
 """
 TABLE_TAB = lambda tab, extra="": TABLE_LOAD + f"""
-setTimeout(() => {{ document.querySelector('nav button[data-tab={tab}]').click(); {extra} }}, 900);
+setTimeout(() => {{ document.querySelector('.tabs button[data-tab={tab}]').click(); {extra} }}, 900);
 """
 SHOTS += [
-    ("table-to-figma", "data", 720, TABLE_LOAD + "setTimeout(() => window.scrollTo(0, 0), 900);"),
+    ("table-to-figma", "data", 720, TABLE_LOAD + "setTimeout(() => document.querySelector('main').scrollTo(0, 0), 900);"),
     ("table-to-figma", "rules", 720, TABLE_TAB("rules")),
     ("table-to-figma", "output", 720, TABLE_TAB("output", """
 document.querySelector('.seg button[data-mode=fill]').click();
@@ -157,6 +160,8 @@ def shoot(root: Path, scale=2):
     out = root / "assets" / "figma"
     out.mkdir(parents=True, exist_ok=True)
     theme = ":root{" + "".join(f"--figma-color-{k}:{v};" for k, v in FIGMA_DARK.items()) + "}html,body{overflow:hidden}"
+    # 无头 Chromium 的虚拟时间下过渡动画可能停在半路（表格转稿的页签下划线），截图时关掉
+    theme += "*,*::before,*::after{transition:none!important}"
     with tempfile.TemporaryDirectory() as tmp:
         for slug, state, height, script in SHOTS:
             ui = (root / "figma_plugins" / slug / "ui.html").read_text(encoding="utf-8")

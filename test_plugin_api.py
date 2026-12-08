@@ -162,8 +162,8 @@ class PluginApiTests(ServerTestCase):
 class UpdateTests(ServerTestCase):
   """热更新：版本信息和文件下发（插件目录换成临时文件夹）"""
 
-  # 两款插件都支持热更新（浣客·图层搬家 v1.9.0 起、浣客·妙笔排图 v1.3.0 起）
-  VERSIONS = {"figma2psd": "1.9.1", "product-image": "1.3.1"}
+  # 三款插件都支持热更新（浣客·图层搬家 v1.9.0 起、浣客·妙笔排图 v1.3.0 起、浣客·表格转稿 v1.1.0 起）
+  VERSIONS = {"figma2psd": "1.9.1", "product-image": "1.3.1", "table-to-figma": "1.1.0"}
 
   def setUp(self):
     self.tmp = tempfile.TemporaryDirectory()

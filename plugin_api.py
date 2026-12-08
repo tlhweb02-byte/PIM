@@ -54,7 +54,8 @@ _hits_lock = threading.Lock()
 
 PLUGINS_DIR = Path(__file__).resolve().parent / "figma_plugins"
 # 支持热更新的插件及下发的文件（浣客·图层搬家 v1.9.0 起、浣客·妙笔排图 v1.3.0 起）
-UPDATE_FILES = {"figma2psd": ("app.js", "ui.html"), "product-image": ("app.js", "ui.html")}
+UPDATE_FILES = {"figma2psd": ("app.js", "ui.html"), "product-image": ("app.js", "ui.html"),
+                "table-to-figma": ("app.js", "ui.html")}
 _files = {}  # 路径 -> (mtime_ns, 大小, 内容, sha256)，文件变了自动换
 _files_lock = threading.Lock()
 
