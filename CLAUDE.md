@@ -8,7 +8,7 @@
 
 - 服务器：香港 VPS（RAKsmart），Ubuntu 22.04，2 核、1.9G 内存。SSH 端口 27508，用户 `root`。
 - 代码目录：`/opt/pim`，属主 `tlhweb`。服务以 `tlhweb` 用户运行，git 命令也要用这个用户：`sudo -u tlhweb git ...`。
-- 服务：systemd `pim.service` → `streamlit run app.py`，只监听 `127.0.0.1:8501`；nginx 反向代理到它，已配 HTTPS（见下文「HTTPS / 证书」一节）。
+- 服务：systemd `pim.service` → `python serve.py`（先起智能扩图对外接口，再 `streamlit run app.py`，见「智能扩图对外接口」），只监听 `127.0.0.1:8501`；nginx 反向代理到它，已配 HTTPS（见下文「HTTPS / 证书」一节）。
 - Python 虚拟环境：`/opt/pim/.venv`。
 
 ## 改代码的规矩
@@ -17,7 +17,7 @@
 2. **改之前备份**，命名为 `原文件名.bak-简短说明`（例如 `dam_api.py.bak-net`）。`.gitignore` 已经忽略 `*.bak-*`。
 3. **改完跑测试**，全部通过才算完成：
    ```bash
-   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api test_cv_gate
+   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api test_cv_gate test_expand_api
    ```
    `test_pages`、`test_expand` 等会连真实接口，比较慢，按需运行。
 4. **改完要手动重启**才会生效：`systemctl restart pim`。
@@ -120,6 +120,16 @@
 - 结果图是临时签名地址，会过期；可到 DAM 智能扩图的历史记录找回。
 - **扩展范围在预览图上直接拖**（用户要求，2026-12-03，原来「四边」是四个滑块）：`modules/baozun_expand/stage.py` + `assets/expand_stage.js` / `.css`，Streamlit 自带的 `st.components.v2` 内联组件，不用另装依赖。拖虚线框的边 / 角改扩展比例，拖原图在画布里挪位置（靠近居中、靠边会吸附），Shift 两侧对称，双击手柄归零，手柄可用键盘方向键微调。拖动中缩放比例固定，松手才发回整数百分比；回调写 `exp_edge_*` 并把「目标比例」切到「四边」，所以预设比例、自定义尺寸也能接着拖。「四边」模式右侧只剩数值和「归零」按钮，不要再加回滑块。单边最多 100%（预设本来超过 100% 的那一边以当前值为上限）。组件按 `get_bidi_component_manager()` 缓存注册，换运行时（测试）会重新注册。
 - 测试：`test_outpaint`（离线）、`test_expand`。
+
+## 智能扩图对外接口（`modules/expand_api.py`，2026-12-09 用户要求：给 AI 调用）
+
+- `https://rako.im/api/expand/`：`GET /health`、`GET /options`（参数说明，给 AI 看）、`POST /jobs`（JSON 里 `image` 为 base64，或 multipart 的 `image` 文件）→ 202 和任务编号、`GET /jobs/<id>?wait=50`（长轮询，任务结束立刻返回）。参数与网站页面一致：`route` quick / tukeli / volcengine，`count` 1～4，扩展方式三选一（`ratio`+`expand`+`anchor` / `width`+`height` / `top` `bottom` `left` `right` 百分比），`prompt` 只对 DAM 线路。结果是平台临时签名地址。出错返回 `{error: 中文提示}`，报错过 `public()`，不出现「宝尊」。
+- **跑在网站进程里**（后台线程，只听 `127.0.0.1:8503`），不放 pim-api：要和网站共用同一个平台登录会话（`get_api()`）和 DAM 连接 / 保活，两个进程各自登录会各自触发邮箱验证码。出图流程直接复用页面的 `prepare_image` / `compute_canvas` / `outpaint` / `material.execute`，DAM 启动只发一次的规矩不变。代价：重启 pim 会丢掉进行中的接口任务（任务表只存内存，结束后保留 24 小时）。
+- Streamlit 只在有人打开网页时才运行 `app.py`，所以 `pim.service` 改由 `serve.py` 启动（drop-in `/etc/systemd/system/pim.service.d/expand-api.conf`，模板 `deploy/pim-expand-api.conf`）：先起接口再 `streamlit run app.py`。`app.py` 里的 `expand_api.start()` 是兜底，重复调用只起一次。不要删 `serve.py` 或改回直接 `streamlit run`，否则重启后接口要等第一个访客才可用。
+- nginx：`/etc/nginx/snippets/pim-expand-api.conf`（模板 `deploy/nginx-pim-expand-api.conf`，443 块 include，备份 `pim.bak-expandapi`），请求体上限 21m、读超时 90 秒。
+- 鉴权 `Authorization: Bearer <密钥>`：密钥属于网站账号，存 `data/users.db` 的 `api_keys` 表（只存 SHA-256，`rk_` 开头，不过期），`sudo -u tlhweb .venv/bin/python -m tools.api_keys create <用户名> [备注]` / `list` / `revoke <编号>`；也接受网站 / 插件登录令牌。用户 `longhui` 有一把「AI扩图」（#1）。只给注册用户，不走访客体验。
+- 限制（`expand_api.py` 顶部常量）：图片 15MB、6000 万像素；每人同时 2 个、全部同时 4 个、每人每天 100 个（只存内存）。平台需要邮箱验证码时任务失败并提示站长到网站智能扩图页输入。每次任务照常记 `usage.record("expand", …)`，使用者是账号名。日志只记方法、路径、状态码、IP，不记请求头（含密钥）。
+- 测试：`test_expand_api`（离线，假平台接口，本机随机端口起真实服务）。
 
 ## 一键抠图 / 图层拆分 / 高清放大（`modules/baozun_dam/tools.py`）
 

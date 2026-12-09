@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, users_sheet, site_footer
+from modules import auth, expand_api, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, users_sheet, site_footer
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 from modules.baozun_dam import tools as mod_dam_tools
@@ -13,6 +13,7 @@ st.html(Path(__file__).parent / "assets" / "motion.css")
 site_footer.style()  # 页脚样式放在页面最前面常驻：切换页面时不会被清掉，过期的旧页脚才能被隐藏（assets/footer.css）
 
 users_sheet.start()  # 后台把注册用户同步到 Google 表格；没配置表格 ID 时什么也不做
+expand_api.start(mod_baozun_expand.get_api, mod_baozun_dam.get_dam_api)  # 智能扩图对外接口 127.0.0.1:8503（给 AI 用，见 modules/expand_api.py）
 
 # 登录 / 退出时把令牌写进浏览器 Cookie
 auth.sync_cookie()
