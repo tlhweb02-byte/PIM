@@ -173,13 +173,16 @@ class ExcelTitleTests(unittest.TestCase):
         self.assertEqual(result['CN'].tolist(), ['男子三合一冲锋衣', '男子拒水马甲', '男子羽绒夹克',
                                                  '男子足球夹克', '男子长袖上衣', ''])
         self.assertEqual(result['科技卖点标签'].tolist(), ['全长拉链', '双向拉链', '全长拉链', '松紧抽绳', '导湿速干', ''])
-        self.assertEqual(result['组件示例'][0], 'Property 1=全长拉链')
+        # 素材图：大卡有场景图 → 场景图；其余按名称；名称为空（#N/A）且缺场景图 → 空、标红
+        self.assertEqual(result['素材图'].tolist(), ['模特_上装图', '模特_上装图', '场景图', '模特_上装图', '模特_上装图', ''])
+        self.assertEqual(result['组件示例'][0], '商品类型=模特_上装图')  # 小卡没有科技卖点标签
+        self.assertEqual(result['组件示例'][2], '商品类型=场景图, Property 1=全长拉链')
         self.assertEqual(result['组件示例'][5], '')
         self.assertEqual(result['到手价'].tolist(), [2999, 899, 1699, 1099, 299, 699])
         workbook = load_workbook(exported)
         self.assertEqual(workbook.sheetnames, ['首页线框', '最终视觉稿'])
         sheet = workbook['首页线框']
-        for column in ('CN', '科技卖点标签'):
+        for column in ('CN', '素材图', '科技卖点标签'):
             col = jordan.OUTPUT_COLUMNS.index(column) + 1
             self.assertEqual(sheet.cell(row=7, column=col).fill.fgColor.rgb, 'FFFFC7CE')  # #N/A 那行标红
             self.assertIsNone(sheet.cell(row=2, column=col).fill.patternType)
@@ -201,6 +204,28 @@ class ExcelTitleTests(unittest.TestCase):
         ]:
             with self.subTest(text=text, name=name):
                 self.assertEqual(identify_tech_tag(text, name), expected)
+
+    def test_jordan_material_types(self):
+        from modules.mod_07_excel_jordan import get_material_type
+        for name, title, scene, expected in [
+            ('男子羽绒夹克', '男子羽绒夹克', True, '场景图'),
+            ('男子羽绒夹克', '男子羽绒夹克', False, '模特_上装图'),
+            ('小飞人卫衣系列男子长裤', '男子经典长裤', False, '模特_下装图'),
+            ('女子网球裙', '女子经典半身裙', False, '模特_下装图'),
+            ('男子运动套装', '男子运动套装', False, '模特_全身图'),
+            ('AIR JORDAN 1 男子运动鞋', '男子经典运动鞋', False, '静物_男鞋_A图'),
+            ('女子篮球鞋', '女子经典篮球鞋', False, '静物_女鞋_A图'),
+            ('大童运动鞋', '大童经典运动鞋', False, '静物_大童鞋_A图'),
+            ('婴童运动鞋', '婴童经典运动鞋', False, '静物_婴童鞋_A图'),
+            ('JORDAN 棒球帽', '男子经典服装', False, '静物_配件'),
+            ('JORDAN 腰包', '男子经典服装', False, '静物_配件'),
+            ('男子 OVERSIZE 风加绒全长拉链开襟连帽衫', '男子加绒卫衣', False, '模特_上装图'),
+            ('男子面包服', '男子经典服装', False, '模特_上装图'),
+            ('男子 POLO 衫', '男子经典T恤', False, '模特_上装图'),
+            ('#N/A', '', False, ''),
+        ]:
+            with self.subTest(name=name, scene=scene):
+                self.assertEqual(get_material_type(name, title, scene), expected)
 
     def test_jordan_rejects_outlet_sheet(self):
         from modules import mod_07_excel_jordan as jordan

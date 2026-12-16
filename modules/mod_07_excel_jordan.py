@@ -5,7 +5,9 @@
 
 输出列名与 Figma 跑图模板的图层名一致（#产品图link、#CN、#到手价、#科技卖点标签），浣客·表格转稿插件按列名直接填：
 - CN：原中文名称按奥莱同一套规则简化成 6～8 个字（乔丹加了冲锋衣、三合一、运动项目等），修饰词避开科技卖点；
-- 科技卖点标签：把原文归到 Figma 组件集「科技卖点标签」的 11 个变体之一；组件示例写成「Property 1=变体」；
+- 科技卖点标签：把原文归到 Figma 组件集「科技卖点标签」的 11 个变体之一；
+- 素材图：按商品名称对应 Figma 组件集「素材图」（属性「商品类型」）的变体，大卡有场景图时用「场景图」（2026-12-16 用户要求）；
+- 组件示例：卡片里要切的变体，「商品类型=模特_上装图」，大卡再加「, Property 1=全长拉链」；
 - 卡片：local 列打 ✅ 的是大卡（商品卡_大，带科技卖点标签），其余商品卡_服饰；
   大卡的图用 Z 列「link」的场景图（2026-12-16 用户要求），没填场景图时退回产品图并标红；
 - 顺序：每个分组按设计稿位置排 1～6，大卡固定第 3 个（左列上下是 1、2，大卡 3，底下一排 4、5、6），
@@ -20,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 import unicodedata
 from openpyxl.styles import PatternFill
 
-MODULE_VERSION = "261216.2"
+MODULE_VERSION = "261216.3"
 CHINA_TIMEZONE = timezone(timedelta(hours=8))
 
 # 二次识别按具体品类优先排列；只凭明确品类词判断，不以材质/功能猜品类。
@@ -101,9 +103,47 @@ def identify_tech_tag(tag_text, name=""):
     return ""
 
 
-def get_component_example(tag):
-    """组件示例：Figma 变体写法「Property 1=全长拉链」，没有标签时为空"""
-    return f"{TECH_TAG_PROPERTY}={tag}" if tag else ""
+# Figma 组件集「素材图」（属性「商品类型」）。细节图、静物_鞋类_E图 从名称判断不出来，留给人工选
+MATERIAL_PROPERTY = "商品类型"
+SCENE_MATERIAL = "场景图"
+SHOE_MATERIAL = {"男子": "静物_男鞋_A图", "女子": "静物_女鞋_A图", "大童": "静物_大童鞋_A图",
+                 "幼童": "静物_幼童鞋_A图", "婴童": "静物_婴童鞋_A图"}
+SHOE_WORDS = ("鞋", "靴")
+ACCESSORY_WORDS = ("帽", "包", "袜", "手套", "围巾", "头带", "发带", "护腕", "腕带", "臂套", "护膝",
+                   "水壶", "毛巾", "钥匙扣", "挂件")
+FULL_BODY_WORDS = ("套装", "连体", "连衣裙")
+BOTTOM_WORDS = ("裤", "裙")
+# 先认衣服再认配件：「连帽衫」有帽字、「面包服」有包字，不能当配件
+TOP_WORDS = ("衣", "衫", "夹克", "马甲", "外套", "背心", "T恤", "POLO", "服", "坎肩")
+
+
+def get_material_type(name, title="", scene=False):
+    """素材图变体：大卡有场景图 → 场景图；否则按名称：鞋 → 全身 → 下装 → 上装 → 配件，都不像按上装"""
+    if scene:
+        return SCENE_MATERIAL
+    text = unicodedata.normalize("NFKC", _clean(name))
+    if not text:
+        return ""
+    if any(w in text for w in SHOE_WORDS):
+        crowd = next((c for c in SHOE_MATERIAL if (title or "").startswith(c)), "男子")
+        return SHOE_MATERIAL[crowd]
+    if any(w in text for w in FULL_BODY_WORDS):
+        return "模特_全身图"
+    if any(w in text for w in BOTTOM_WORDS):
+        return "模特_下装图"
+    if any(w in text.upper() for w in TOP_WORDS):
+        return "模特_上装图"
+    if any(w in text for w in ACCESSORY_WORDS):
+        return "静物_配件"
+    return "模特_上装图"
+
+
+def get_component_example(material, tag="", big=False):
+    """组件示例：卡片里要切的变体，「商品类型=模特_上装图」；大卡带科技卖点标签，再加「, Property 1=全长拉链」"""
+    parts = [f"{MATERIAL_PROPERTY}={material}"] if material else []
+    if big and tag:
+        parts.append(f"{TECH_TAG_PROPERTY}={tag}")
+    return ", ".join(parts)
 
 
 # 乔丹：「男子三合一冲锋衣」要 8 个字，上限放宽到 8（奥莱是 7）
@@ -307,8 +347,8 @@ def simplify_title(row):
 
 HEADER_KEYS = ("SKU", "CN")
 OUTPUT_COLUMNS = ["分组", "序号", "卡片", "SKU", "产品图link", "图片来源", "CN", "原中文名", "到手价",
-                  "科技卖点标签", "组件示例", "卖点原文"]
-CHECK_COLUMNS = ("CN", "科技卖点标签")  # 空着的格子标浅红，提醒人工核对
+                  "素材图", "科技卖点标签", "组件示例", "卖点原文"]
+CHECK_COLUMNS = ("CN", "素材图", "科技卖点标签")  # 空着的格子标浅红，提醒人工核对
 BIG_CARD, SMALL_CARD = "商品卡_大", "商品卡_服饰"
 BIG_POSITION = 3  # 大卡在每组里的位置（设计稿：1、2 在左列，3 是大卡，4、5、6 在底下一排）
 SCENE, PRODUCT, SCENE_MISSING = "Z列场景图", "产品图", "产品图（缺场景图）"
@@ -391,6 +431,8 @@ def process_excel(uploaded_file):
         big = "✅" in get(r, c_local)
         scene = get(r, c_scene) if big else ""
         source = SCENE if scene else (SCENE_MISSING if big else PRODUCT)
+        title = simplify_title({"名称": name, "卖点": feature}) if name else ""
+        material = get_material_type(name, title, scene=bool(scene))
         rows.append({
             "分组": group,
             "序号": _price(get(r, c_no)),
@@ -398,11 +440,12 @@ def process_excel(uploaded_file):
             "SKU": sku,
             "产品图link": scene or get(r, c_img),
             "图片来源": source,
-            "CN": simplify_title({"名称": name, "卖点": feature}) if name else "",
+            "CN": title,
             "原中文名": name,
             "到手价": _price(df_raw.iloc[r, c_price]) if c_price is not None else "",
+            "素材图": material,
             "科技卖点标签": tag,
-            "组件示例": get_component_example(tag),
+            "组件示例": get_component_example(material, tag, big),
             "卖点原文": feature,
         })
     if not rows:
