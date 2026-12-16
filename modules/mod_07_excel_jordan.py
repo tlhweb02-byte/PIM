@@ -10,6 +10,8 @@
 - 组件示例：卡片里要切的变体，「商品类型=模特_上装图」，大卡再加「, Property 1=全长拉链」；
 - 卡片：local 列打 ✅ 的是大卡（商品卡_大，带科技卖点标签），其余商品卡_服饰；
   大卡的图用 Z 列「link」的场景图（2026-12-16 用户要求），没填场景图时退回产品图并标红；
+  Z 列是公司共享盘 / 本机路径时，转换后在页面上补传这几张图（render_scene_upload），存到 rako.im 7 天，
+  「产品图link」换成图片网址（modules/scene_store.py），Figma 插件就能取图；
 - 顺序：每个分组按设计稿位置排 1～6，大卡固定第 3 个（左列上下是 1、2，大卡 3，底下一排 4、5、6），
   其余按表格原来的序号依次填。
 简化不了、卖点认不出的格子标浅红，提醒人工核对。下载文件名是「M月D日乔丹线框提取.xlsx」。
@@ -19,10 +21,11 @@ import numpy as np
 import io
 import re
 from datetime import datetime, timedelta, timezone
+import ntpath
 import unicodedata
 from openpyxl.styles import PatternFill
 
-MODULE_VERSION = "261216.3"
+MODULE_VERSION = "261216.4"
 CHINA_TIMEZONE = timezone(timedelta(hours=8))
 
 # 二次识别按具体品类优先排列；只凭明确品类词判断，不以材质/功能猜品类。
@@ -352,6 +355,24 @@ CHECK_COLUMNS = ("CN", "素材图", "科技卖点标签")  # 空着的格子标�
 BIG_CARD, SMALL_CARD = "商品卡_大", "商品卡_服饰"
 BIG_POSITION = 3  # 大卡在每组里的位置（设计稿：1、2 在左列，3 是大卡，4、5、6 在底下一排）
 SCENE, PRODUCT, SCENE_MISSING = "Z列场景图", "产品图", "产品图（缺场景图）"
+SCENE_LOCAL = "Z列场景图（共享盘，待上传）"  # 网站和 Figma 都读不到，要在页面上补传
+SCENE_HOSTED = "Z列场景图（rako.im 暂存 7 天）"
+RED_SOURCES = (SCENE_MISSING, SCENE_LOCAL)
+
+
+def _link(text):
+    """Z 列链接：去掉「复制文件地址」带的引号"""
+    return _clean(text).strip().strip('"\'“”').strip()
+
+
+def is_local_path(link):
+    """共享盘（两个反斜杠开头）、本机盘符（C: 开头）、file:// 路径：只有你自己的电脑能打开"""
+    link = (link or "").strip()
+    return link.startswith(("\\\\", "//", "file:")) or bool(re.match(r"^[A-Za-z]:[\\/]", link))
+
+
+def scene_file_name(link):
+    return ntpath.basename(link.replace("file:///", "").replace("/", "\\"))
 
 
 def _order_group(items):
@@ -429,8 +450,8 @@ def process_excel(uploaded_file):
         feature = tag_text or reason
         tag = identify_tech_tag(tag_text or reason, name)
         big = "✅" in get(r, c_local)
-        scene = get(r, c_scene) if big else ""
-        source = SCENE if scene else (SCENE_MISSING if big else PRODUCT)
+        scene = _link(get(r, c_scene)) if big else ""
+        source = (SCENE_LOCAL if is_local_path(scene) else SCENE) if scene else (SCENE_MISSING if big else PRODUCT)
         title = simplify_title({"名称": name, "卖点": feature}) if name else ""
         material = get_material_type(name, title, scene=bool(scene))
         rows.append({
@@ -455,7 +476,11 @@ def process_excel(uploaded_file):
         groups.setdefault(it["分组"], []).append(it)
     rows = [it for items in groups.values() for it in _order_group(items)]
     df = pd.DataFrame(rows, columns=OUTPUT_COLUMNS)
+    return df, build_workbook(df)
 
+
+def build_workbook(df):
+    """把整理好的表写成 Excel（首页线框 + 空白的最终视觉稿），要人工核对的格子标浅红"""
     output_buffer = io.BytesIO()
     with pd.ExcelWriter(output_buffer, engine='openpyxl') as writer:
         df.to_excel(writer, sheet_name='首页线框', index=False)
@@ -469,11 +494,88 @@ def process_excel(uploaded_file):
                     worksheet.cell(row=row_number, column=col_number).fill = fill
         source_col = df.columns.get_loc("图片来源") + 1
         for row_number, value in enumerate(df["图片来源"], start=2):
-            if value == SCENE_MISSING:
+            if value in RED_SOURCES:
                 worksheet.cell(row=row_number, column=source_col).fill = fill
         workbook.create_sheet('最终视觉稿')
         worksheet.views.sheetView[0].tabSelected = True
         writer.sheets['最终视觉稿'].views.sheetView[0].tabSelected = False
 
     output_buffer.seek(0)
-    return df, output_buffer
+    return output_buffer
+
+
+# ---------------------------------------------------------------- 共享盘场景图补传
+def pending_scenes(df):
+    """还在共享盘上的场景图：[(文件名, 原路径)]，同名只列一次"""
+    seen = {}
+    for link, source in zip(df["产品图link"], df["图片来源"]):
+        if source == SCENE_LOCAL:
+            seen.setdefault(scene_file_name(link), link)
+    return list(seen.items())
+
+
+def apply_scene_urls(df, urls):
+    """urls：{文件名小写: rako.im 网址}；对上的行换成网址，其余不动"""
+    df = df.copy()
+    for i in df.index:
+        if df.at[i, "图片来源"] == SCENE_LOCAL:
+            url = urls.get(scene_file_name(df.at[i, "产品图link"]).lower())
+            if url:
+                df.at[i, "产品图link"] = url
+                df.at[i, "图片来源"] = SCENE_HOSTED
+    return df
+
+
+def render_scene_upload(df, output_buffer):
+    """转换后：列出共享盘上的场景图，让用户选中上传；返回换好网址的 (df, Excel)"""
+    import streamlit as st
+    try:
+        from modules import scene_store, trial
+    except ImportError:
+        import scene_store
+        import trial
+    pending = pending_scenes(df)
+    if not pending:
+        return df, output_buffer
+    state = st.session_state
+    cache = state.setdefault("jordan_scene_urls", {})  # 上传框的 file_id → 网址，页面重跑不重复存
+    with st.container(border=True, key="jordan-scenes"):
+        st.markdown(f"**大卡场景图：{len(pending)} 张在共享盘上，需要补传**")
+        st.caption("网站和 Figma 都读不到公司共享盘、你电脑上的文件。把下面这几张图选中上传，网站按文件名自动对上，"
+                   "图片存到 rako.im、7 天后自动删除，下载的表格里「产品图link」会换成图片网址。")
+        folders = list(dict.fromkeys(ntpath.dirname(link.replace("file:///", "")) for _, link in pending))
+        st.caption("在选择文件的窗口地址栏粘贴文件夹路径，可直接打开共享盘：")
+        st.code("\n".join(folders), language=None)
+        if trial.is_guest():
+            st.info("登录后可上传场景图。", icon=":material/lock:")
+            for name, _ in pending:
+                st.markdown(f"- `{name}`")
+            return df, output_buffer
+        files = st.file_uploader("场景图", type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True,
+                                 key="jordan-scene-files", label_visibility="collapsed")
+        wanted = {name.lower(): name for name, _ in pending}
+        urls = {}
+        for f in files or []:
+            key = f.name.lower()
+            if key not in wanted:
+                st.warning(f"「{f.name}」不在表格 Z 列里，没有用上。", icon=":material/help:")
+                continue
+            if f.file_id not in cache:
+                try:
+                    cache[f.file_id] = scene_store.save(f.getvalue())
+                except ValueError as e:
+                    st.error(f"「{f.name}」上传失败：{e}")
+                    continue
+            urls[key] = cache[f.file_id]
+        for name, _ in pending:
+            done = name.lower() in urls
+            st.markdown(f"{'✅' if done else '⬜'} `{name}`" + ("　已上传" if done else "　待上传"))
+        if not urls:
+            return df, output_buffer
+        df = apply_scene_urls(df, urls)
+        left = len(pending) - len(urls)
+        if left:
+            st.caption(f"还有 {left} 张没上传，表格里这几行仍是共享盘路径（标红）。")
+        else:
+            st.success("场景图都已上传，下载的表格里是 rako.im 的图片网址。", icon=":material/check_circle:")
+    return df, build_workbook(df)

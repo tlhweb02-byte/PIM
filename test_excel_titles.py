@@ -11,6 +11,31 @@ from modules.mod_07_excel import (
 )
 
 
+SCENE_PATH = '"\\\\docs\\nike商品部\\HO26 OnLocation\\IMAGE\\1440x1920\\TS0002-010_LSC_1440x1920.jpg"'
+
+
+def _jordan_sheet(scene=SCENE_PATH):
+    head = [None, '二级 标题/文案/TAB', '三级 标题/文案/TAB', 'local', '序号', 'SKU', 'link', '产品图link', 'CN', '科技卖点标签', '到手价']
+    rows = [[None] * len(head), head,
+            [None, '男子', '羽绒/棉服', None, 1, 'TS0001-010', None, 'https://img.test/1.png', '男子羽绒夹克', '全长拉链', 999],
+            [None, None, None, '✅', 2, 'TS0002-010', scene, 'https://img.test/2.png', '男子羽绒夹克', '全长拉链', 1699]]
+    buf = io.BytesIO()
+    pd.DataFrame(rows).to_excel(buf, index=False, header=False)
+    return buf.getvalue()
+
+
+def _jpg():
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new('RGB', (8, 8), (90, 90, 90)).save(buf, 'JPEG')
+    return buf.getvalue()
+
+
+def _scene_page():
+    from modules.mod_07_excel import render_ui
+    render_ui()
+
+
 class ExcelTitleTests(unittest.TestCase):
     CASES = [
         ("男子法式毛圈长裤 CLUB FN3802", "舒适", "男子毛圈长裤"),
@@ -147,7 +172,7 @@ class ExcelTitleTests(unittest.TestCase):
                     cn, tag, tag, price, 'PDP']
         sheet = [blank, head,
                  row('男子', '羽绒/棉服', None, 1, 'TS0001-010', '男子防风防水三合一两件套羽绒内胆夹克硬壳冲锋衣', '全长拉链开襟', 2999),
-                 row(None, None, '✅', 2, 'TS0002-010', '男子羽绒夹克', '全长拉链开襟设计', 1699, r'\\docs\场景\1440x1920'),
+                 row(None, None, '✅', 2, 'TS0002-010', '男子羽绒夹克', '全长拉链开襟设计', 1699, SCENE_PATH),
                  row(None, None, None, 3, 'TS0003-010', 'THERMA-FIT 锁热科技男子拒水马甲', '双向拉链开襟设计', 899),
                  row(None, '裤装', None, 1, 'TS0004-010', 'JORDAN 男子足球夹克', '松紧抽绳 专属贴合', 1099),
                  row(None, None, '✅', 2, 'TS0005-010', '#N/A', '#N/A', 699),
@@ -166,10 +191,11 @@ class ExcelTitleTests(unittest.TestCase):
         self.assertEqual(result['分组'].tolist(), ['羽绒/棉服'] * 3 + ['裤装'] * 3)
         self.assertEqual(result['卡片'].tolist(), ['商品卡_服饰', '商品卡_服饰', '商品卡_大'] * 2)
         # 大卡用 Z 列场景图；没填场景图时退回产品图并标红
-        self.assertEqual(result['产品图link'][2], r'\\docs\场景\1440x1920')
+        self.assertEqual(result['产品图link'][2], SCENE_PATH.strip('"'))  # 去掉「复制文件地址」带的引号
         self.assertEqual(result['产品图link'][0], 'https://img.test/TS0001-010.png')
         self.assertEqual(result['产品图link'][5], 'https://img.test/TS0005-010.png')
-        self.assertEqual(result['图片来源'].tolist(), ['产品图', '产品图', 'Z列场景图', '产品图', '产品图', '产品图（缺场景图）'])
+        self.assertEqual(result['图片来源'].tolist(), ['产品图', '产品图', 'Z列场景图（共享盘，待上传）',
+                                                   '产品图', '产品图', '产品图（缺场景图）'])
         self.assertEqual(result['CN'].tolist(), ['男子三合一冲锋衣', '男子拒水马甲', '男子羽绒夹克',
                                                  '男子足球夹克', '男子长袖上衣', ''])
         self.assertEqual(result['科技卖点标签'].tolist(), ['全长拉链', '双向拉链', '全长拉链', '松紧抽绳', '导湿速干', ''])
@@ -188,7 +214,8 @@ class ExcelTitleTests(unittest.TestCase):
             self.assertIsNone(sheet.cell(row=2, column=col).fill.patternType)
         source_col = jordan.OUTPUT_COLUMNS.index('图片来源') + 1
         self.assertEqual(sheet.cell(row=7, column=source_col).fill.fgColor.rgb, 'FFFFC7CE')
-        self.assertIsNone(sheet.cell(row=4, column=source_col).fill.patternType)
+        self.assertEqual(sheet.cell(row=4, column=source_col).fill.fgColor.rgb, 'FFFFC7CE')  # 共享盘路径待上传
+        self.assertIsNone(sheet.cell(row=2, column=source_col).fill.patternType)
         workbook.close()
         self.assertEqual(jordan.get_download_filename(datetime(2026, 10, 28, 17, tzinfo=timezone.utc)),
                          '10月29日乔丹线框提取.xlsx')
@@ -226,6 +253,78 @@ class ExcelTitleTests(unittest.TestCase):
         ]:
             with self.subTest(name=name, scene=scene):
                 self.assertEqual(get_material_type(name, title, scene), expected)
+
+    def test_jordan_scene_links(self):
+        from modules import mod_07_excel_jordan as jordan
+        self.assertTrue(jordan.is_local_path(r'\\docs\a\b.jpg'))
+        self.assertTrue(jordan.is_local_path(r'C:\Users\a\b.jpg'))
+        self.assertTrue(jordan.is_local_path('file:///C:/a/b.jpg'))
+        self.assertFalse(jordan.is_local_path('https://img.test/b.jpg'))
+        self.assertEqual(jordan.scene_file_name(SCENE_PATH.strip('"')), 'TS0002-010_LSC_1440x1920.jpg')
+        # Z 列是网址时直接用，不用补传
+        result, _ = jordan.process_excel(io.BytesIO(_jordan_sheet('https://img.test/scene.jpg')))
+        self.assertEqual(result['图片来源'][1], 'Z列场景图')
+        self.assertEqual(jordan.pending_scenes(result), [])
+        result, _ = jordan.process_excel(io.BytesIO(_jordan_sheet()))
+        self.assertEqual(jordan.pending_scenes(result), [('TS0002-010_LSC_1440x1920.jpg', SCENE_PATH.strip('"'))])
+        done = jordan.apply_scene_urls(result, {'ts0002-010_lsc_1440x1920.jpg': 'https://rako.im/api/plugin/scene/x.jpg'})
+        self.assertEqual(done['产品图link'][1], 'https://rako.im/api/plugin/scene/x.jpg')
+        self.assertEqual(done['图片来源'][1], 'Z列场景图（rako.im 暂存 7 天）')
+        self.assertEqual(result['图片来源'][1], 'Z列场景图（共享盘，待上传）')  # 原表不改
+
+    def test_jordan_scene_upload_page(self):
+        """登录用户在乔丹页上传表格 + 场景图：按文件名对上，下载的表格里是 rako.im 网址"""
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from streamlit.testing.v1 import AppTest
+        from modules import auth, mod_stats, scene_store
+
+        def upload(name, data, file_id):
+            f = io.BytesIO(data)
+            f.name, f.file_id = name, file_id
+            return f
+        sheet = upload('1-男子.xlsx', _jordan_sheet(), 'sheet')
+        scenes = [upload('TS0002-010_LSC_1440x1920.JPG', _jpg(), 'img1'), upload('别的图.jpg', _jpg(), 'img2')]
+
+        def fake_uploader(*args, key=None, **kwargs):
+            return scenes if key == 'jordan-scene-files' else sheet
+
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(scene_store, 'DIR', Path(tmp)), \
+             mock.patch.object(auth, 'current_user', return_value={'username': '测试'}), \
+             mock.patch.object(mod_stats, 'record_excel_cleaning'), \
+             mock.patch('streamlit.file_uploader', side_effect=fake_uploader):
+            at = AppTest.from_function(_scene_page)
+            at.query_params['brand'] = 'jordan'
+            at.run(timeout=30)
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertIn('别的图.jpg', at.warning[0].value)  # 不在 Z 列里的图提示没用上
+            self.assertIn('都已上传', at.success[0].value)
+            self.assertEqual(len(list(Path(tmp).iterdir())), 1)
+            at.run(timeout=30)  # 页面重跑不重复存
+            self.assertEqual(len(list(Path(tmp).iterdir())), 1)
+            df = at.dataframe[0].value
+            self.assertTrue(df['产品图link'][1].startswith('https://rako.im/api/plugin/scene/'))
+            self.assertEqual(df['图片来源'][1], 'Z列场景图（rako.im 暂存 7 天）')
+
+    def test_jordan_scene_upload_guest(self):
+        """访客：提示登录后才能上传场景图，不出上传框"""
+        from unittest import mock
+        from streamlit.testing.v1 import AppTest
+        from modules import mod_stats, trial
+        sheet = io.BytesIO(_jordan_sheet())
+        sheet.name, sheet.file_id = '1-男子.xlsx', 'sheet'
+        with mock.patch.object(trial, 'claim', return_value=1), \
+             mock.patch.object(trial, 'blocked', return_value=''), \
+             mock.patch.object(mod_stats, 'record_excel_cleaning'), \
+             mock.patch('streamlit.file_uploader', return_value=sheet) as uploader:
+            at = AppTest.from_function(_scene_page)
+            at.query_params['brand'] = 'jordan'
+            at.run(timeout=30)
+            self.assertEqual(len(at.exception), 0, at.exception)
+            self.assertTrue(any('登录后可上传场景图' in i.value for i in at.info))
+            self.assertEqual(uploader.call_count, 1)
 
     def test_jordan_rejects_outlet_sheet(self):
         from modules import mod_07_excel_jordan as jordan

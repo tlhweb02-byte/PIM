@@ -12,6 +12,7 @@ Streamlit 不能提供普通的 HTTP 接口，所以单独起一个小服务（�
 - GET  /api/plugin/health                                              → {ok}
 - GET  /api/plugin/update/<插件>                                       → 最新版本信息（热更新，不需要登录）
 - GET  /api/plugin/update/<插件>/app.js | ui.html                       → 新版本文件
+- GET  /api/plugin/scene/<文件名>                                       → 表格转化上传的场景图（暂存 7 天，modules/scene_store.py）
 出错时返回 {error: "中文提示"}。
 
 热更新：插件的启动器（FigmaPSD 仓库 src/loader.ts，妙笔排图照搬了同一份）每次打开时运行本机已下载的最新版本，
@@ -39,7 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from modules import auth, cv_gate
+from modules import auth, cv_gate, scene_store
 
 PREFIX = "/api/plugin"
 CV_CHECK = "/_cv/check"  # 作品集口令检查，只由 nginx 的 auth_request 内部调用
@@ -197,11 +198,12 @@ class Handler(BaseHTTPRequestHandler):
     data = b"" if payload is None else json.dumps(payload, ensure_ascii=False).encode()
     self._send_raw(status, data, "application/json; charset=utf-8" if payload is not None else None)
 
-  def _send_raw(self, status: int, data: bytes, content_type: str | None, cors: bool = True, headers=()):
+  def _send_raw(self, status: int, data: bytes, content_type: str | None, cors: bool = True, headers=(),
+                cache: str = "no-store"):
     self.send_response(status)
     if cors:
       self._cors()
-    self.send_header("Cache-Control", "no-store")
+    self.send_header("Cache-Control", cache)
     if content_type:
       self.send_header("Content-Type", content_type)
       self.send_header("X-Content-Type-Options", "nosniff")
@@ -283,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
     try:
       if method == "GET" and sub.startswith("/update/"):
         return self._update(sub.split("/")[2:])
+      if method in ("GET", "HEAD") and sub.startswith("/scene/"):
+        return self._scene(sub[len("/scene/"):])
       route = ROUTES.get((method, sub))
       if route is None:
         raise ApiError(404, "接口不存在")
@@ -301,6 +305,14 @@ class Handler(BaseHTTPRequestHandler):
       # 一律按纯文本发：只给插件的脚本读取，不让 ui.html 在 rako.im 域名下被当成网页打开
       return self._send_raw(200, _plugin_file(*parts)[0], "text/plain; charset=utf-8")
     raise ApiError(404, "接口不存在")
+
+  def _scene(self, name: str):
+    """场景图：内容哈希命名、不会变，浏览器可缓存一天；过期或不存在返回 404"""
+    hit = scene_store.load(name)
+    if hit is None:
+      raise ApiError(404, "图片不存在或已过期（场景图只保留 7 天）")
+    data, content_type = hit
+    return self._send_raw(200, data, content_type, cache="public, max-age=86400")
 
   def do_GET(self):
     self._handle("GET")
@@ -321,6 +333,18 @@ class Handler(BaseHTTPRequestHandler):
     print(f"[插件接口] {self._client_ip()} {fmt % args}", file=sys.stderr, flush=True)
 
 
+def _cleanup_scenes():
+  """每小时删一次过期场景图（网站上传时也会顺手清理，这里兜底没人上传的时候）"""
+  while True:
+    try:
+      n = scene_store.cleanup()
+      if n:
+        print(f"[插件接口] 清理过期场景图 {n} 张", file=sys.stderr, flush=True)
+    except Exception as e:
+      print(f"[插件接口] 清理场景图出错：{type(e).__name__} {e}", file=sys.stderr, flush=True)
+    time.sleep(3600)
+
+
 def make_server(host: str = HOST, port: int = PORT) -> ThreadingHTTPServer:
   server = ThreadingHTTPServer((host, port), Handler)
   server.daemon_threads = True
@@ -331,6 +355,7 @@ if __name__ == "__main__":
   if not auth.invite_code():
     print("[插件接口] 没有配置 INVITE_CODE，插件里暂不开放注册（登录不受影响）", file=sys.stderr, flush=True)
   srv = make_server()
+  threading.Thread(target=_cleanup_scenes, daemon=True, name="scene-cleanup").start()
   print(f"[插件接口] 监听 http://{HOST}:{PORT}{PREFIX}/", file=sys.stderr, flush=True)
   try:
     srv.serve_forever()

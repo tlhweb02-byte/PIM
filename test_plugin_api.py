@@ -269,3 +269,55 @@ class UpdateTests(ServerTestCase):
 
 if __name__ == "__main__":
   unittest.main()
+
+
+class SceneTests(ServerTestCase):
+  """表格转化上传的场景图（modules/scene_store.py）"""
+
+  def setUp(self):
+    self.tmp = tempfile.TemporaryDirectory()
+    self.patch = mock.patch.object(plugin_api.scene_store, "DIR", Path(self.tmp.name) / "scene")
+    self.patch.start()
+
+  def tearDown(self):
+    self.patch.stop()
+    self.tmp.cleanup()
+
+  def _png(self):
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4), (200, 10, 10)).save(buf, "PNG")
+    return buf.getvalue()
+
+  def get(self, name):
+    req = urllib.request.Request(f"{self.base}/scene/{name}")
+    try:
+      with urllib.request.urlopen(req, timeout=10) as resp:
+        return resp.status, resp.read(), resp.headers
+    except urllib.error.HTTPError as e:
+      return e.code, e.read(), e.headers
+
+  def test_serve_saved_image(self):
+    data = self._png()
+    url = plugin_api.scene_store.save(data)
+    name = url.rsplit("/", 1)[1]
+    self.assertTrue(url.startswith("https://rako.im/api/plugin/scene/"))
+    status, body, headers = self.get(name)
+    self.assertEqual(status, 200)
+    self.assertEqual(body, data)
+    self.assertEqual(headers["Content-Type"], "image/png")
+    self.assertEqual(headers["Access-Control-Allow-Origin"], "*")  # Figma 插件要能取图
+    self.assertIn("max-age", headers["Cache-Control"])
+
+  def test_expired_and_bad_names(self):
+    import os, time
+    url = plugin_api.scene_store.save(self._png())
+    name = url.rsplit("/", 1)[1]
+    old = time.time() - 8 * 86400
+    os.utime(plugin_api.scene_store.DIR / name, (old, old))
+    self.assertEqual(self.get(name)[0], 404)
+    self.assertFalse((plugin_api.scene_store.DIR / name).exists())  # 过期的顺手删掉
+    for bad in ("x.png", "../users.db", "0" * 32 + ".gif"):
+      self.assertEqual(self.get(bad)[0], 404)
+

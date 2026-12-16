@@ -17,7 +17,7 @@
 2. **改之前备份**，命名为 `原文件名.bak-简短说明`（例如 `dam_api.py.bak-net`）。`.gitignore` 已经忽略 `*.bak-*`。
 3. **改完跑测试**，全部通过才算完成：
    ```bash
-   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api test_cv_gate test_expand_api
+   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api test_cv_gate test_expand_api test_scene_store
    ```
    `test_pages`、`test_expand` 等会连真实接口，比较慢，按需运行。
 4. **改完要手动重启**才会生效：`systemctl restart pim`。
@@ -217,6 +217,8 @@
   - 科技卖点标签：归到 Figma 组件集「科技卖点标签」（属性 `Property 1`）的 11 个变体（`TECH_TAGS`，先看表格的科技卖点标签原文，认不出再看商品名里的 THERMA-FIT / DRI-FIT 等）；组件示例写「Property 1=变体」。设计师在 Figma 里加了新变体，要同步加进 `TECH_TAGS`。CN、科技卖点标签为空的格子标浅红。
   - **素材图**（2026-12-16 用户要求，v261216.3）：卡片里嵌的「素材图」组件集（node `20:2411`，属性 `商品类型`，12 个变体）按商品名称自动对应（`get_material_type`）：大卡有 Z 列场景图 → `场景图`；否则依次看 鞋/靴 → `静物_<男/女/大童/幼童/婴童>鞋_A图`（人群取简化后 CN 的前缀，认不出按男子）→ 套装/连体/连衣裙 → `模特_全身图` → 裤/裙 → `模特_下装图` → 衣/衫/夹克/马甲/服等 → `模特_上装图` → 帽/包/袜等 → `静物_配件`，都不像按上装。**先认衣服再认配件**（「连帽衫」有帽字、「面包服」有包字）。`细节图`、`静物_鞋类_E图` 从名称判断不出来，留给人工。
   - 组件示例改为卡片里要切的变体：`商品类型=模特_上装图`，大卡再加 `, Property 1=全长拉链`（小卡没有科技卖点标签）。素材图为空的格子同样标红。
+  - **共享盘场景图补传**（2026-12-16 用户要求，v261216.4）：Z 列常是公司共享盘路径（`\\\\docs\\...\\IM9162-010_LSC_1440x1920.jpg`，「复制文件地址」带的引号会去掉）。服务器在香港进不了公司内网，浏览器也不能凭路径读本机文件，所以**做不到全自动**：转换后页面列出这几张图的文件名和所在文件夹（可粘贴到选择文件窗口地址栏），用户选中上传，按文件名（不分大小写）对上，`产品图link` 换成 rako.im 网址、`图片来源` 写「Z列场景图（rako.im 暂存 7 天）」，下载的表格重新生成（`render_scene_upload`，`mod_07_excel.render_ui` 在下载按钮前调用）。没传完的行仍是共享盘路径、标红。**只给登录用户**上传（访客只提示登录），不占访客体验次数。
+  - 暂存在 `modules/scene_store.py`：`data/scene/`（不入库），文件名是内容 SHA-256 前 32 位，同一张图重复上传不多存、重新计 7 天；只收 JPG / PNG / WebP，单张 15MB（网站上传框另有 10MB 上限）。对外地址 `https://rako.im/api/plugin/scene/<文件名>` 由 pim-api 提供（沿用 /api/plugin/ 的 nginx 反代和 CORS *，不用改 nginx），过期的读到时删、pim-api 每小时兜底清理一次，网站存新图时也顺手清。改 `scene_store.py` 后 pim 和 pim-api 都要重启。网址不可猜但拿到就能看，不要用来放敏感图片。测试：`test_scene_store`、`test_plugin_api.SceneTests`、`test_excel_titles`。
   - 注意：表格转稿插件目前只会切换**模板本身**的变体（「变体列」），不会切换卡片里嵌套的 `#科技卖点标签` 实例，这一项暂时要在 Figma 里手动换或改插件。
   - 页面、上传、访客体验（两个入口共用 1 次）、统计（都记「转化表格」）都在 `mod_07_excel.render_ui` 共用；两个入口各用一个上传框（`excel-upload-<入口>`），切换时不会拿旧文件按另一套规则转。
   - logo 来自用户 Figma 品牌 LOGO 组件（NIKE 黑、JORDAN 黑），存在 `assets/brands/*.svg`，由 `_brand_css()` 转成 data URI 做按钮的 CSS 遮罩，颜色跟随按钮文字（深浅主题、选中都自动变），样式在 `assets/excel.css`，只用 motion.css 变量。

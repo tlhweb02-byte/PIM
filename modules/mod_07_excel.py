@@ -476,6 +476,10 @@ def render_ui():
         st.error(f"转换失败：{e}")
         return
 
+    # 乔丹：Z 列场景图在共享盘上时，先在这里补传，下载的表格里换成 rako.im 的图片网址
+    if hasattr(rules, "render_scene_upload"):
+        df_result, output_buffer = rules.render_scene_upload(df_result, output_buffer)
+
     st.download_button(
         label="下载标准清单",
         data=output_buffer,
