@@ -219,7 +219,7 @@ function __rakoBuiltinApp(__html__) {
   function _classCallCheck(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
   }
-  var PLUGIN_VERSION = "v1.4.0";
+  var PLUGIN_VERSION = "v1.4.1";
   figma.showUI(__html__, {
     width: 420,
     height: 680,
@@ -647,9 +647,49 @@ function __rakoBuiltinApp(__html__) {
     }).filter(function(p) {
       return p !== "";
     });
+    var keyed = parseKeyedWants(product.componentInstance);
+    var vp = safeVariants(child);
+    var vpKeys = Object.keys(vp);
+    var relevant = keyed.filter(function(w) {
+      return vpKeys.some(function(k) {
+        return normalize(k) === w.key;
+      });
+    });
+    if (relevant.length > 0) {
+      return relevant.every(function(w) {
+        return vpKeys.some(function(k) {
+          return normalize(k) === w.key && normalize(vp[k]) === w.value;
+        });
+      });
+    }
     return wantValues.every(function(want) {
       return variantValues.includes(want);
     });
+  }
+  function parseKeyedWants(raw) {
+    var out = [];
+    String(raw || "").split(/[,，、]/).forEach(function(seg) {
+      var m = /^\s*([^=:：]+?)\s*[=:：]\s*(.+?)\s*$/.exec(seg);
+      if (m) out.push({ key: normalize(m[1]), value: normalize(m[2]) });
+    });
+    return out;
+  }
+  function pickVariant(set, product, current) {
+    var hits = set.children.filter(function(c) {
+      return isVariantMatch(c, product);
+    });
+    if (hits.length <= 1) return hits[0] || null;
+    var cur = current ? safeVariants(current) : {};
+    var same = function(c) {
+      var vp = safeVariants(c);
+      return Object.keys(vp).filter(function(k) {
+        return vp[k] === cur[k];
+      }).length;
+    };
+    hits.sort(function(a, b) {
+      return same(b) - same(a);
+    });
+    return hits[0];
   }
   function findNestedInstances(node) {
     var results = [];
@@ -717,10 +757,8 @@ function __rakoBuiltinApp(__html__) {
                     if (mainComponent) {
                       parent = mainComponent.parent;
                       if (parent && parent.type === "COMPONENT_SET") {
-                        targetVariant = parent.children.find(function(child) {
-                          return isVariantMatch(child, product);
-                        });
-                        if (targetVariant) {
+                        targetVariant = pickVariant(parent, product, mainComponent);
+                        if (targetVariant && targetVariant !== mainComponent) {
                           instance.swapComponent(targetVariant);
                           processedCount++;
                         }
@@ -905,14 +943,17 @@ function __rakoBuiltinApp(__html__) {
             if (name.charAt(0) === "#") {
               var key = headerKey(name);
               var value = getField(product, key);
-              if ((value === void 0 || value === "") && /卖点/.test(key)) value = product.sellingPoint;
+              if ((value === void 0 || value === "") && /卖点/.test(key) && product.sellingPoint) value = product.sellingPoint;
               if (value !== void 0) {
                 n.visible = value !== "";
                 if (value !== "") target = variantWithValue(set, value);
               }
             } else {
+              var own = getField(product, name);
+              if (own) target = variantWithValue(set, own);
               var props = set.variantGroupProperties || {};
               for (var prop in props) {
+                if (target) break;
                 var v = getField(product, prop);
                 if (v) {
                   target = variantWithValue(set, v, prop);
@@ -1311,7 +1352,7 @@ function __rakoBuiltinApp(__html__) {
               return !p.imageUrl && !(p.imageBytes && p.imageBytes.length) && p.imageSource;
             }).length;
             if (noName) summary += "\uFF1B".concat(noName, " \u884C\u6CA1\u6709\u4E2D\u6587\u540D\u79F0\uFF0C\u4FDD\u7559\u539F\u6587\u5B57");
-            if (badImg) summary += "\uFF1B".concat(badImg, " \u884C\u4EA7\u54C1\u56FE\u4E0D\u662F\u7F51\u5740\uFF08\u5982\u5171\u4EAB\u76D8\u8DEF\u5F84\uFF09\uFF0C\u4FDD\u7559\u539F\u56FE");
+            if (badImg) summary += "\uFF1B".concat(badImg, " \u884C\u4EA7\u54C1\u56FE\u4E0D\u662F\u7F51\u5740\uFF08\u5982\u5171\u4EAB\u76D8\u8DEF\u5F84\uFF09\uFF0C\u4FDD\u7559\u539F\u56FE\uFF1A\u5728\u7B2C 1 \u6B65\u300C\u9009\u62E9\u56FE\u7247\u6587\u4EF6\u5939\u300D\u6309 SKU \u914D\u56FE\u540E\u518D\u8DD1");
             figma.notify(summary);
             figma.ui.postMessage({
               type: "result",
@@ -1470,7 +1511,7 @@ function __rakoBuiltinApp(__html__) {
       safe(storage.getAsync(PKG_KEY), void 0),
       safe(storage.getAsync(BOOT_KEY), void 0)
     ]);
-    let pkg = isPackage(stored) && compareVersions(stored.version, "1.4.0") > 0 ? stored : null;
+    let pkg = isPackage(stored) && compareVersions(stored.version, "1.4.1") > 0 ? stored : null;
     let fallback;
     if (pkg && bootRec && bootRec.version === pkg.version && bootRec.ok === false) {
       fallback = pkg.version;
@@ -1482,8 +1523,8 @@ function __rakoBuiltinApp(__html__) {
     }
     const env = {
       loader: LOADER_VERSION,
-      builtin: "1.4.0",
-      running: "1.4.0",
+      builtin: "1.4.1",
+      running: "1.4.1",
       source: "builtin",
       cached: pkg ? pkg.version : null,
       manifest: "0eaaadd841adbff170c58407cd9b0edb0806abe59f52252dd5430cd03119562b",

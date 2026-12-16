@@ -109,6 +109,9 @@
     .details-body { padding-top: var(--space-2); display: flex; flex-direction: column; gap: var(--space-3); }
 
     /* ===== 表单 ===== */
+    .local-images { margin-top: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-3); border-radius: 6px; background: var(--figma-color-bg-warning-tertiary, rgba(255, 196, 0, .12)); }
+    .local-images.done { background: var(--figma-color-bg-success-tertiary, rgba(20, 174, 92, .12)); }
+    .local-images-text { color: var(--text); }
     .source-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: 8px; }
     body.drag-over main { outline: 2px dashed var(--figma-color-border-brand, #0d99ff); outline-offset: -4px; }
     .field { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -384,7 +387,7 @@
         <h1>浣客·妙笔排图</h1>
       </div>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.4.0</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.4.1</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -543,6 +546,25 @@
         </div>
         <input type="file" id="local-file" accept=".xlsx,.csv,.tsv,.txt" hidden>
         <div class="field-hint" id="import-local-hint" style="margin-top:6px">本地表格支持 .xlsx / .csv，也可以把文件拖到插件里。表格里嵌入的商品图会直接用上。</div>
+        <div class="local-images" id="local-images" hidden>
+          <div class="local-images-text" id="local-images-text"></div>
+          <div class="source-actions">
+            <button class="btn btn-secondary" id="pick-image-folder" type="button">
+              <svg class="icon btn-icon" aria-hidden="true"><use href="#i-image"/></svg>
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="btn-label">选择图片文件夹</span>
+            </button>
+            <button class="btn btn-secondary" id="pick-image-files" type="button">
+              <svg class="icon btn-icon" aria-hidden="true"><use href="#i-image"/></svg>
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="btn-label">选择图片</span>
+            </button>
+          </div>
+          <div class="field-hint">共享盘（\\docs\…）可以在选择窗口的地址栏里直接输入路径。表格里写的是具体图片路径时按路径和文件名对上（选这些图共同的上级文件夹即可）；只写了文件夹时按文件名或子文件夹名里的 SKU 配图。配不上的在第 4 步单独选。</div>
+        </div>
+        <input type="file" id="image-folder" webkitdirectory multiple hidden>
+        <input type="file" id="image-files" accept="image/*" multiple hidden>
+        <input type="file" id="image-one" accept="image/*" hidden>
       </section>
 
       <!-- 2. 批量处理 -->
@@ -666,7 +688,9 @@
     const detailBox = $('detail');
     const settings = $('settings');
     const advanced = $('advanced');
-    const actionButtons = [fetchDataButton, importLocalButton, processAllButton, processAllTextButton, applyButton];
+    const pickFolderButton = $('pick-image-folder');
+    const pickFilesButton = $('pick-image-files');
+    const actionButtons = [fetchDataButton, importLocalButton, pickFolderButton, pickFilesButton, processAllButton, processAllTextButton, applyButton];
 
     const ICONS = { info: 'i-info', loading: null, success: 'i-check', error: 'i-alert' };
 
@@ -937,7 +961,15 @@
       row('原价', p.originalPrice ? formatPrice(p.originalPrice) : '', 'num');
       wrap.appendChild(kv);
       if (p.sellingPoint) wrap.appendChild(el('p', 'sellpoint', p.sellingPoint));
-      wrap.appendChild(el('div', 'img-url', p.imageBytes ? '图片：表格里嵌入的图片' : p.imageUrl ? `图片：${p.imageUrl}` : '图片：表格中没有图片地址'));
+      wrap.appendChild(el('div', 'img-url', p.imageBytes ? `图片：${p.imageFile ? '本地图片 ' + p.imageFile : '表格里嵌入的图片'}`
+        : p.imageUrl ? `图片：${p.imageUrl}`
+        : p.imageSource ? `图片：${p.imageSource}（不是网址，插件读不到，请选择本地图片）` : '图片：表格中没有图片地址'));
+      const pick = el('button', 'link-btn', p.imageBytes ? '换一张本地图片…' : '选择本地图片…');
+      pick.type = 'button';
+      pick.style.gridColumn = '1 / -1';
+      pick.style.justifySelf = 'start';
+      pick.addEventListener('click', () => { const input = $('image-one'); input.value = ''; input.click(); });
+      wrap.appendChild(pick);
       detailBox.appendChild(wrap);
     }
 
@@ -988,6 +1020,110 @@
       document.body.classList.remove('drag-over');
       if (busyButton) return;
       importLocalFile(e.dataTransfer.files[0]);
+    });
+
+    // ===== 本地图片：表格里的产品图是共享盘路径（\\docs\…）时，插件读不到，让用户选文件夹按 SKU 配图 =====
+    const needsImage = (p) => !p.imageUrl && !p.imageBytes;
+    function updateLocalImagesBox() {
+      const box = $('local-images');
+      const missing = products.filter((p) => needsImage(p) && p.imageSource);
+      const matched = products.filter((p) => p.imageFile).length;
+      box.hidden = missing.length === 0 && matched === 0;
+      box.classList.toggle('done', missing.length === 0);
+      $('local-images-text').textContent = missing.length
+        ? `有 ${missing.length} 个商品的产品图不是网址（如共享盘路径），插件读不到：${missing.slice(0, 4).map((p) => p.id || p.name).join('、')}${missing.length > 4 ? ' 等' : ''}。选中图片所在的文件夹（或共同的上级文件夹），自动配图。`
+        : `已配好本地图片 ${matched} 张，批量处理时会用上。`;
+    }
+    // 表格里写的是具体图片路径（\\docs\…\xxx.jpg、D:\图\xxx.png）时，按路径 / 文件名精确匹配
+    const pathKey = (s) => String(s || '').trim().replace(/^["']|["']$/g, '').replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
+    const isImagePath = (s) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(String(s || '').trim().replace(/["']$/, ''));
+    function pathScore(src, f) {
+      if (!isImagePath(src)) return 0;
+      const want = pathKey(src);
+      const rel = pathKey(f.webkitRelativePath || f.name);
+      const parts = rel.split('/');
+      // 从文件名往上逐级比对，对上的层数越多越准（选的是上级文件夹也能对上）
+      const wantParts = want.split('/');
+      let n = 0;
+      while (n < parts.length && n < wantParts.length && parts[parts.length - 1 - n] === wantParts[wantParts.length - 1 - n]) n++;
+      return n > 0 ? 10 + n : 0;
+    }
+    const skuKey = (s) => String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp)$/i;
+    // 读图片：PNG/JPEG/GIF 且不超过 4096 像素、5MB 原样用；其他格式或太大的缩到 2048 像素转 JPEG（Figma 只认这三种，最大 4096）
+    async function readImageFile(file) {
+      const raw = new Uint8Array(await file.arrayBuffer());
+      const ok = /^image\/(png|jpeg|gif)$/.test(file.type) || /\.(png|jpe?g|gif)$/i.test(file.name);
+      const bmp = await createImageBitmap(new Blob([raw]));
+      if (ok && raw.length <= 5 * 1024 * 1024 && Math.max(bmp.width, bmp.height) <= 4096) { bmp.close(); return raw; }
+      const scale = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      bmp.close();
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      return new Uint8Array(await blob.arrayBuffer());
+    }
+    async function setProductImage(p, file) {
+      p.imageBytes = await readImageFile(file);
+      p.imageFile = file.webkitRelativePath || file.name;
+    }
+    // 按 SKU 配图：文件名含 SKU 优先（文件名就是 SKU 的最优先），其次所在文件夹名含 SKU；同一 SKU 多张取文件名排序第一张
+    async function matchImages(fileList) {
+      const files = Array.from(fileList || []).filter((f) => IMAGE_EXT.test(f.name));
+      if (files.length === 0) { updateStatus('选中的地方没有图片（支持 png / jpg / gif / webp / bmp）', 'error'); return; }
+      const targets = products.filter((p) => needsImage(p) && (p.id || isImagePath(p.imageSource)));
+      if (targets.length === 0) { updateStatus('没有需要配图的商品：产品图都是网址或已经配好了', 'info'); return; }
+      setBusy(pickFolderButton);
+      const done = [];
+      const failed = [];
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const p = targets[i];
+          const sku = skuKey(p.id);
+          updateStatus(`正在配图 ${i + 1} / ${targets.length}：${p.id || p.name}`, 'loading');
+          const score = (f) => {
+            const byPath = pathScore(p.imageSource, f);
+            if (byPath) return byPath;
+            if (!sku) return 0;
+            const base = skuKey(f.name.replace(/\.[^.]+$/, ''));
+            if (base === sku) return 3;
+            if (base.includes(sku)) return 2;
+            if (skuKey(f.webkitRelativePath || '').includes(sku)) return 1;
+            return 0;
+          };
+          const hits = files.map((f) => ({ f, s: score(f) })).filter((x) => x.s > 0)
+            .sort((a, b) => b.s - a.s || a.f.name.localeCompare(b.f.name, 'zh'));
+          const label = p.id || p.name || p.imageSource;
+          if (!hits.length) { failed.push(label); continue; }
+          try { await setProductImage(p, hits[0].f); done.push(label); } catch (e) { failed.push(label); }
+        }
+      } finally {
+        setBusy(null);
+      }
+      renderDetail();
+      updateLocalImagesBox();
+      updateStatus(`已配图 ${done.length} 个${failed.length ? `；没找到 ${failed.length} 个（${failed.join('、')}），可在第 4 步单独选择图片` : ''}`, failed.length ? 'error' : 'success');
+    }
+    pickFolderButton.addEventListener('click', () => { const i = $('image-folder'); i.value = ''; i.click(); });
+    pickFilesButton.addEventListener('click', () => { const i = $('image-files'); i.value = ''; i.click(); });
+    $('image-folder').addEventListener('change', (e) => matchImages(e.target.files));
+    $('image-files').addEventListener('change', (e) => matchImages(e.target.files));
+    $('image-one').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f || !selectedProduct) return;
+      try {
+        await setProductImage(selectedProduct, f);
+        updateStatus(`已为「${selectedProduct.name || selectedProduct.id}」选好图片：${f.name}`, 'success');
+      } catch (err) {
+        updateStatus(`读不了这张图片：${f.name}`, 'error');
+      }
+      renderDetail();
+      updateLocalImagesBox();
     });
 
     applyButton.addEventListener('click', () => {
@@ -1070,6 +1206,7 @@
         setBusy(null);
         renderProductList();
         renderDetail();
+        updateLocalImagesBox();
         const local = msg.source === 'local';
         const withImg = products.filter((p) => p.imageBytes).length;
         $('data-meta').textContent = local ? `本地 · ${products.length} 个` : `已加载 ${products.length} 个`;
