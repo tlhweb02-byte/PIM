@@ -437,6 +437,8 @@ def render_ui():
             st.button(label, key=f"excel-brand-{key}", width="stretch",
                       type="primary" if key == brand else "secondary",
                       on_click=_select_brand, args=(key,))
+    if hasattr(rules, "render_tools"):  # 乔丹：共享盘场景图的本机小工具
+        rules.render_tools()
     banner = trial.Banner("excel")
 
     # 两个入口各用一个上传框：切换入口时不会拿上一个入口的文件按另一套规则转换

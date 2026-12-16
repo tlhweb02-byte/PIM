@@ -23,9 +23,11 @@ import re
 from datetime import datetime, timedelta, timezone
 import ntpath
 import unicodedata
+import zipfile
+from pathlib import Path
 from openpyxl.styles import PatternFill
 
-MODULE_VERSION = "261216.4"
+MODULE_VERSION = "261216.5"
 CHINA_TIMEZONE = timezone(timedelta(hours=8))
 
 # 二次识别按具体品类优先排列；只凭明确品类词判断，不以材质/功能猜品类。
@@ -502,6 +504,42 @@ def build_workbook(df):
 
     output_buffer.seek(0)
     return output_buffer
+
+
+# ---------------------------------------------------------------- 本机小工具（全自动上传共享盘场景图）
+TOOLS = Path(__file__).resolve().parent.parent / "tools"
+TOOL_NAME = "乔丹场景图上传工具"
+TOOL_FILES = (("scene_uploader.py", TOOLS / "scene_uploader.py"),
+              ("上传乔丹场景图.bat", TOOLS / "scene_uploader_win" / "上传乔丹场景图.bat"),
+              ("说明.txt", TOOLS / "scene_uploader_win" / "说明.txt"))
+_tool_cache = {}
+
+
+def tool_zip():
+    """小工具压缩包（文件夹 + 脚本 + 启动器 + 说明），按文件修改时间缓存"""
+    key = tuple(path.stat().st_mtime_ns for _, path in TOOL_FILES)
+    if _tool_cache.get("key") != key:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, path in TOOL_FILES:
+                z.writestr(f"{TOOL_NAME}/{name}", path.read_bytes())
+        _tool_cache.update(key=key, data=buf.getvalue())
+    return _tool_cache["data"]
+
+
+def render_tools():
+    """乔丹入口：Z 列在共享盘上时，推荐先用本机小工具全自动上传"""
+    import streamlit as st
+    with st.expander("Z 列场景图在公司共享盘上？用小工具全自动上传", icon=":material/upload_file:"):
+        st.markdown(
+            "网站读不到共享盘，小工具在你自己的电脑上运行：\n"
+            "1. 下载解压，把运营表拖到「上传乔丹场景图.bat」上（第一次输入 rako.im 账号密码，30 天免登录）；\n"
+            "2. 它从共享盘取出 Z 列的图上传到 rako.im（7 天后自动删除），另存「原名-场景图已上传.xlsx」："
+            "Z 列换成网址、只留第一个工作表、图片压缩到 10MB 以内；\n"
+            "3. 把新表格传到这里转换，大卡就直接是场景图网址。\n\n"
+            "电脑要装 Python 3；装了 Pillow 会顺便压缩表格里的图片。也可以不装工具，转换后在下面手动补传。")
+        st.download_button("下载小工具（Windows）", data=tool_zip(), file_name=f"{TOOL_NAME}.zip",
+                           mime="application/zip", on_click="ignore", icon=":material/download:")
 
 
 # ---------------------------------------------------------------- 共享盘场景图补传

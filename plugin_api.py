@@ -13,6 +13,8 @@ Streamlit 不能提供普通的 HTTP 接口，所以单独起一个小服务（�
 - GET  /api/plugin/update/<插件>                                       → 最新版本信息（热更新，不需要登录）
 - GET  /api/plugin/update/<插件>/app.js | ui.html                       → 新版本文件
 - GET  /api/plugin/scene/<文件名>                                       → 表格转化上传的场景图（暂存 7 天，modules/scene_store.py）
+- POST /api/plugin/scene     Authorization: Bearer <token>，请求体是图片本身 → {url, expires_at}
+                             给本机小工具（tools/scene_uploader.py）从公司共享盘自动上传；请求体上限 15MB（nginx 单独放宽）
 出错时返回 {error: "中文提示"}。
 
 热更新：插件的启动器（FigmaPSD 仓库 src/loader.ts，妙笔排图照搬了同一份）每次打开时运行本机已下载的最新版本，
@@ -49,6 +51,9 @@ PORT = int(os.environ.get("PIM_API_PORT", "8502"))
 MAX_BODY = 4096  # 登录 / 注册的请求体很小，多了直接拒绝
 MAX_TOKEN = 128
 IP_LIMIT, IP_WINDOW = 20, 600  # 同一 IP 10 分钟内最多 20 次登录 / 注册（另有 auth 里按用户名的锁定）
+
+SCENE_DAILY = 300  # 每个账号 24 小时内最多上传的场景图张数（只存内存）
+_scene_hits = {}  # 用户 id -> [次数, 窗口开始时间]
 
 _hits = {}  # IP -> [本窗口次数, 窗口开始时间]
 _hits_lock = threading.Lock()
@@ -285,6 +290,8 @@ class Handler(BaseHTTPRequestHandler):
     try:
       if method == "GET" and sub.startswith("/update/"):
         return self._update(sub.split("/")[2:])
+      if method == "POST" and sub == "/scene":
+        return self._scene_upload()
       if method in ("GET", "HEAD") and sub.startswith("/scene/"):
         return self._scene(sub[len("/scene/"):])
       route = ROUTES.get((method, sub))
@@ -313,6 +320,40 @@ class Handler(BaseHTTPRequestHandler):
       raise ApiError(404, "图片不存在或已过期（场景图只保留 7 天）")
     data, content_type = hit
     return self._send_raw(200, data, content_type, cache="public, max-age=86400")
+
+  def _scene_upload(self):
+    """本机小工具上传场景图：要登录令牌（网站 / 插件 / 小工具登录都行），请求体就是图片"""
+    user = auth.user_from_token(self._token())
+    if not user:
+      self.close_connection = True  # 请求体没读，不能复用这个连接
+      raise ApiError(401, "请先登录 rako.im 账号")
+    try:
+      length = int(self.headers.get("Content-Length") or 0)
+    except ValueError:
+      length = -1
+    if length <= 0:
+      self.close_connection = True
+      raise ApiError(400, "没有收到图片")
+    if length > scene_store.MAX_BYTES:
+      self.close_connection = True
+      raise ApiError(413, f"图片不能超过 {scene_store.MAX_BYTES // 1024 // 1024}MB")
+    now = time.time()
+    with _hits_lock:
+      count, start = _scene_hits.get(user["id"], (0, now))
+      if now - start > 86400:
+        count, start = 0, now
+      if count >= SCENE_DAILY:
+        self.close_connection = True
+        raise ApiError(429, f"今天上传的场景图已达 {SCENE_DAILY} 张，请明天再试")
+      _scene_hits[user["id"]] = [count + 1, start]
+    data = self.rfile.read(length)
+    try:
+      url = scene_store.save(data)
+    except ValueError as e:
+      raise ApiError(400, str(e)) from None
+    print(f"[插件接口] {user['username']} 上传场景图 {url.rsplit('/', 1)[1]}（{len(data) // 1024}KB）", file=sys.stderr, flush=True)
+    return self._send(200, {"url": url, "expires_at": int(now + scene_store.KEEP_DAYS * 86400),
+                            "keep_days": scene_store.KEEP_DAYS})
 
   def do_GET(self):
     self._handle("GET")

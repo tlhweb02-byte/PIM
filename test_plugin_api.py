@@ -321,3 +321,39 @@ class SceneTests(ServerTestCase):
     for bad in ("x.png", "../users.db", "0" * 32 + ".gif"):
       self.assertEqual(self.get(bad)[0], 404)
 
+  def post(self, data, token=None):
+    req = urllib.request.Request(f"{self.base}/scene", data=data, method="POST")
+    req.add_header("Content-Type", "application/octet-stream")
+    if token:
+      req.add_header("Authorization", f"Bearer {token}")
+    try:
+      with urllib.request.urlopen(req, timeout=10) as resp:
+        return resp.status, json.loads(resp.read())
+    except urllib.error.HTTPError as e:
+      return e.code, json.loads(e.read() or b"{}")
+
+  def test_upload_needs_login(self):
+    with mock.patch.object(auth, "user_from_token", return_value=None):
+      status, data = self.post(self._png(), token="bad")
+    self.assertEqual(status, 401)
+    self.assertIn("登录", data["error"])
+    self.assertEqual(list(plugin_api.scene_store.DIR.glob("*")) if plugin_api.scene_store.DIR.exists() else [], [])
+
+  def test_upload_and_fetch(self):
+    plugin_api._scene_hits.clear()
+    with mock.patch.object(auth, "user_from_token", return_value={"id": 7, "username": "测试"}):
+      status, data = self.post(self._png(), token="tok")
+      self.assertEqual(status, 200)
+      self.assertEqual(data["keep_days"], 7)
+      name = data["url"].rsplit("/", 1)[1]
+      self.assertEqual(self.get(name)[0], 200)
+      status, data = self.post(b"not an image", token="tok")
+      self.assertEqual(status, 400)
+      self.assertIn("图片", data["error"])
+      with mock.patch.object(plugin_api.scene_store, "MAX_BYTES", 10):
+        status, data = self.post(self._png(), token="tok")
+      self.assertEqual(status, 413)
+      with mock.patch.object(plugin_api, "SCENE_DAILY", 2):
+        status, data = self.post(self._png(), token="tok")
+      self.assertEqual(status, 429)
+

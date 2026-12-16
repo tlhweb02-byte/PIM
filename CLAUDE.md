@@ -17,7 +17,7 @@
 2. **改之前备份**，命名为 `原文件名.bak-简短说明`（例如 `dam_api.py.bak-net`）。`.gitignore` 已经忽略 `*.bak-*`。
 3. **改完跑测试**，全部通过才算完成：
    ```bash
-   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api test_cv_gate test_expand_api test_scene_store
+   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api test_cv_gate test_expand_api test_scene_store test_scene_uploader
    ```
    `test_pages`、`test_expand` 等会连真实接口，比较慢，按需运行。
 4. **改完要手动重启**才会生效：`systemctl restart pim`。
@@ -219,6 +219,10 @@
   - 组件示例改为卡片里要切的变体：`商品类型=模特_上装图`，大卡再加 `, Property 1=全长拉链`（小卡没有科技卖点标签）。素材图为空的格子同样标红。
   - **共享盘场景图补传**（2026-12-16 用户要求，v261216.4）：Z 列常是公司共享盘路径（`\\\\docs\\...\\IM9162-010_LSC_1440x1920.jpg`，「复制文件地址」带的引号会去掉）。服务器在香港进不了公司内网，浏览器也不能凭路径读本机文件，所以**做不到全自动**：转换后页面列出这几张图的文件名和所在文件夹（可粘贴到选择文件窗口地址栏），用户选中上传，按文件名（不分大小写）对上，`产品图link` 换成 rako.im 网址、`图片来源` 写「Z列场景图（rako.im 暂存 7 天）」，下载的表格重新生成（`render_scene_upload`，`mod_07_excel.render_ui` 在下载按钮前调用）。没传完的行仍是共享盘路径、标红。**只给登录用户**上传（访客只提示登录），不占访客体验次数。
   - 暂存在 `modules/scene_store.py`：`data/scene/`（不入库），文件名是内容 SHA-256 前 32 位，同一张图重复上传不多存、重新计 7 天；只收 JPG / PNG / WebP，单张 15MB（网站上传框另有 10MB 上限）。对外地址 `https://rako.im/api/plugin/scene/<文件名>` 由 pim-api 提供（沿用 /api/plugin/ 的 nginx 反代和 CORS *，不用改 nginx），过期的读到时删、pim-api 每小时兜底清理一次，网站存新图时也顺手清。改 `scene_store.py` 后 pim 和 pim-api 都要重启。网址不可猜但拿到就能看，不要用来放敏感图片。测试：`test_scene_store`、`test_plugin_api.SceneTests`、`test_excel_titles`。
+  - **本机小工具全自动上传**（2026-12-16 用户要求，v261216.5）：`tools/scene_uploader.py`（只用 Python 标准库，装了 Pillow 才压图）+ `tools/scene_uploader_win/上传乔丹场景图.bat`（CRLF，`py -3` 找不到再用 `python`）+ `说明.txt`；乔丹入口有折叠框「用小工具全自动上传」，下载的压缩包由 `mod_07_excel_jordan.tool_zip()` 现打（改这三个文件就等于发布新版，不用重启）。用户电脑上装在 `Desktop\\Nike近期文件\\跑图测试\\乔丹场景图上传工具\\`。
+    - 流程：第一次输入 rako.im 账号密码 → `POST /api/plugin/login` 拿令牌存 `%APPDATA%\\rako\\scene_uploader.json`（不存密码，30 天）→ 读第一个工作表的表头（同名列取第一列，和网站一致）和 `link` 列 → 共享盘 / 本机路径的图逐张 `POST /api/plugin/scene`（请求体是图片本身，要 Bearer 令牌，每账号 24 小时最多 300 张）→ 另存「原名-场景图已上传.xlsx」→ 打开乔丹转换页。断网、没登录、超额时后面的不再试；失败的行保留原路径，网站上可以再手动补传。
+    - 另存的表格按**关系图从根出发只带用得到的部件**：只留第一个工作表，去掉外部链接、计算链、数据透视缓存、`docProps/app.xml`、指向别的工作表的定义名称，公式换成当前值（WPS 的 DISPIMG 单元格图片公式保留），WPS 单元格图片只留这一页用到的，大于 200KB 的图转 JPEG（最长边 1200，变大就不转）。用户 55.7MB 的原表 → 1.06MB。
+    - nginx：`location = /api/plugin/scene` 单独放宽到 `client_max_body_size 16m`（模板 `deploy/nginx-pim-api.conf`，线上 `/etc/nginx/snippets/pim-api.conf`，备份 `.bak-scenetool`），其余 /api/plugin/ 接口仍是 16k、pim-api 的 JSON 请求体仍是 4KB。
   - 注意：表格转稿插件目前只会切换**模板本身**的变体（「变体列」），不会切换卡片里嵌套的 `#科技卖点标签` 实例，这一项暂时要在 Figma 里手动换或改插件。
   - 页面、上传、访客体验（两个入口共用 1 次）、统计（都记「转化表格」）都在 `mod_07_excel.render_ui` 共用；两个入口各用一个上传框（`excel-upload-<入口>`），切换时不会拿旧文件按另一套规则转。
   - logo 来自用户 Figma 品牌 LOGO 组件（NIKE 黑、JORDAN 黑），存在 `assets/brands/*.svg`，由 `_brand_css()` 转成 data URI 做按钮的 CSS 遮罩，颜色跟随按钮文字（深浅主题、选中都自动变），样式在 `assets/excel.css`，只用 motion.css 变量。

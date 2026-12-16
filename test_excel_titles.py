@@ -326,6 +326,25 @@ class ExcelTitleTests(unittest.TestCase):
             self.assertTrue(any('登录后可上传场景图' in i.value for i in at.info))
             self.assertEqual(uploader.call_count, 1)
 
+    def test_jordan_tool_download(self):
+        """乔丹入口有本机小工具下载，压缩包里是脚本、启动器和说明"""
+        import zipfile
+        from streamlit.testing.v1 import AppTest
+        from modules import mod_07_excel_jordan as jordan
+        with zipfile.ZipFile(io.BytesIO(jordan.tool_zip())) as z:
+            self.assertEqual(sorted(z.namelist()), sorted(f'乔丹场景图上传工具/{n}' for n, _ in jordan.TOOL_FILES))
+            bat = z.read('乔丹场景图上传工具/上传乔丹场景图.bat')
+            self.assertIn(b'\r\n', bat)  # Windows 换行
+            self.assertIn(b'scene_uploader.py', bat)
+        app = AppTest.from_string('from modules.mod_07_excel import render_ui\nrender_ui()')
+        app.query_params['brand'] = 'jordan'
+        app.run()
+        self.assertEqual(len(app.exception), 0)
+        self.assertIn('小工具', app.get('status')[0].label)  # 带图标的折叠框在 AppTest 里是 status
+        self.assertEqual(app.get('download_button')[0].label, '下载小工具（Windows）')
+        outlet = AppTest.from_string('from modules.mod_07_excel import render_ui\nrender_ui()').run()
+        self.assertEqual(len(outlet.get('status')), 0)  # 奥莱入口没有
+
     def test_jordan_rejects_outlet_sheet(self):
         from modules import mod_07_excel_jordan as jordan
         uploaded = io.BytesIO()
