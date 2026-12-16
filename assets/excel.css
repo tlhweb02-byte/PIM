@@ -1,0 +1,16 @@
+/* 表格转化 /excel：顶部两个入口（Nike 奥莱 / Nike 乔丹，2026-12-15 用户要求）。
+   颜色只用 motion.css 的变量；logo 由 mod_07_excel._brand_css() 写进 --logo（SVG 遮罩，颜色跟随按钮文字）。 */
+.st-key-excel-brands { max-width: 32rem; margin: 0.25rem 0 0.5rem; }
+[class*="st-key-excel-brand-"] button {
+  min-height: 3.75rem; justify-content: flex-start; gap: 0.75rem;
+  padding: 0.6rem 1.1rem; border-radius: 14px;
+}
+[class*="st-key-excel-brand-"] button::before {
+  content: ""; flex: none; width: 2.4rem; height: 1.6rem; background: currentColor;
+  -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat;
+}
+[class*="st-key-excel-brand-"] button > div, [class*="st-key-excel-brand-"] button > div > span { justify-content: flex-start; }
+[class*="st-key-excel-brand-"] button p { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; }
+@media (prefers-reduced-motion: no-preference) {
+  [class*="st-key-excel-brand-"] button { transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+}

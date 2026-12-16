@@ -1,3 +1,7 @@
+import base64
+import sys
+from pathlib import Path
+
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -52,9 +56,43 @@ def get_download_filename(converted_at=None):
     return f"{converted_at.month}月{converted_at.day}日线框提取.xlsx"
 
 try:
-    from modules import mod_stats, trial
+    from modules import mod_stats, trial, mod_07_excel_jordan
 except ImportError:
     import mod_stats
+    import mod_07_excel_jordan
+
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+# 页面顶部两个入口（2026-12-15 用户要求）：本文件的规则给 Nike 奥莱（原来唯一的一套），
+# Nike 乔丹是复制出来的独立规则 mod_07_excel_jordan.py。键 → (按钮文字, logo 文件)；选中项写进网址 ?brand=
+BRANDS = {
+    "outlet": ("Nike 奥莱", "nike.svg"),
+    "jordan": ("Nike 乔丹", "jordan.svg"),
+}
+
+
+def _rules(brand):
+    """所选入口用的整理规则模块（都提供 MODULE_VERSION / process_excel / get_download_filename）"""
+    return mod_07_excel_jordan if brand == "jordan" else sys.modules[__name__]
+
+
+def _current_brand():
+    brand = st.query_params.get("brand") or st.session_state.get("excel_brand") or "outlet"
+    return brand if brand in BRANDS else "outlet"
+
+
+def _select_brand(key):
+    st.session_state.excel_brand = key
+    st.query_params["brand"] = key
+
+
+@st.cache_data(show_spinner=False)
+def _brand_css():
+    """按钮里的 logo：SVG 做遮罩、底色用文字色，深浅主题、选中与否都自动跟着变（assets/excel.css）"""
+    rules = []
+    for key, (_, logo) in BRANDS.items():
+        data = base64.b64encode((ASSETS / "brands" / logo).read_bytes()).decode()
+        rules.append(f'.st-key-excel-brand-{key} button {{ --logo: url("data:image/svg+xml;base64,{data}"); }}')
+    return "<style>" + "\n".join(rules) + "</style>"
 
 def get_component_example(name_str):
     """根据中文名称提取对应的组件示例"""
@@ -386,14 +424,25 @@ def process_excel(uploaded_file):
     return df, output_buffer
 
 def render_ui():
+    brand = _current_brand()
+    rules = _rules(brand)
+    st.html(ASSETS / "excel.css")
+    st.html(_brand_css())
     st.title("表格转化", anchor=False)
-    st.caption(f"v{MODULE_VERSION}")
+    st.caption(f"v{rules.MODULE_VERSION}")
     # 2026-12-07：同样的整理规则做成了可自定义的 Figma 插件（/figma-table）
     st.caption("想在 Figma 里直接用、或自己定整理规则：[浣客·表格转稿 Figma 插件](/figma-table)")
+    with st.container(key="excel-brands", horizontal=True, gap="small"):
+        for key, (label, _) in BRANDS.items():
+            st.button(label, key=f"excel-brand-{key}", width="stretch",
+                      type="primary" if key == brand else "secondary",
+                      on_click=_select_brand, args=(key,))
     banner = trial.Banner("excel")
 
+    # 两个入口各用一个上传框：切换入口时不会拿上一个入口的文件按另一套规则转换
     uploaded_file = st.file_uploader(
-        "运营 Excel", type=["xlsx", "xls"], label_visibility="collapsed"
+        f"{BRANDS[brand][0]} 运营 Excel", type=["xlsx", "xls"], label_visibility="collapsed",
+        key=f"excel-upload-{brand}",
     )
     if uploaded_file is None:
         return
@@ -414,7 +463,7 @@ def render_ui():
 
     try:
         with st.spinner("转换中..."):
-            df_result, output_buffer = process_excel(uploaded_file)
+            df_result, output_buffer = rules.process_excel(uploaded_file)
         try:
             mod_stats.record_excel_cleaning(1)
         except Exception as e:
@@ -430,7 +479,7 @@ def render_ui():
     st.download_button(
         label="下载标准清单",
         data=output_buffer,
-        file_name=get_download_filename(),
+        file_name=rules.get_download_filename(),
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         type="primary",
         on_click="ignore",

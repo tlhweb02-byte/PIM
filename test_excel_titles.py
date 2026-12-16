@@ -121,6 +121,38 @@ class ExcelTitleTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0)
         self.assertEqual(app.title[0].value, '表格转化')
         self.assertEqual(app.caption[0].value, f'v{MODULE_VERSION}')
+        # 两个入口，默认 Nike 奥莱
+        self.assertEqual([b.label for b in app.button], ['Nike 奥莱', 'Nike 乔丹'])
+        self.assertEqual(app.button(key='excel-brand-outlet').proto.type, 'primary')
+
+    def test_switch_to_jordan(self):
+        from streamlit.testing.v1 import AppTest
+        from modules import mod_07_excel_jordan as jordan
+        app = AppTest.from_string('from modules.mod_07_excel import render_ui\nrender_ui()').run()
+        app.button(key='excel-brand-jordan').click().run()
+        self.assertEqual(len(app.exception), 0)
+        self.assertEqual(app.query_params['brand'], ['jordan'])
+        self.assertEqual(app.caption[0].value, f'v{jordan.MODULE_VERSION}')
+        self.assertEqual(app.button(key='excel-brand-jordan').proto.type, 'primary')
+        self.assertEqual(app.button(key='excel-brand-outlet').proto.type, 'secondary')
+
+    def test_jordan_copy(self):
+        """乔丹是复制出来的独立规则：目前结果与奥莱相同，只有下载文件名不同"""
+        from modules import mod_07_excel_jordan as jordan
+        for name, feature, expected in self.CASES:
+            with self.subTest(name=name, feature=feature):
+                self.assertEqual(jordan.simplify_title(pd.Series({'名称': name, '卖点': feature})), expected)
+                self.assertEqual(jordan.get_component_example(expected), get_component_example(expected))
+        source = pd.DataFrame([["模块", "名称", "商品卖点"]] +
+                              [["商品", name, feature] for name, feature, _ in self.CASES])
+        uploaded = io.BytesIO()
+        source.to_excel(uploaded, index=False, header=False)
+        uploaded.seek(0)
+        result, exported = jordan.process_excel(uploaded)
+        self.assertEqual(result['中文名称'].tolist(), [t for _, _, t in self.CASES])
+        self.assertEqual(pd.ExcelFile(exported).sheet_names, ['首页线框', '最终视觉稿'])
+        self.assertEqual(jordan.get_download_filename(datetime(2026, 10, 28, 17, tzinfo=timezone.utc)),
+                         '10月29日乔丹线框提取.xlsx')
 
 
 if __name__ == '__main__':
