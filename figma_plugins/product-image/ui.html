@@ -68,10 +68,49 @@
     }
     .header h1 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; }
     .brand { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+    /* v1.4.2：Logo + 插件名可点，打开 rako.im/figma-product；悬停时浮起小箭头提示是外链 */
+    .brand-wrap { position: relative; min-width: 0; }
+    .brand-link {
+      color: inherit; text-decoration: none; border-radius: 8px;
+      margin: -4px -6px; padding: 4px 6px; transition: background-color .15s ease;
+    }
+    .brand-link:hover { background: var(--bg-hover); }
+    .brand-link:focus-visible { outline: 2px solid var(--text-brand); outline-offset: 1px; }
+    .brand-link .logo-mark { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+    .brand-link:hover .logo-mark { transform: rotate(-10deg) scale(1.12); }
+    .brand-ext { width: 12px; height: 12px; color: var(--text-tertiary); opacity: 0; transform: translate(-4px, 2px); transition: opacity .15s ease, transform .15s ease; }
+    .brand-link:hover .brand-ext, .brand-link:focus-visible .brand-ext { opacity: 1; transform: none; color: var(--text-brand); }
+    .coach {
+      position: absolute; top: calc(100% + 10px); left: -4px; z-index: 20; width: 236px;
+      display: flex; align-items: flex-end; gap: var(--space-2);
+      padding: 10px 10px 10px 12px; border-radius: 8px;
+      background: var(--figma-color-bg-brand, #0d99ff); color: var(--figma-color-text-onbrand, #fff);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .18); font-size: 12px; line-height: 1.5;
+      animation: coach-in .3s ease-out both;
+    }
+    .coach::before {
+      content: ""; position: absolute; top: -5px; left: 14px; width: 10px; height: 10px;
+      background: inherit; transform: rotate(45deg); border-radius: 2px;
+    }
+    .coach-text { flex: 1; }
+    .coach-text b { display: block; font-weight: 600; }
+    .coach-close {
+      flex: none; border: 0; border-radius: 6px; padding: 2px 8px; cursor: pointer; font: inherit; font-weight: 500;
+      background: rgba(255, 255, 255, .22); color: inherit;
+    }
+    .coach-close:hover { background: rgba(255, 255, 255, .34); }
+    .coach[hidden], .app:not([data-auth="in"]) .coach { display: none; }
+    @keyframes coach-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .coach, .brand-link .logo-mark, .brand-ext { animation: none; transition: none; } }
+    .home-link { display: inline-flex; align-items: center; gap: 4px; color: var(--text-brand); text-decoration: none; }
+    .home-link:hover { text-decoration: underline; }
+    .home-link .icon { width: 12px; height: 12px; }
     .logo-mark { width: 24px; height: 24px; flex: none; fill: var(--text); }
     .logo-mark-sm { width: 16px; height: 16px; fill: currentColor; }
     .wordmark { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 12px; letter-spacing: -0.2px; }
     .wordmark b { font-weight: 800; }
+    a.wordmark { text-decoration: none; border-radius: 4px; }
+    a.wordmark:hover b { color: var(--text-brand); }
     .wordmark b + span { font-weight: 500; color: var(--text-secondary); margin-left: -6px; }
     .version {
       font-size: 12px; font-weight: 500; color: var(--text-secondary);
@@ -382,12 +421,21 @@
 
   <div class="app" id="app" data-auth="checking">
     <header class="header">
-      <div class="brand">
-        <svg class="logo-mark" role="img" aria-label="rako.im"><use href="#logo-mark"/></svg>
-        <h1>浣客·妙笔排图</h1>
+      <div class="brand-wrap">
+        <a class="brand brand-link" id="brand-link" href="https://rako.im/figma-product" target="_blank" rel="noopener"
+           title="打开插件主页 rako.im/figma-product：使用教程、示例表格、更新记录" aria-describedby="brand-coach-text">
+          <svg class="logo-mark" role="img" aria-label="rako.im"><use href="#logo-mark"/></svg>
+          <h1>浣客·妙笔排图</h1>
+          <svg class="icon brand-ext" aria-hidden="true"><use href="#i-external"/></svg>
+        </a>
+        <!-- 第一次用时的引导气泡：点 Logo 或「知道了」后不再出现（记在 figma.clientStorage 的 ui-prefs） -->
+        <div class="coach" id="brand-coach" role="note" hidden>
+          <div class="coach-text" id="brand-coach-text"><b>点 Logo 打开插件主页</b>使用教程、示例表格、更新记录都在 rako.im</div>
+          <button type="button" class="coach-close" id="brand-coach-close">知道了</button>
+        </div>
       </div>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.4.1</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.4.2</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -653,12 +701,13 @@
             <li>「只跑价格/文案」：切换变体、更新价格和文案，保留现有产品图</li>
             <li>单个：在 Figma 选中一张商品卡，在列表里点选商品后点击「应用到选中元素」</li>
           </ol>
+          <p style="margin:8px 0 0"><a class="home-link" href="https://rako.im/figma-product" target="_blank" rel="noopener">图文教程、示例表格和更新记录：rako.im/figma-product<svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a></p>
         </div>
       </details>
     </main>
 
     <footer class="footer">
-      <span class="wordmark" aria-label="rako.im"><svg class="logo-mark logo-mark-sm" aria-hidden="true"><use href="#logo-mark"/></svg><b>rako</b><span>.im</span></span>
+      <a class="wordmark home-wordmark" href="https://rako.im/figma-product" target="_blank" rel="noopener" title="打开插件主页：使用教程、更新记录" aria-label="rako.im 插件主页"><svg class="logo-mark logo-mark-sm" aria-hidden="true"><use href="#logo-mark"/></svg><b>rako</b><span>.im</span></a>
       <button class="link-btn" id="cancel" type="button">关闭插件</button>
     </footer>
   </div>
@@ -1233,6 +1282,8 @@
         }
       } else if (msg.type === 'gviz-jsonp') {
         gvizJsonp(msg.id, msg.url);
+      } else if (msg.type === 'pref:state') {
+        if (msg.key === 'brandCoachSeen' && !msg.value) coach.hidden = false;
       } else if (msg.type === 'sheet:state') {
         applySheetSettings(msg.settings);
       } else if (msg.type === 'load-image') {
@@ -1241,6 +1292,17 @@
         });
       }
     };
+
+    // ===== Logo 引导气泡（v1.4.2）：登录后第一次打开时提示「点 Logo 打开插件主页」，点过 Logo 或「知道了」就不再出现 =====
+    const coach = $('brand-coach');
+    function dismissCoach() {
+      if (coach.hidden) return;
+      coach.hidden = true;
+      parent.postMessage({ pluginMessage: { type: 'pref:set', key: 'brandCoachSeen', value: true } }, '*');
+    }
+    $('brand-coach-close').addEventListener('click', dismissCoach);
+    $('brand-link').addEventListener('click', dismissCoach);
+    parent.postMessage({ pluginMessage: { type: 'pref:get', key: 'brandCoachSeen' } }, '*');
 
     updateSettingsMeta();
     renderProductList();

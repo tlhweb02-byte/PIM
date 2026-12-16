@@ -217,7 +217,7 @@
   function _classCallCheck(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
   }
-  var PLUGIN_VERSION = "v1.4.1";
+  var PLUGIN_VERSION = "v1.4.2";
   figma.showUI(__html__, {
     width: 420,
     height: 680,
@@ -599,6 +599,22 @@
     return void 0;
   }
   var SHEET_SETTINGS_KEY = "sheet-settings";
+  var UI_PREFS_KEY = "ui-prefs";
+  function handlePrefMessage(msg) {
+    if (!msg || msg.type !== "pref:get" && msg.type !== "pref:set") return false;
+    var key = String(msg.key || "");
+    figma.clientStorage.getAsync(UI_PREFS_KEY).then(function(v) {
+      var prefs = v && typeof v === "object" ? v : {};
+      if (msg.type === "pref:set") {
+        prefs[key] = msg.value;
+        return figma.clientStorage.setAsync(UI_PREFS_KEY, prefs);
+      }
+      figma.ui.postMessage({ type: "pref:state", key, value: prefs[key] });
+    }).catch(function() {
+      if (msg.type === "pref:get") figma.ui.postMessage({ type: "pref:state", key, value: false });
+    });
+    return true;
+  }
   function handleSheetSettingsMessage(msg) {
     if (!msg || typeof msg.type !== "string" || msg.type.indexOf("sheet:") !== 0) return false;
     if (msg.type === "sheet:load") {
@@ -1470,6 +1486,7 @@
   figma.ui.onmessage = function(msg) {
     if (handleAccountMessage(msg)) return;
     if (handleSheetSettingsMessage(msg)) return;
+    if (handlePrefMessage(msg)) return;
     if (handleGvizMessage(msg)) return;
     if (msg && typeof msg.type === "string" && msg.type.indexOf("upd:") === 0) return;
     return handlePluginMessage(msg);
