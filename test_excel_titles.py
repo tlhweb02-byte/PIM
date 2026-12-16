@@ -136,24 +136,67 @@ class ExcelTitleTests(unittest.TestCase):
         self.assertEqual(app.button(key='excel-brand-jordan').proto.type, 'primary')
         self.assertEqual(app.button(key='excel-brand-outlet').proto.type, 'secondary')
 
-    def test_jordan_copy(self):
-        """乔丹是复制出来的独立规则：目前结果与奥莱相同，只有下载文件名不同"""
+    def test_jordan_rules(self):
+        """乔丹店运营表：按表头认列，输出列名对应 Figma 图层，科技卖点归到组件变体（SKU 为虚构）"""
         from modules import mod_07_excel_jordan as jordan
-        for name, feature, expected in self.CASES:
-            with self.subTest(name=name, feature=feature):
-                self.assertEqual(jordan.simplify_title(pd.Series({'名称': name, '卖点': feature})), expected)
-                self.assertEqual(jordan.get_component_example(expected), get_component_example(expected))
-        source = pd.DataFrame([["模块", "名称", "商品卖点"]] +
-                              [["商品", name, feature] for name, feature, _ in self.CASES])
+        blank = [None] * 12
+        head = [None, None, '二级 标题/文案/TAB', '三级 标题/文案/TAB', 'local', '序号', 'SKU', '产品图link',
+                'CN', 'CN Reason-To-Buy', '科技卖点标签', '到手价']
+        def row(level2, level3, local, no, sku, cn, tag, price):
+            return [None, None, level2, level3, local, no, sku, f'https://img.test/{sku}.png', cn, tag, tag, price]
+        sheet = [blank, head,
+                 row('男子', '羽绒/棉服', None, 1, 'TS0001-010', '男子防风防水三合一两件套羽绒内胆夹克硬壳冲锋衣', '全长拉链开襟', 2999),
+                 row(None, None, '✅', 2, 'TS0002-010', '男子羽绒夹克', '全长拉链开襟设计', 1699),
+                 row(None, None, None, 3, 'TS0003-010', 'THERMA-FIT 锁热科技男子拒水马甲', '双向拉链开襟设计', 899),
+                 row(None, '裤装', None, 1, 'TS0004-010', 'JORDAN 男子足球夹克', '松紧抽绳 专属贴合', 1099),
+                 row(None, None, None, 2, 'TS0005-010', '#N/A', '#N/A', 699),
+                 row(None, None, None, 3, 'TS0006-010', 'DRI-FIT 速干科技男子长袖上衣', '导湿速干 保持干爽', 299),
+                 [None] * 3 + ['探索更多'] + [None] * 8,
+                 row('女子/儿童', None, None, 1, 'TS0007-010', '女子长裤', '弹性腰部', 499)]
         uploaded = io.BytesIO()
-        source.to_excel(uploaded, index=False, header=False)
+        pd.DataFrame(sheet).to_excel(uploaded, index=False, header=False)
         uploaded.seek(0)
         result, exported = jordan.process_excel(uploaded)
-        self.assertEqual(result['中文名称'].tolist(), [t for _, _, t in self.CASES])
-        self.assertEqual(pd.ExcelFile(exported).sheet_names, ['首页线框', '最终视觉稿'])
+        self.assertEqual(list(result.columns), jordan.OUTPUT_COLUMNS)
+        self.assertEqual(result['SKU'].tolist(), [f'TS000{i}-010' for i in range(1, 7)])  # 女子页不收
+        self.assertEqual(result['分组'].tolist(), ['羽绒/棉服'] * 3 + ['裤装'] * 3)
+        self.assertEqual(result['卡片'].tolist(), ['商品卡_服饰', '商品卡_大'] + ['商品卡_服饰'] * 4)
+        self.assertEqual(result['CN'].tolist(), ['男子三合一冲锋衣', '男子羽绒夹克', '男子拒水马甲',
+                                                 '男子足球夹克', '', '男子长袖上衣'])
+        self.assertEqual(result['科技卖点标签'].tolist(), ['全长拉链', '全长拉链', '双向拉链', '松紧抽绳', '', '导湿速干'])
+        self.assertEqual(result['组件示例'][0], 'Property 1=全长拉链')
+        self.assertEqual(result['组件示例'][4], '')
+        self.assertEqual(result['到手价'].tolist(), [2999, 1699, 899, 1099, 699, 299])
+        workbook = load_workbook(exported)
+        self.assertEqual(workbook.sheetnames, ['首页线框', '最终视觉稿'])
+        sheet = workbook['首页线框']
+        for column in ('CN', '科技卖点标签'):
+            col = jordan.OUTPUT_COLUMNS.index(column) + 1
+            self.assertEqual(sheet.cell(row=6, column=col).fill.fgColor.rgb, 'FFFFC7CE')  # #N/A 那行标红
+            self.assertIsNone(sheet.cell(row=2, column=col).fill.patternType)
+        workbook.close()
         self.assertEqual(jordan.get_download_filename(datetime(2026, 10, 28, 17, tzinfo=timezone.utc)),
                          '10月29日乔丹线框提取.xlsx')
 
+    def test_jordan_tech_tags(self):
+        from modules.mod_07_excel_jordan import identify_tech_tag
+        for text, name, expected in [
+            ('可拆式拉链设计', '', '可拆拉链'), ('全长拉链开襟连帽衫', '', '全长拉链'),
+            ('摇粒绒面料 舒适穿着', '', '摇粒绒面'), ('轻微落肩设计 超宽松版型', '', '宽松版型'),
+            ('加绒针织面料 舒适穿着', '', '加绒针织'), ('弹性腰部 理想贴合', '', '弹性腰部'),
+            ('经典版型 是日常休闲', '', '经典版型'), ('', 'THERMA-FIT 男子夹克', '保暖性能'),
+            ('#N/A', '', ''), ('', '男子长裤', ''),
+        ]:
+            with self.subTest(text=text, name=name):
+                self.assertEqual(identify_tech_tag(text, name), expected)
+
+    def test_jordan_rejects_outlet_sheet(self):
+        from modules import mod_07_excel_jordan as jordan
+        uploaded = io.BytesIO()
+        pd.DataFrame([["模块", "名称", "卖点"], ["A", "男子短袖T恤", "透气"]]).to_excel(uploaded, header=False, index=False)
+        uploaded.seek(0)
+        with self.assertRaisesRegex(ValueError, "SKU"):
+            jordan.process_excel(uploaded)
 
 if __name__ == '__main__':
     unittest.main()

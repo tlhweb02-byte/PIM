@@ -1,8 +1,13 @@
-"""表格转化 · Nike 乔丹：整理规则（2026-12-15 用户要求，从 Nike 奥莱的 mod_07_excel.py 复制一份）。
+"""表格转化 · Nike 乔丹：整理规则（2026-12-15 从 Nike 奥莱的 mod_07_excel.py 复制，2026-12-16 按乔丹店表格改写）。
 
-两套规则各自独立，乔丹以后按自己的表格改这里即可，不影响奥莱；
-页面入口、上传、访客体验和统计都在 mod_07_excel.render_ui 里共用。
-目前与奥莱规则完全相同，唯一差别：下载文件名是「M月D日乔丹线框提取.xlsx」。
+乔丹店的运营表与奥莱完全不同：没有「模块」列，表头行里有 SKU、CN、CN Reason-To-Buy、科技卖点标签、到手价、产品图link 等，
+三级分组（羽绒/棉服、夹克外套…）是合并单元格。只读第一个工作表（男子页），二级分组换成别的（女子/儿童）就停。
+
+输出列名与 Figma 跑图模板的图层名一致（#产品图link、#CN、#到手价、#科技卖点标签），浣客·表格转稿插件按列名直接填：
+- CN：原中文名称按奥莱同一套规则简化成 6～8 个字（乔丹加了冲锋衣、三合一、运动项目等），修饰词避开科技卖点；
+- 科技卖点标签：把原文归到 Figma 组件集「科技卖点标签」的 11 个变体之一；组件示例写成「Property 1=变体」；
+- 卡片：local 列打 ✅ 的是大卡（商品卡_大，带科技卖点标签），其余商品卡_服饰。
+简化不了、卖点认不出的格子标浅红，提醒人工核对。下载文件名是「M月D日乔丹线框提取.xlsx」。
 """
 import pandas as pd
 import numpy as np
@@ -12,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 import unicodedata
 from openpyxl.styles import PatternFill
 
-MODULE_VERSION = "261215.1"
+MODULE_VERSION = "261216.1"
 CHINA_TIMEZONE = timezone(timedelta(hours=8))
 
 # 二次识别按具体品类优先排列；只凭明确品类词判断，不以材质/功能猜品类。
@@ -56,65 +61,52 @@ def get_download_filename(converted_at=None):
     converted_at = converted_at.astimezone(CHINA_TIMEZONE)
     return f"{converted_at.month}月{converted_at.day}日乔丹线框提取.xlsx"
 
-def get_component_example(name_str):
-    """根据中文名称提取对应的组件示例"""
-    # 处理NaN值 - 使用更安全的方法
-    if name_str is None:
-        return "类型=静物, 模式=跑图"
-    
-    # 转换为字符串并检查
-    try:
-        name_str = str(name_str).strip()
-    except:
-        return "类型=静物, 模式=跑图"
-    
-    if name_str.lower() == 'nan' or name_str == '' or name_str == 'None':
-        return "类型=静物, 模式=跑图"
-    
-    # 鞋子类关键词
-    shoe_keywords = ["训练鞋", "运动鞋", "运动靴", "跑步鞋", "篮球鞋", "足球鞋", "网球鞋", "羽毛球鞋", "帆布鞋", "休闲鞋", "板鞋", "老爹鞋", "气垫鞋", "凉鞋", "童鞋", "鞋"]
-    
-    # 检查是否是鞋子类
-    is_shoe = any(keyword in name_str for keyword in shoe_keywords) or any(
-        category in name_str for category, _, group in SECONDARY_CATEGORIES if group == "shoe")
-    
-    if is_shoe:
-        # 鞋子类细分
-        if "男子" in name_str or "男" in name_str:
-            return "类型=鞋子静物A（男子）, 模式=跑图"
-        elif "女子" in name_str or "女" in name_str:
-            return "类型=鞋子静物A（女子）, 模式=跑图"
-        elif "大童" in name_str or "男女童" in name_str or "男童" in name_str or "女童" in name_str:
-            return "类型=鞋子静物A（大童）, 模式=跑图"
-        elif "幼童" in name_str:
-            return "类型=鞋子静物A（幼童）, 模式=跑图"
-        elif "婴童" in name_str or "宝宝" in name_str:
-            return "类型=鞋子静物A（婴童）, 模式=跑图"
-        else:
-            return "类型=鞋子静物A（男子）, 模式=跑图"  # 默认男子
-    
-    # 上装类关键词
-    top_keywords = ["卫衣", "运动衫", "马甲", "夹克", "羽绒", "棉服", "T恤", "短袖", "衬衫", "上衣", "内衣", "连帽衫", "球衣", "篮球衣", "连体衣"]
-    
-    # 检查是否是上装类
-    is_top = any(keyword in name_str for keyword in top_keywords) or any(
-        category in name_str for category, _, group in SECONDARY_CATEGORIES if group == "top")
-    
-    if is_top:
-        return "类型=上装模特, 模式=跑图"
-    
-    # 下装类关键词
-    bottom_keywords = ["长裤", "短裤", "紧身裤", "运动裤", "半身裙", "连裤裙", "裙子"]
-    
-    # 检查是否是下装类
-    is_bottom = any(keyword in name_str for keyword in bottom_keywords) or any(
-        category in name_str for category, _, group in SECONDARY_CATEGORIES if group == "bottom")
-    
-    if is_bottom:
-        return "类型=下装模特, 模式=跑图"
-    
-    # 默认返回静物
-    return "类型=静物, 模式=跑图"
+# Figma 组件集「科技卖点标签」（属性 Property 1）的变体 → 表格原文里的关键词；从上往下先匹配先用
+TECH_TAG_PROPERTY = "Property 1"
+TECH_TAGS = (
+    ("可拆拉链", ("可拆",)),
+    ("双向拉链", ("双向拉链",)),
+    ("全长拉链", ("全长拉链", "全拉链")),
+    ("松紧抽绳", ("抽绳",)),
+    ("导湿速干", ("速干", "导湿", "dri-fit")),
+    ("摇粒绒面", ("摇粒绒",)),
+    ("加绒针织", ("加绒", "抓绒")),
+    ("弹性腰部", ("弹性腰", "松紧腰")),
+    ("宽松版型", ("宽松", "oversize", "落肩")),
+    ("经典版型", ("经典版型",)),
+    ("保暖性能", ("保暖", "锁热", "therma-fit")),
+)
+
+
+def _clean(value):
+    """单元格转文字；空值、#N/A 这类公式错误都当空"""
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return ""
+    text = str(value).strip()
+    return "" if text.lower() in ("nan", "none") or text.startswith("#") else text
+
+
+def identify_tech_tag(tag_text, name=""):
+    """科技卖点标签：先按表格「科技卖点标签」原文认，认不出再看商品名称（THERMA-FIT、DRI-FIT 等）"""
+    for text in (tag_text, name):
+        normalized = unicodedata.normalize("NFKC", _clean(text)).casefold()
+        if not normalized:
+            continue
+        for tag, keywords in TECH_TAGS:
+            if any(k in normalized for k in keywords):
+                return tag
+    return ""
+
+
+def get_component_example(tag):
+    """组件示例：Figma 变体写法「Property 1=全长拉链」，没有标签时为空"""
+    return f"{TECH_TAG_PROPERTY}={tag}" if tag else ""
+
+
+# 乔丹：「男子三合一冲锋衣」要 8 个字，上限放宽到 8（奥莱是 7）
+MAX_TITLE_LEN = 8
+LEAD_KEYWORDS = ("三合一", "两件套", "足球", "篮球", "高尔夫", "网球", "训练")
+
 
 def simplify_title(row):
     name_str = str(row.get('名称', '')).strip() if pd.notna(row.get('名称')) else ""
@@ -125,6 +117,8 @@ def simplify_title(row):
 
     if "耐高系列男女童大童速干双面穿篮球球衣" in name_str:
         return "大童速干篮球衣"
+    # 乔丹：OVERSIZE 风按「宽松」算修饰词
+    name_str = re.sub(r"\s*oversize\s*风?", "宽松", name_str, flags=re.I)
 
     # 1. 提取性别/年龄前缀 (prefix)
     prefix = ""
@@ -165,6 +159,8 @@ def simplify_title(row):
         suffix = "短裤"
     elif "长裤" in name_str or "运动裤" in name_str:
         suffix = "长裤"
+    elif "冲锋衣" in name_str:  # 乔丹：冲锋衣常带「羽绒内胆」「夹克」字样，要先于夹克识别
+        suffix = "冲锋衣"
     elif "卫衣" in name_str or "连帽衫" in name_str:
         suffix = "卫衣"
     elif "运动衫" in name_str:
@@ -244,8 +240,10 @@ def simplify_title(row):
     ]
     functional_matches = [kw for kw in functional_keywords
                           if kw in name_str and kw not in prefix and kw not in suffix]
-    mid = next((kw for kw in functional_matches if not is_overlapping_with_feat(kw, feat_str)),
-               "")
+    # 乔丹：款式结构（三合一）、运动项目（足球夹克…）比功能词更能区分商品，排在最前
+    lead_matches = [kw for kw in LEAD_KEYWORDS if kw in name_str and kw not in suffix]
+    mid = next((kw for kw in lead_matches + functional_matches
+                if not is_overlapping_with_feat(kw, feat_str)), "")
     if not mid and suffix == "跑步鞋":
         mid = next((terrain for terrain in ["公路", "越野"]
                     if terrain in name_str and not is_overlapping_with_feat(terrain, feat_str)), "")
@@ -258,7 +256,7 @@ def simplify_title(row):
         ]
         detail_matches = [kw for kw in detail_keywords
                           if kw in name_str and kw not in suffix
-                          and len(prefix + kw + suffix) <= 7]
+                          and len(prefix + kw + suffix) <= MAX_TITLE_LEN]
         mid = next((kw for kw in detail_matches if not is_overlapping_with_feat(kw, feat_str)),
                    "")
 
@@ -299,88 +297,108 @@ def simplify_title(row):
                     res = candidate
                     break
 
-    if len(res) > 7:
-        res = res[:7]
+    if len(res) > MAX_TITLE_LEN:
+        res = res[:MAX_TITLE_LEN]
 
     return res
 
-def process_excel(uploaded_file):
-    df_raw = pd.read_excel(uploaded_file, header=None)
-    
-    start_row, start_col = None, None
+HEADER_KEYS = ("SKU", "CN")
+OUTPUT_COLUMNS = ["分组", "序号", "卡片", "SKU", "产品图link", "CN", "原中文名", "到手价",
+                  "科技卖点标签", "组件示例", "卖点原文"]
+CHECK_COLUMNS = ("CN", "科技卖点标签")  # 空着的格子标浅红，提醒人工核对
+UNRESOLVED_FILL = "FFFFC7CE"
+
+
+def _find_header(df_raw):
+    """表头行：同一行里有「SKU」和「CN」两个格子；返回 (行号, {表头: 第一次出现的列号})"""
     for r in range(len(df_raw)):
+        cols = {}
         for c in range(len(df_raw.columns)):
-            val = str(df_raw.iloc[r, c]).replace('\n', '').replace('\r', '').strip()
-            if '模块' in val:
-                start_row, start_col = r, c
-                break
-        if start_row is not None:
-            break
-            
-    if start_row is None:
-        raise ValueError("未在表格中找到包含 '模块' 关键词的单元格！")
+            text = _clean(df_raw.iloc[r, c]).replace("\n", "")
+            if text and text not in cols:
+                cols[text] = c
+        if all(k in cols for k in HEADER_KEYS):
+            return r, cols
+    raise ValueError("没找到乔丹运营表的表头：同一行里要有「SKU」和「CN」两列。奥莱的表请切换到「Nike 奥莱」。")
 
-    end_col = None
-    for c in range(start_col, len(df_raw.columns)):
-        val = str(df_raw.iloc[start_row, c]).replace('\n', '').replace('\r', '').strip()
-        if '商品卖点' in val or '卖点' in val:
-            end_col = c
-            break
-            
-    if end_col is None:
-        end_col = len(df_raw.columns) - 1
 
-    end_row = len(df_raw)
-    for r in range(start_row + 1, len(df_raw)):
-        row_str = ' '.join([str(x) for x in df_raw.iloc[r].values if pd.notna(x)])
-        if '热门分类导航' in row_str:
-            end_row = r
-            break
+def _col(cols, *names, prefix=None):
+    for name in names:
+        if name in cols:
+            return cols[name]
+    if prefix:
+        return next((c for text, c in cols.items() if text.startswith(prefix)), None)
+    return None
 
-    headers = [str(df_raw.iloc[start_row, c]).replace('\n', '').replace('\r', '').strip() for c in range(start_col, end_col + 1)]
-    df = df_raw.iloc[start_row + 1:end_row, start_col:end_col + 1].copy()
-    df.columns = headers
 
-    valid_cols = [c for c in df.columns if '热门分类导航' not in str(c)]
-    df = df[valid_cols]
+def _price(value):
+    text = _clean(value)
+    try:
+        number = float(text)
+    except ValueError:
+        return text
+    return int(number) if number.is_integer() else number
 
-    rename_map = {}
-    for col in df.columns:
-        if col in ['图片链接', '产品图']:
-            rename_map[col] = '商品图'
-        elif col in ['商品卖点']:
-            rename_map[col] = '卖点'
-    df = df.rename(columns=rename_map)
 
-    if '名称' in df.columns:
-        df['中文名称'] = df.apply(simplify_title, axis=1)
-        # 添加组件示例列
-        df['组件示例'] = df['中文名称'].apply(get_component_example)
-        cols = list(df.columns)
-        if '组件示例' in cols:
-            cols.remove('组件示例')
-        if '中文名称' in cols:
-            cols.remove('中文名称')
-            idx_name = cols.index('名称')
-            cols.insert(idx_name + 1, '中文名称')
-            cols.insert(idx_name + 2, '组件示例')
-            df = df[cols]
+def process_excel(uploaded_file):
+    df_raw = pd.read_excel(uploaded_file, header=None)  # 只读第一个工作表（男子页）
+    header_row, cols = _find_header(df_raw)
+    c_sku, c_cn = cols["SKU"], cols["CN"]
+    c_img = _col(cols, "产品图link", "图片url")
+    c_reason = _col(cols, "CN Reason-To-Buy")
+    c_tag = _col(cols, "科技卖点标签")
+    c_price = _col(cols, "到手价")
+    c_local = _col(cols, "local")
+    c_no = _col(cols, "序号")
+    c_level2 = _col(cols, prefix="二级")
+    c_level3 = _col(cols, prefix="三级")
+    get = lambda r, c: _clean(df_raw.iloc[r, c]) if c is not None else ""
+
+    rows, group, level2 = [], "", None
+    for r in range(header_row + 1, len(df_raw)):
+        current2 = get(r, c_level2)
+        if current2:
+            if level2 is not None and current2 != level2:
+                break  # 二级分组换了（男子 → 女子/儿童），这一页到此为止
+            level2 = current2
+        group = get(r, c_level3) or group  # 三级分组是合并单元格，只有第一行有值
+        sku = get(r, c_sku)
+        if not sku:
+            continue
+        name, reason, tag_text = get(r, c_cn), get(r, c_reason), get(r, c_tag)
+        feature = tag_text or reason
+        tag = identify_tech_tag(tag_text or reason, name)
+        rows.append({
+            "分组": group,
+            "序号": _price(get(r, c_no)),
+            "卡片": "商品卡_大" if "✅" in get(r, c_local) else "商品卡_服饰",
+            "SKU": sku,
+            "产品图link": get(r, c_img),
+            "CN": simplify_title({"名称": name, "卖点": feature}) if name else "",
+            "原中文名": name,
+            "到手价": _price(df_raw.iloc[r, c_price]) if c_price is not None else "",
+            "科技卖点标签": tag,
+            "组件示例": get_component_example(tag),
+            "卖点原文": feature,
+        })
+    if not rows:
+        raise ValueError("表头下面没有带 SKU 的商品行。")
+    df = pd.DataFrame(rows, columns=OUTPUT_COLUMNS)
 
     output_buffer = io.BytesIO()
     with pd.ExcelWriter(output_buffer, engine='openpyxl') as writer:
         df.to_excel(writer, sheet_name='首页线框', index=False)
         workbook = writer.book
-        if '中文名称' in df.columns:
-            title_column = df.columns.get_loc('中文名称') + 1
-            unresolved_fill = PatternFill(fill_type='solid', fgColor='FFFFC7CE')
-            worksheet = writer.sheets['首页线框']
-            for row_number, title in enumerate(df['中文名称'], start=2):
-                if isinstance(title, str) and title.endswith('服装'):
-                    worksheet.cell(row=row_number, column=title_column).fill = unresolved_fill
+        worksheet = writer.sheets['首页线框']
+        fill = PatternFill(fill_type='solid', fgColor=UNRESOLVED_FILL)
+        for column in CHECK_COLUMNS:
+            col_number = df.columns.get_loc(column) + 1
+            for row_number, value in enumerate(df[column], start=2):
+                if not value or (column == "CN" and str(value).endswith("服装")):
+                    worksheet.cell(row=row_number, column=col_number).fill = fill
         workbook.create_sheet('最终视觉稿')
-        writer.sheets['首页线框'].views.sheetView[0].tabSelected = True
-        if '最终视觉稿' in writer.sheets:
-            writer.sheets['最终视觉稿'].views.sheetView[0].tabSelected = False
+        worksheet.views.sheetView[0].tabSelected = True
+        writer.sheets['最终视觉稿'].views.sheetView[0].tabSelected = False
 
     output_buffer.seek(0)
     return df, output_buffer

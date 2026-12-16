@@ -208,10 +208,15 @@
     - `/excel` 页顶部第二行说明链接到 `/figma-table`（`test_excel_titles` 要求第一行 caption 只有版本号）。
     - 介绍页示意图是 `figma_page._vis_rules` / `_vis_table` / `_canvas_table`，颜色变量 `--fg-hl-*`、`--fg-flag-*`、`--fg-table-head*` 在 `figma.css` 顶部两段；三个插件时页尾标题自动变成「浣客的其他插件」，卡片两列。
 - **`/excel` 表格转化有两个入口**（2026-12-15 用户要求）：标题下方两个带 logo 的按钮「Nike 奥莱」「Nike 乔丹」，默认奥莱，选中项写进网址 `?brand=outlet|jordan`（`mod_07_excel.BRANDS`）。
-  - 奥莱就是原来那一套规则（`mod_07_excel.py`）；乔丹是**复制出来的独立规则** `modules/mod_07_excel_jordan.py`（版本号单独计，从 261215.1 起），以后按乔丹的表格只改这个文件，不影响奥莱。目前两套结果相同，唯一差别：乔丹下载文件名是「M月D日乔丹线框提取.xlsx」。版本号那行显示所选入口的版本。
+  - 奥莱就是原来那一套规则（`mod_07_excel.py`）；乔丹是独立规则 `modules/mod_07_excel_jordan.py`（2026-12-15 从奥莱复制，**2026-12-16 用户要求按乔丹店运营表改写**，v261216.1），改乔丹不影响奥莱。下载文件名「M月D日乔丹线框提取.xlsx」。版本号那行显示所选入口的版本。
+  - **乔丹店运营表**与奥莱完全不同：没有「模块」列，按表头行（同一行有 `SKU` 和 `CN`）认列：二级 / 三级分组、local、序号、SKU、产品图link、CN、CN Reason-To-Buy、科技卖点标签、到手价。只读第一个工作表（男子页，用户要求只做这页），二级分组换成别的（女子/儿童）就停；三级分组是合并单元格，往下沿用。没有 SKU 的行跳过；`#N/A` 等公式错误当空。传奥莱的表会提示切换入口。
+  - 输出列名**与 Figma 跑图模板的图层名一致**（文件 `0MsnBYU7RU2gBuXeiIDjdv`，node `20:2057`：每组「商品卡_大」1 张 + 「商品卡_服饰」5 张，图层 `#产品图link` `#CN` `#到手价` `#科技卖点标签`），表格转稿插件按列名直接填：分组、序号、卡片（local 列打 ✅ 的是 `商品卡_大`，其余 `商品卡_服饰`）、SKU、产品图link、CN、原中文名、到手价、科技卖点标签、组件示例、卖点原文。
+  - CN：沿用奥莱的简化规则，乔丹改了几处：识别「冲锋衣」（先于夹克）、修饰词最优先「三合一 / 两件套 / 足球 / 篮球 / 高尔夫 / 网球 / 训练」、OVERSIZE 风算「宽松」、上限 8 个字（「男子三合一冲锋衣」）；修饰词照旧避开卖点（用科技卖点标签原文）。设计稿上的四个名字（男子三合一冲锋衣、男子羽绒夹克、男子拒水马甲、男子足球夹克）是对照样例。
+  - 科技卖点标签：归到 Figma 组件集「科技卖点标签」（属性 `Property 1`）的 11 个变体（`TECH_TAGS`，先看表格的科技卖点标签原文，认不出再看商品名里的 THERMA-FIT / DRI-FIT 等）；组件示例写「Property 1=变体」。设计师在 Figma 里加了新变体，要同步加进 `TECH_TAGS`。CN、科技卖点标签为空的格子标浅红。
+  - 注意：表格转稿插件目前只会切换**模板本身**的变体（「变体列」），不会切换卡片里嵌套的 `#科技卖点标签` 实例，这一项暂时要在 Figma 里手动换或改插件。
   - 页面、上传、访客体验（两个入口共用 1 次）、统计（都记「转化表格」）都在 `mod_07_excel.render_ui` 共用；两个入口各用一个上传框（`excel-upload-<入口>`），切换时不会拿旧文件按另一套规则转。
   - logo 来自用户 Figma 品牌 LOGO 组件（NIKE 黑、JORDAN 黑），存在 `assets/brands/*.svg`，由 `_brand_css()` 转成 data URI 做按钮的 CSS 遮罩，颜色跟随按钮文字（深浅主题、选中都自动变），样式在 `assets/excel.css`，只用 motion.css 变量。
-  - Figma 插件「浣客·表格转稿」的预设只对应奥莱规则；改乔丹规则不用同步插件。测试：`test_excel_titles`（含入口切换、乔丹副本）。
+  - Figma 插件「浣客·表格转稿」的预设只对应奥莱规则；改乔丹规则不用同步插件预设。测试：`test_excel_titles`（含入口切换、乔丹规则用虚构 SKU 的合成表格，不要把用户的真实运营表放进公开仓库）。
 - `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，有自己的深浅切换（见下）。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（模板在 `deploy/nginx-pim-cv.conf`，改模板后要拷过去再 `nginx -t` + reload）。
   - **访问口令**（2026-12-07 用户要求，做法借鉴 `/vpn`，`modules/cv_gate.py`）：口令在 `secrets.toml` 的 `[cv] password`（现为用户定的 666666），改了即时生效、不用重启；清空则对所有人公开（加口令前的状态）。**只有 `longhui` 账号登录后免口令**（用户选的，其他注册用户也要输；`cv_gate.OWNER` 与 `mod_pc.OWNER` 相同，测试会核对）。
     - 因为 `/cv` 不经过 Streamlit，口令门在 nginx：`/cv` 和 `/cv/` 下**每个文件**都先 `auth_request` 内部子请求 `/_cv/check` → pim-api（`plugin_api.py`）204 放行 / 401 转口令页（named location `@cv_gate`，同样由 pim-api 返回 HTML）；表单 `POST /cv/unlock` 输对后 303 跳回原网址（只允许 `/cv` 下的路径）。pim-api 停了时 auth_request 返回 500，不会放行。改 `cv_gate.py` / `plugin_api.py` 后 `systemctl restart pim-api`，不用重启 pim。
