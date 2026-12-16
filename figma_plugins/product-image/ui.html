@@ -109,6 +109,8 @@
     .details-body { padding-top: var(--space-2); display: flex; flex-direction: column; gap: var(--space-3); }
 
     /* ===== 表单 ===== */
+    .source-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: 8px; }
+    body.drag-over main { outline: 2px dashed var(--figma-color-border-brand, #0d99ff); outline-offset: -4px; }
     .field { display: flex; flex-direction: column; gap: var(--space-1); }
     .field label { font-weight: 500; color: var(--text); }
     .input {
@@ -382,7 +384,7 @@
         <h1>浣客·妙笔排图</h1>
       </div>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.3.2</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.4.0</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -512,7 +514,7 @@
                     <b>创建密钥</b>：打开凭据页面，点顶部「＋ 创建凭据」→「API 密钥」，复制弹出的那串以 AIza 开头的密钥。
                     <br><a class="guide-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>打开「凭据」页面</a>
                   </li>
-                  <li><b>粘贴到上面的输入框</b>，点「获取数据」。插件会把 API Key 记在这台电脑上，下次打开不用再填。</li>
+                  <li><b>粘贴到上面的输入框</b>，点「获取 Google 表格」。插件会把 API Key 记在这台电脑上，下次打开不用再填。</li>
                   <li><b>表格同样要共享</b>为「知道链接的任何人」可查看，API Key 也只能读这样共享的表格。</li>
                 </ol>
                 <p class="tip">不需要绑卡、不收费。想更安全可以在密钥设置里把「API 限制」设为只允许 Google Sheets API；「应用限制」保持「无」，否则插件读不到。</p>
@@ -527,11 +529,20 @@
             </details>
           </div>
         </details>
-        <button class="btn btn-secondary btn-block" id="fetch-data" type="button" style="margin-top:8px">
-          <svg class="icon btn-icon" aria-hidden="true"><use href="#i-download"/></svg>
-          <span class="spinner" aria-hidden="true"></span>
-          <span class="btn-label">获取数据</span>
-        </button>
+        <div class="source-actions">
+          <button class="btn btn-secondary" id="fetch-data" type="button">
+            <svg class="icon btn-icon" aria-hidden="true"><use href="#i-download"/></svg>
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">获取 Google 表格</span>
+          </button>
+          <button class="btn btn-secondary" id="import-local" type="button" aria-describedby="import-local-hint">
+            <svg class="icon btn-icon" aria-hidden="true"><use href="#i-sheet"/></svg>
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="btn-label">导入本地表格</span>
+          </button>
+        </div>
+        <input type="file" id="local-file" accept=".xlsx,.csv,.tsv,.txt" hidden>
+        <div class="field-hint" id="import-local-hint" style="margin-top:6px">本地表格支持 .xlsx / .csv，也可以把文件拖到插件里。表格里嵌入的商品图会直接用上。</div>
       </section>
 
       <!-- 2. 批量处理 -->
@@ -612,7 +623,10 @@
         </summary>
         <div class="details-body">
           <ol class="steps">
-            <li>确认表格设置，点击「获取数据」加载商品</li>
+            <li>确认表格设置，点击「获取 Google 表格」加载商品；或点「导入本地表格」选 .xlsx / .csv（也可以直接拖进插件）</li>
+            <li>卡内图层按名字填写：#CN / #中文名称、#到手价、#原价、#卖点；#商品图 / #产品图link 换图；其他「#列名」图层填同名列</li>
+            <li>嵌套组件：「#科技卖点标签」等 # 开头的实例按同名列切变体（空格子则隐藏）；「素材图」等实例的属性名（如 商品类型）有同名列时也会切换</li>
+            <li>商品卡：组件名含「商品卡」的实例（如 商品卡_服饰、商品卡_大、新的商品卡）</li>
             <li>批量：在 Figma 选中"跑价格"组，点击批量处理；按表格行顺序填充，自动布局按子项顺序，每组填完再进入下一组</li>
             <li>「只跑价格/文案」：切换变体、更新价格和文案，保留现有产品图</li>
             <li>单个：在 Figma 选中一张商品卡，在列表里点选商品后点击「应用到选中元素」</li>
@@ -640,6 +654,8 @@
     const wallMarkerInput = $('wall-marker');
     const priceSymbolInput = $('price-symbol');
     const fetchDataButton = $('fetch-data');
+    const importLocalButton = $('import-local');
+    const localFileInput = $('local-file');
     const processAllButton = $('process-all');
     const processAllTextButton = $('process-all-text');
     const applyButton = $('apply-changes');
@@ -650,7 +666,7 @@
     const detailBox = $('detail');
     const settings = $('settings');
     const advanced = $('advanced');
-    const actionButtons = [fetchDataButton, processAllButton, processAllTextButton, applyButton];
+    const actionButtons = [fetchDataButton, importLocalButton, processAllButton, processAllTextButton, applyButton];
 
     const ICONS = { info: 'i-info', loading: null, success: 'i-check', error: 'i-alert' };
 
@@ -819,7 +835,7 @@
       if (products.length === 0) {
         const empty = el('div', 'empty');
         empty.innerHTML = svgIcon('i-sheet');
-        empty.appendChild(el('div', null, '还没有商品数据，先在第 1 步点击「获取数据」'));
+        empty.appendChild(el('div', null, '还没有商品数据，先在第 1 步获取 Google 表格或导入本地表格'));
         productList.appendChild(empty);
         return;
       }
@@ -901,12 +917,12 @@
       const wrap = el('div', 'detail');
       const thumb = el('div', 'thumb');
       thumb.innerHTML = svgIcon('i-image');
-      if (p.imageUrl) {
+      if (p.imageUrl || p.imageBytes) {
         const img = new Image();
         img.alt = '';
         img.referrerPolicy = 'no-referrer';
         img.onload = () => { thumb.innerHTML = ''; thumb.appendChild(img); };
-        img.src = p.imageUrl;
+        img.src = p.imageBytes ? URL.createObjectURL(new Blob([p.imageBytes])) : p.imageUrl;
       }
       wrap.appendChild(thumb);
 
@@ -921,7 +937,7 @@
       row('原价', p.originalPrice ? formatPrice(p.originalPrice) : '', 'num');
       wrap.appendChild(kv);
       if (p.sellingPoint) wrap.appendChild(el('p', 'sellpoint', p.sellingPoint));
-      wrap.appendChild(el('div', 'img-url', p.imageUrl ? `图片：${p.imageUrl}` : '图片：表格中没有图片地址'));
+      wrap.appendChild(el('div', 'img-url', p.imageBytes ? '图片：表格里嵌入的图片' : p.imageUrl ? `图片：${p.imageUrl}` : '图片：表格中没有图片地址'));
       detailBox.appendChild(wrap);
     }
 
@@ -941,6 +957,39 @@
       parent.postMessage({ pluginMessage: { type: 'fetch-data', spreadsheetId: sheet.id, gid: sheet.gid, apiKey } }, '*');
     });
 
+    // ===== 本地表格（.xlsx / .csv）：界面里解析，发给主线程认表头 =====
+    async function importLocalFile(file) {
+      if (!file) return;
+      if (typeof window.rakoReadSpreadsheet !== 'function') {
+        updateStatus('本地表格导入还没准备好，请稍后再试', 'error');
+        return;
+      }
+      setBusy(importLocalButton);
+      updateStatus(`正在读取「${file.name}」…`, 'loading');
+      try {
+        const sheets = await window.rakoReadSpreadsheet(file);
+        parent.postMessage({ pluginMessage: { type: 'local-sheets', sheets, fileName: file.name } }, '*');
+      } catch (e) {
+        setBusy(null);
+        updateStatus(`读取「${file.name}」失败：${(e && e.message) || e}`, 'error');
+      }
+    }
+    importLocalButton.addEventListener('click', () => { localFileInput.value = ''; localFileInput.click(); });
+    localFileInput.addEventListener('change', () => importLocalFile(localFileInput.files && localFileInput.files[0]));
+    let dragDepth = 0;
+    const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    window.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; document.body.classList.add('drag-over'); });
+    window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('drag-over'); } });
+    window.addEventListener('drop', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth = 0;
+      document.body.classList.remove('drag-over');
+      if (busyButton) return;
+      importLocalFile(e.dataTransfer.files[0]);
+    });
+
     applyButton.addEventListener('click', () => {
       if (!selectedProduct) {
         updateStatus('还没有选择商品：请先在商品列表中点选一个商品', 'error');
@@ -955,7 +1004,7 @@
     // skipImage=true：只跑价格和文案，不处理产品图
     function processAll(skipImage) {
       if (products.length === 0) {
-        updateStatus('还没有商品数据：请先在第 1 步点击「获取数据」', 'error');
+        updateStatus('还没有商品数据：请先在第 1 步获取 Google 表格或导入本地表格', 'error');
         fetchDataButton.focus();
         return;
       }
@@ -1021,9 +1070,12 @@
         setBusy(null);
         renderProductList();
         renderDetail();
-        $('data-meta').textContent = `已加载 ${products.length} 个`;
+        const local = msg.source === 'local';
+        const withImg = products.filter((p) => p.imageBytes).length;
+        $('data-meta').textContent = local ? `本地 · ${products.length} 个` : `已加载 ${products.length} 个`;
+        $('data-meta').title = local ? `${msg.fileName || ''}${msg.sheet ? ' › ' + msg.sheet : ''}` : '';
         updateStatus(products.length
-          ? `已加载 ${products.length} 个商品，可以开始批量处理`
+          ? `已从${local ? `「${msg.fileName}」${msg.sheet ? '的「' + msg.sheet + '」' : ''}` : '表格'}加载 ${products.length} 个商品${withImg ? `（含嵌入图片 ${withImg} 张）` : ''}，可以开始批量处理`
           : '表格里没有读取到商品，请检查表格内容和列名', products.length ? 'success' : 'error');
       } else if (msg.type === 'progress') {
         $('status-text').textContent = `正在处理第 ${msg.current} / ${msg.total} 个商品卡…`;
@@ -1064,7 +1116,11 @@
     }
   </script>
   <!-- rako.im 账号登录、热更新（src/ui/entry.ts，构建时内联进来） -->
-  <script>"use strict";(()=>{var M="https://rako.im/api/plugin";var T=class extends Error{constructor(i,s){super(i);this.status=s}};async function S(e,o={}){let i=new AbortController,s=setTimeout(()=>i.abort(),15e3),c={};o.body!==void 0&&(c["Content-Type"]="application/json"),o.token&&(c.Authorization=`Bearer ${o.token}`);let l;try{l=await fetch(M+e,{method:o.method||"GET",headers:c,body:o.body===void 0?void 0:JSON.stringify(o.body),signal:i.signal})}catch{throw new T("\u65E0\u6CD5\u8FDE\u63A5 rako.im\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5",0)}finally{clearTimeout(s)}let p={};try{p=await l.json()}catch{}if(!l.ok)throw new T(p.error||`rako.im \u6682\u65F6\u65E0\u6CD5\u8BBF\u95EE\uFF08${l.status}\uFF09`,l.status);return p}function $(){let e=t=>document.getElementById(t),o=e("app"),i=e("auth-checking"),s=e("auth-forms"),c=e("auth-title"),l=e("auth-sub"),p=e("auth-form"),m=e("auth-username"),u=e("auth-password"),f=e("auth-confirm"),h=e("auth-invite"),k=e("auth-error"),a=e("auth-error-text"),n=e("auth-submit"),g=e("auth-submit-label"),y=e("auth-spinner"),v=e("acct-chip"),O=e("acct-avatar"),D=e("acct-name"),F=e("acct-logout"),N=e("auth-gate"),j=e("upd-bar"),w="login",U=null,P=!1,A=t=>parent.postMessage({pluginMessage:t},"*");function b(t){o.dataset.auth=t,i.hidden=t!=="checking",s.hidden=t!=="out",v.hidden=t!=="in"}function E(t){a.textContent=t,k.hidden=!t}function I(t){w=t;let r=w==="register";p.querySelectorAll("[data-register]").forEach(d=>d.hidden=!r),u.autocomplete=r?"new-password":"current-password",c.textContent=r?"\u6CE8\u518C Rako \u8D26\u53F7":"\u767B\u5F55 Rako \u8D26\u53F7",l.textContent=r?"\u6CE8\u518C\u9700\u8981\u9080\u8BF7\u7801\uFF0C\u6CE8\u518C\u540E\u7F51\u7AD9\u548C\u63D2\u4EF6\u90FD\u80FD\u7528":"\u4F7F\u7528 rako.im \u7684\u8D26\u53F7\u767B\u5F55\u540E\u5373\u53EF\u4F7F\u7528\u63D2\u4EF6",g.textContent=r?"\u6CE8\u518C\u5E76\u767B\u5F55":"\u767B\u5F55",E("")}function H(t){P=t,n.disabled=t,n.classList.toggle("is-loading",t),y.hidden=!t,p.querySelectorAll("input").forEach(r=>r.disabled=t)}function L(t,r=!0){U=t,r&&A({type:"acct:save",account:t});let d=t.user;D.textContent=d.username,v.title=`rako.im \u8D26\u53F7\uFF1A${d.username}`,O.textContent=Array.from(d.username.trim())[0]?.toUpperCase()||"?",b("in")}function B(t=""){let r=U?.token;U=null,A({type:"acct:clear"}),r&&S("/logout",{method:"POST",body:{},token:r}).catch(()=>{}),u.value="",f.value="",I("login"),b("out"),E(t),(m.value?u:m).focus()}function q(){if(!m.value.trim()||!u.value)return"\u8BF7\u8F93\u5165\u7528\u6237\u540D\u548C\u5BC6\u7801";if(w==="register"){if(u.value.length<6)return"\u5BC6\u7801\u81F3\u5C11 6 \u4F4D";if(u.value!==f.value)return"\u4E24\u6B21\u8F93\u5165\u7684\u5BC6\u7801\u4E0D\u4E00\u81F4";if(!h.value.trim())return"\u8BF7\u8F93\u5165\u9080\u8BF7\u7801"}return""}async function z(t){if(t.preventDefault(),P)return;let r=q();if(r)return E(r);E(""),H(!0);try{let d=w==="login"?{username:m.value,password:u.value}:{username:m.value,password:u.value,confirm:f.value,invite:h.value.trim()},V=await S(w==="login"?"/login":"/register",{method:"POST",body:d});u.value="",f.value="",h.value="",L(V)}catch(d){E(d instanceof Error?d.message:String(d)),u.focus()}finally{H(!1)}}async function G(t){if(!t){b("out"),m.focus();return}try{let r=await S("/me",{token:t.token});L({...t,user:r.user},!0)}catch(r){r instanceof T&&r.status===401?B(r.message):L(t,!1)}}document.querySelectorAll('input[name="auth-mode"]').forEach(t=>t.addEventListener("change",()=>t.checked&&I(t.value))),p.addEventListener("submit",z),F.addEventListener("click",()=>B()),window.addEventListener("keydown",t=>{if(o.dataset.auth==="in")return;if((t.metaKey||t.ctrlKey)&&t.key==="Enter"){t.preventDefault(),t.stopImmediatePropagation(),s.hidden||p.requestSubmit();return}let r=t.target instanceof Node?t.target:null;r&&(N.contains(r)||j.contains(r))||t.stopImmediatePropagation()},!0),window.addEventListener("message",t=>{let r=t.data?.pluginMessage;r?.type==="acct:state"&&G(r.account)}),I("login"),b("checking"),A({type:"acct:load"})}function x(e,o){let i=e.replace(/^v/,"").split(".").map(c=>parseInt(c,10)||0),s=o.replace(/^v/,"").split(".").map(c=>parseInt(c,10)||0);for(let c=0;c<Math.max(i.length,s.length);c++){let l=(i[c]||0)-(s[c]||0);if(l)return l}return 0}var W="product-image",K="https://rako.im/figma-product",J=6e4;async function C(e){let o=new AbortController,i=setTimeout(()=>o.abort(),J);try{let s=await fetch(e,{signal:o.signal,cache:"no-store"});if(!s.ok)throw new Error(`HTTP ${s.status}`);return s}finally{clearTimeout(i)}}async function X(e){let o=globalThis.crypto?.subtle;if(!o)return null;let i=await o.digest("SHA-256",e);return Array.from(new Uint8Array(i),s=>s.toString(16).padStart(2,"0")).join("")}async function R(e){let i=await(await C(new URL(e.url,M).href)).arrayBuffer();if(i.byteLength!==e.size)throw new Error("\u6587\u4EF6\u5927\u5C0F\u4E0D\u5BF9\uFF0C\u53EF\u80FD\u6CA1\u6709\u4E0B\u8F7D\u5B8C\u6574");let s=await X(i);if(s!==null&&s!==e.sha256.toLowerCase())throw new Error("\u6587\u4EF6\u6821\u9A8C\u5931\u8D25");return new TextDecoder("utf-8",{fatal:!0}).decode(i)}function _(){let e=a=>document.getElementById(a),o=e("upd-bar"),i=e("upd-text"),s=e("upd-action"),c=e("upd-link"),l=e("upd-close"),p=e("upd-spinner"),m=!1,u=a=>parent.postMessage({pluginMessage:a},"*");function f(a,n,g=!1){o.dataset.kind=a,i.textContent=n,p.hidden=!g,s.hidden=a!=="ready",c.hidden=a!=="reinstall",l.hidden=g,o.hidden=!1}function h(){o.hidden=!0}async function k(a){let n;try{n=await(await C(`${M}/update/${W}`)).json()}catch{return}if(!n||typeof n.version!="string")return;let g=a.cached&&x(a.cached,a.running)>0?a.cached:a.running;if(x(n.version,g)<=0){g!==a.running&&f("ready",`\u65B0\u7248\u672C v${g} \u5DF2\u4E0B\u8F7D\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`);return}if(n.version!==a.fallback){if(n.manifest_sha256!==a.manifest||(n.min_loader||1)>a.loader){f("reinstall",`\u65B0\u7248\u672C v${n.version} \u9700\u8981\u91CD\u65B0\u4E0B\u8F7D\u5B89\u88C5`);return}f("info",`\u6B63\u5728\u4E0B\u8F7D\u65B0\u7248\u672C v${n.version}\u2026`,!0);try{let[y,v]=await Promise.all([R(n.app),R(n.ui)]);if(!v.includes(`v${n.version}`))throw new Error("\u754C\u9762\u6587\u4EF6\u4E0E\u7248\u672C\u53F7\u4E0D\u7B26");u({type:"upd:store",pkg:{version:n.version,app:y,ui:v}})}catch(y){console.warn("[\u70ED\u66F4\u65B0] \u4E0B\u8F7D\u65B0\u7248\u672C\u5931\u8D25",y),h()}}}window.addEventListener("message",a=>{let n=a.data?.pluginMessage;!n||typeof n.type!="string"||!n.type.startsWith("upd:")||(n.type==="upd:env"?(n.env.fallback&&f("warning",`\u65B0\u7248\u672C v${n.env.fallback} \u542F\u52A8\u5931\u8D25\uFF0C\u5DF2\u9000\u56DE v${n.env.running}`),m||(m=!0,k(n.env))):n.type==="upd:stored"?f("ready",`\u65B0\u7248\u672C v${n.version} \u5DF2\u5C31\u7EEA\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`):n.type==="upd:store-failed"&&(console.warn("[\u70ED\u66F4\u65B0]",n.message),h()))}),s.addEventListener("click",()=>u({type:"upd:restart"})),c.href=K,l.addEventListener("click",h),u({type:"upd:hello"})}$();_();})();
+  <script>"use strict";(()=>{var P="https://rako.im/api/plugin";var k=class extends Error{constructor(r,o){super(r);this.status=o}};async function H(t,e={}){let r=new AbortController,o=setTimeout(()=>r.abort(),15e3),s={};e.body!==void 0&&(s["Content-Type"]="application/json"),e.token&&(s.Authorization=`Bearer ${e.token}`);let l;try{l=await fetch(P+t,{method:e.method||"GET",headers:s,body:e.body===void 0?void 0:JSON.stringify(e.body),signal:r.signal})}catch{throw new k("\u65E0\u6CD5\u8FDE\u63A5 rako.im\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5",0)}finally{clearTimeout(o)}let c={};try{c=await l.json()}catch{}if(!l.ok)throw new k(c.error||`rako.im \u6682\u65F6\u65E0\u6CD5\u8BBF\u95EE\uFF08${l.status}\uFF09`,l.status);return c}function j(){let t=i=>document.getElementById(i),e=t("app"),r=t("auth-checking"),o=t("auth-forms"),s=t("auth-title"),l=t("auth-sub"),c=t("auth-form"),a=t("auth-username"),m=t("auth-password"),f=t("auth-confirm"),g=t("auth-invite"),w=t("auth-error"),u=t("auth-error-text"),n=t("auth-submit"),d=t("auth-submit-label"),y=t("auth-spinner"),h=t("acct-chip"),v=t("acct-avatar"),D=t("acct-name"),E=t("acct-logout"),I=t("auth-gate"),T=t("upd-bar"),U="login",C=null,_=!1,N=i=>parent.postMessage({pluginMessage:i},"*");function L(i){e.dataset.auth=i,r.hidden=i!=="checking",o.hidden=i!=="out",h.hidden=i!=="in"}function M(i){u.textContent=i,w.hidden=!i}function B(i){U=i;let p=U==="register";c.querySelectorAll("[data-register]").forEach(A=>A.hidden=!p),m.autocomplete=p?"new-password":"current-password",s.textContent=p?"\u6CE8\u518C Rako \u8D26\u53F7":"\u767B\u5F55 Rako \u8D26\u53F7",l.textContent=p?"\u6CE8\u518C\u9700\u8981\u9080\u8BF7\u7801\uFF0C\u6CE8\u518C\u540E\u7F51\u7AD9\u548C\u63D2\u4EF6\u90FD\u80FD\u7528":"\u4F7F\u7528 rako.im \u7684\u8D26\u53F7\u767B\u5F55\u540E\u5373\u53EF\u4F7F\u7528\u63D2\u4EF6",d.textContent=p?"\u6CE8\u518C\u5E76\u767B\u5F55":"\u767B\u5F55",M("")}function Z(i){_=i,n.disabled=i,n.classList.toggle("is-loading",i),y.hidden=!i,c.querySelectorAll("input").forEach(p=>p.disabled=i)}function $(i,p=!0){C=i,p&&N({type:"acct:save",account:i});let A=i.user;D.textContent=A.username,h.title=`rako.im \u8D26\u53F7\uFF1A${A.username}`,v.textContent=Array.from(A.username.trim())[0]?.toUpperCase()||"?",L("in")}function V(i=""){let p=C?.token;C=null,N({type:"acct:clear"}),p&&H("/logout",{method:"POST",body:{},token:p}).catch(()=>{}),m.value="",f.value="",B("login"),L("out"),M(i),(a.value?m:a).focus()}function Q(){if(!a.value.trim()||!m.value)return"\u8BF7\u8F93\u5165\u7528\u6237\u540D\u548C\u5BC6\u7801";if(U==="register"){if(m.value.length<6)return"\u5BC6\u7801\u81F3\u5C11 6 \u4F4D";if(m.value!==f.value)return"\u4E24\u6B21\u8F93\u5165\u7684\u5BC6\u7801\u4E0D\u4E00\u81F4";if(!g.value.trim())return"\u8BF7\u8F93\u5165\u9080\u8BF7\u7801"}return""}async function Y(i){if(i.preventDefault(),_)return;let p=Q();if(p)return M(p);M(""),Z(!0);try{let A=U==="login"?{username:a.value,password:m.value}:{username:a.value,password:m.value,confirm:f.value,invite:g.value.trim()},tt=await H(U==="login"?"/login":"/register",{method:"POST",body:A});m.value="",f.value="",g.value="",$(tt)}catch(A){M(A instanceof Error?A.message:String(A)),m.focus()}finally{Z(!1)}}async function z(i){if(!i){L("out"),a.focus();return}try{let p=await H("/me",{token:i.token});$({...i,user:p.user},!0)}catch(p){p instanceof k&&p.status===401?V(p.message):$(i,!1)}}document.querySelectorAll('input[name="auth-mode"]').forEach(i=>i.addEventListener("change",()=>i.checked&&B(i.value))),c.addEventListener("submit",Y),E.addEventListener("click",()=>V()),window.addEventListener("keydown",i=>{if(e.dataset.auth==="in")return;if((i.metaKey||i.ctrlKey)&&i.key==="Enter"){i.preventDefault(),i.stopImmediatePropagation(),o.hidden||c.requestSubmit();return}let p=i.target instanceof Node?i.target:null;p&&(I.contains(p)||T.contains(p))||i.stopImmediatePropagation()},!0),window.addEventListener("message",i=>{let p=i.data?.pluginMessage;p?.type==="acct:state"&&z(p.account)}),B("login"),L("checking"),N({type:"acct:load"})}function O(t,e){let r=t.replace(/^v/,"").split(".").map(s=>parseInt(s,10)||0),o=e.replace(/^v/,"").split(".").map(s=>parseInt(s,10)||0);for(let s=0;s<Math.max(r.length,o.length);s++){let l=(r[s]||0)-(o[s]||0);if(l)return l}return 0}var et="product-image",nt="https://rako.im/figma-product",rt=6e4;async function q(t){let e=new AbortController,r=setTimeout(()=>e.abort(),rt);try{let o=await fetch(t,{signal:e.signal,cache:"no-store"});if(!o.ok)throw new Error(`HTTP ${o.status}`);return o}finally{clearTimeout(r)}}async function st(t){let e=globalThis.crypto?.subtle;if(!e)return null;let r=await e.digest("SHA-256",t);return Array.from(new Uint8Array(r),o=>o.toString(16).padStart(2,"0")).join("")}async function W(t){let r=await(await q(new URL(t.url,P).href)).arrayBuffer();if(r.byteLength!==t.size)throw new Error("\u6587\u4EF6\u5927\u5C0F\u4E0D\u5BF9\uFF0C\u53EF\u80FD\u6CA1\u6709\u4E0B\u8F7D\u5B8C\u6574");let o=await st(r);if(o!==null&&o!==t.sha256.toLowerCase())throw new Error("\u6587\u4EF6\u6821\u9A8C\u5931\u8D25");return new TextDecoder("utf-8",{fatal:!0}).decode(r)}function G(){let t=u=>document.getElementById(u),e=t("upd-bar"),r=t("upd-text"),o=t("upd-action"),s=t("upd-link"),l=t("upd-close"),c=t("upd-spinner"),a=!1,m=u=>parent.postMessage({pluginMessage:u},"*");function f(u,n,d=!1){e.dataset.kind=u,r.textContent=n,c.hidden=!d,o.hidden=u!=="ready",s.hidden=u!=="reinstall",l.hidden=d,e.hidden=!1}function g(){e.hidden=!0}async function w(u){let n;try{n=await(await q(`${P}/update/${et}`)).json()}catch{return}if(!n||typeof n.version!="string")return;let d=u.cached&&O(u.cached,u.running)>0?u.cached:u.running;if(O(n.version,d)<=0){d!==u.running&&f("ready",`\u65B0\u7248\u672C v${d} \u5DF2\u4E0B\u8F7D\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`);return}if(n.version!==u.fallback){if(n.manifest_sha256!==u.manifest||(n.min_loader||1)>u.loader){f("reinstall",`\u65B0\u7248\u672C v${n.version} \u9700\u8981\u91CD\u65B0\u4E0B\u8F7D\u5B89\u88C5`);return}f("info",`\u6B63\u5728\u4E0B\u8F7D\u65B0\u7248\u672C v${n.version}\u2026`,!0);try{let[y,h]=await Promise.all([W(n.app),W(n.ui)]);if(!h.includes(`v${n.version}`))throw new Error("\u754C\u9762\u6587\u4EF6\u4E0E\u7248\u672C\u53F7\u4E0D\u7B26");m({type:"upd:store",pkg:{version:n.version,app:y,ui:h}})}catch(y){console.warn("[\u70ED\u66F4\u65B0] \u4E0B\u8F7D\u65B0\u7248\u672C\u5931\u8D25",y),g()}}}window.addEventListener("message",u=>{let n=u.data?.pluginMessage;!n||typeof n.type!="string"||!n.type.startsWith("upd:")||(n.type==="upd:env"?(n.env.fallback&&f("warning",`\u65B0\u7248\u672C v${n.env.fallback} \u542F\u52A8\u5931\u8D25\uFF0C\u5DF2\u9000\u56DE v${n.env.running}`),a||(a=!0,w(n.env))):n.type==="upd:stored"?f("ready",`\u65B0\u7248\u672C v${n.version} \u5DF2\u5C31\u7EEA\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`):n.type==="upd:store-failed"&&(console.warn("[\u70ED\u66F4\u65B0]",n.message),g()))}),o.addEventListener("click",()=>m({type:"upd:restart"})),s.href=nt,l.addEventListener("click",g),m({type:"upd:hello"})}function ot(t){let e=new DataView(t.buffer,t.byteOffset,t.byteLength),r=-1;for(let a=t.length-22;a>=Math.max(0,t.length-65557);a--)if(e.getUint32(a,!0)===101010256){r=a;break}if(r<0)throw new Error("\u4E0D\u662F\u6709\u6548\u7684 .xlsx \u6587\u4EF6\uFF08\u53EF\u80FD\u662F\u65E7\u7248 .xls\uFF0C\u8BF7\u5728 Excel \u91CC\u53E6\u5B58\u4E3A .xlsx\uFF09");let o=e.getUint16(r+10,!0),s=e.getUint32(r+16,!0),l=new TextDecoder,c=new Map;for(let a=0;a<o&&e.getUint32(s,!0)===33639248;a++){let m=e.getUint16(s+10,!0),f=e.getUint32(s+20,!0),g=e.getUint16(s+28,!0),w=e.getUint16(s+30,!0),u=e.getUint16(s+32,!0),n=e.getUint32(s+42,!0),d=l.decode(t.subarray(s+46,s+46+g));c.set(d,{name:d,method:m,compSize:f,offset:n}),s+=46+g+w+u}return c}async function it(t){if(typeof DecompressionStream>"u")throw new Error("\u5F53\u524D Figma \u7248\u672C\u4E0D\u652F\u6301\u89E3\u538B .xlsx\uFF0C\u8BF7\u628A\u8868\u683C\u53E6\u5B58\u4E3A .csv \u518D\u5BFC\u5165");let e=new Blob([t]).stream().pipeThrough(new DecompressionStream("deflate-raw"));return new Uint8Array(await new Response(e).arrayBuffer())}var F=class{constructor(e){this.buf=e;this.entries=ot(e)}has(e){return this.entries.has(e)}async bytes(e){let r=this.entries.get(e);if(!r)return null;let o=new DataView(this.buf.buffer,this.buf.byteOffset,this.buf.byteLength),s=r.offset+30+o.getUint16(r.offset+26,!0)+o.getUint16(r.offset+28,!0),l=this.buf.subarray(s,s+r.compSize);if(r.method===0)return l;if(r.method===8)return it(l);throw new Error(`\u4E0D\u652F\u6301\u7684\u538B\u7F29\u65B9\u5F0F\uFF08${r.method}\uFF09`)}async xml(e){let r=await this.bytes(e);return r?new DOMParser().parseFromString(new TextDecoder().decode(r),"application/xml"):null}},b=(t,e)=>t?Array.from(t.getElementsByTagNameNS("*",e)):[],x=(t,e)=>b(t,e)[0]||null,at="http://schemas.openxmlformats.org/officeDocument/2006/relationships",R=(t,e)=>t.getAttributeNS(at,e)||t.getAttribute("r:"+e)||"";function K(t){return t.slice(0,t.lastIndexOf("/")+1)}function ct(t,e){if(e.startsWith("/"))return e.slice(1);let r=(K(t)+e).split("/"),o=[];for(let s of r)s===".."?o.pop():s!=="."&&s!==""&&o.push(s);return o.join("/")}function ut(t){return K(t)+"_rels/"+t.slice(t.lastIndexOf("/")+1)+".rels"}async function S(t,e){let r=await t.xml(ut(e)),o=new Map;for(let s of b(r,"Relationship"))s.getAttribute("TargetMode")!=="External"&&o.set(s.getAttribute("Id")||"",{target:ct(e,s.getAttribute("Target")||""),type:s.getAttribute("Type")||""});return o}function X(t){return t?b(t,"t").filter(e=>!(e.parentElement&&e.parentElement.localName==="rPh")).map(e=>e.textContent||"").join(""):""}function lt(t){let e=/^([A-Z]+)/.exec(t||"");if(!e)return-1;let r=0;for(let o of e[1])r=r*26+(o.charCodeAt(0)-64);return r-1}function ft(t){if(!t||t.length<4)return!1;let e=t[0]===137&&t[1]===80&&t[2]===78&&t[3]===71,r=t[0]===255&&t[1]===216,o=t[0]===71&&t[1]===73&&t[2]===70;return e||r||o}async function dt(t){let e=new Map,r="xl/cellimages.xml";if(!t.has(r))return e;let o=await t.xml(r),s=await S(t,r);for(let l of b(o,"pic")){let c=x(l,"cNvPr")?.getAttribute("name")||"",a=x(l,"blip"),m=a&&s.get(R(a,"embed"));c&&m&&e.set(c,m.target)}return e}async function mt(t){let e=[];if(!t.has("xl/richData/rdrichvalue.xml"))return e;let r="xl/richData/richValueRel.xml",o=await t.xml(r),s=await S(t,r),l=b(o,"rel").map(n=>s.get(R(n,"id"))?.target||""),c=await t.xml("xl/richData/rdrichvaluestructure.xml"),a=b(c,"s").map(n=>b(n,"k").findIndex(d=>d.getAttribute("n")==="_rvRel:LocalImageIdentifier")),m=b(await t.xml("xl/richData/rdrichvalue.xml"),"rv").map(n=>{let d=a[Number(n.getAttribute("s")||0)],y=b(n,"v"),h=Number(y[d>=0?d:0]?.textContent);return Number.isFinite(h)&&l[h]||""}),f=await t.xml("xl/metadata.xml");if(!f)return m;let g=b(f,"futureMetadata").find(n=>n.getAttribute("name")==="XLRICHVALUE"),w=g?b(g,"bk").map(n=>Number(x(n,"rvb")?.getAttribute("i"))):[];return b(x(f,"valueMetadata"),"bk").forEach(n=>{let d=Number(x(n,"rc")?.getAttribute("v")),y=w[d];e.push(Number.isFinite(y)&&m[y]||"")}),e}async function gt(t,e,r,o,s){let l=await t.xml(e),c=[],a=new Map;for(let f of b(l,"row")){let g=Number(f.getAttribute("r"))-1;g>=0||(g=c.length);let w=[],u=0;for(let n of b(f,"c")){let d=n.getAttribute("r")||"",y=d?lt(d):u;u=y+1;let h=n.getAttribute("t")||"n",v=x(n,"v")?.textContent??"",D=x(n,"f")?.textContent??"",E="";h==="s"?E=r[Number(v)]??"":h==="inlineStr"?E=X(x(n,"is")):h==="b"?E=v==="1"?"TRUE":"FALSE":h==="e"?E="":E=v;let I=/DISPIMG\(\s*"([^"]+)"/i.exec(D)||/DISPIMG\(\s*"([^"]+)"/i.exec(E);if(I){E="";let U=o.get(I[1]);U&&!a.has(g)&&a.set(g,U)}let T=Number(n.getAttribute("vm"));T>0&&s[T-1]&&(h==="e"&&(E=""),a.has(g)||a.set(g,s[T-1])),w[y]=E}for(let n=0;n<w.length;n++)w[n]===void 0&&(w[n]="");c[g]=w}for(let f=0;f<c.length;f++)c[f]||(c[f]=[]);let m=await S(t,e);for(let f of m.values()){if(!/\/drawing$/.test(f.type))continue;let g=await t.xml(f.target),w=await S(t,f.target),u=[];for(let n of["twoCellAnchor","oneCellAnchor"])for(let d of b(g,n)){let y=x(d,"from"),h=x(d,"blip"),v=h&&w.get(R(h,"embed"))?.target;!y||!v||u.push({row:Number(x(y,"row")?.textContent),col:Number(x(y,"col")?.textContent),target:v})}u.sort((n,d)=>n.row-d.row||n.col-d.col);for(let n of u)n.row>=0&&!a.has(n.row)&&a.set(n.row,n.target)}return{rows:c,imagePaths:a}}async function pt(t){let e=new F(t),r="xl/workbook.xml";if(!e.has(r))throw new Error("\u4E0D\u662F\u6709\u6548\u7684 .xlsx \u6587\u4EF6");let o=b(await e.xml("xl/sharedStrings.xml"),"si").map(g=>X(g)),s=await dt(e),l=await mt(e),c=await e.xml(r),a=await S(e,r),m=new Map,f=[];for(let g of b(c,"sheet")){let w=a.get(R(g,"id"));if(!w||!e.has(w.target))continue;let{rows:u,imagePaths:n}=await gt(e,w.target,o,s,l),d={};for(let[y,h]of n){m.has(h)||m.set(h,await e.bytes(h));let v=m.get(h)||null;ft(v)&&(d[y]=v)}f.push({name:g.getAttribute("name")||"",rows:u,images:d})}return f}function ht(t){let e=new TextDecoder("utf-8").decode(t).replace(/^﻿/,"");if(!e.includes("\uFFFD"))return e;try{return new TextDecoder("gbk").decode(t)}catch{return e}}function wt(t){let e=(t.split(`
+`)[0].match(/\t/g)||[]).length>(t.split(`
+`)[0].match(/,/g)||[]).length?"	":",",r=[],o=[],s="",l=!1;for(let c=0;c<t.length;c++){let a=t[c];l?a==='"'?t[c+1]==='"'?(s+='"',c++):l=!1:s+=a:a==='"'?l=!0:a===e?(o.push(s),s=""):a===`
+`||a==="\r"?(a==="\r"&&t[c+1]===`
+`&&c++,o.push(s),r.push(o),o=[],s=""):s+=a}return(s!==""||o.length)&&(o.push(s),r.push(o)),r}async function J(t){let e=new Uint8Array(await t.arrayBuffer()),r=t.name.toLowerCase();if(/\.(csv|tsv|txt)$/.test(r))return[{name:t.name.replace(/\.[^.]+$/,""),rows:wt(ht(e)),images:{}}];if(/\.xls$/.test(r)||e[0]===208&&e[1]===207)throw new Error("\u6682\u4E0D\u652F\u6301\u65E7\u7248 .xls\uFF1A\u8BF7\u5728 Excel / WPS \u91CC\u53E6\u5B58\u4E3A .xlsx \u518D\u5BFC\u5165");return pt(e)}window.rakoReadSpreadsheet=J;j();G();})();
 </script>
 </body>
 </html>

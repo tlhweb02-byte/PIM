@@ -217,7 +217,7 @@
   function _classCallCheck(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
   }
-  var PLUGIN_VERSION = "v1.3.2";
+  var PLUGIN_VERSION = "v1.4.0";
   figma.showUI(__html__, {
     width: 420,
     height: 680,
@@ -238,6 +238,10 @@
     this.imageUrl = data.imageUrl || "";
     this.sellingPoint = data.sellingPoint || "";
     this.\u6587\u6848 = data.\u6587\u6848 || "";
+    this.cardType = data.cardType || "";
+    this.fields = data.fields || {};
+    this.imageSource = data.imageSource || "";
+    if (data.imageBytes) this.imageBytes = data.imageBytes;
   });
   function fetchWithTimeout(url) {
     var timeoutMs = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 15e3;
@@ -392,13 +396,8 @@
     }) && body.length) header = body.shift();
     return [header].concat(body);
   }
-  var KNOWN_HEADERS = ["style", "SKU", "sku", "\u4E2D\u6587\u540D\u79F0", "\u5546\u54C1\u540D\u79F0", "\u540D\u79F0", "\u7EC4\u4EF6\u793A\u4F8B", "\u7EC4\u4EF6\u5B9E\u4F8B", "\u5230\u624B\u4EF7", "\u539F\u4EF7", "\u5546\u54C1\u56FE", "\u5356\u70B9"];
   function looksLikeProductSheet(header) {
-    var n = 0;
-    (header || []).forEach(function(h) {
-      if (KNOWN_HEADERS.indexOf(String(h).trim()) >= 0) n++;
-    });
-    return n >= 2;
+    return headerScore(header) >= 2;
   }
   function keylessError(code, text) {
     var e = new Error(text);
@@ -470,63 +469,134 @@
     GOOGLE_SHEETS_API_KEY = apiKey || "";
     SPREADSHEET_ID = spreadsheetId;
     var rows = apiKey ? await fetchRowsWithKey(spreadsheetId, apiKey, gid) : await fetchRowsKeyless(spreadsheetId, gid);
-    if (rows.length === 0) return [];
-    var headers = rows[0].map(function(h) {
-      return String(h).trim();
+    return rowsToProducts(rows);
+  }
+  var HEADER_ALIASES = {
+    style: ["style", "sku", "\u6B3E\u53F7", "\u8D27\u53F7", "\u5546\u54C1\u7F16\u7801"],
+    name: ["\u4E2D\u6587\u540D\u79F0", "\u5546\u54C1\u540D\u79F0", "cn", "\u4E2D\u6587\u540D", "\u54C1\u540D"],
+    fullName: ["\u540D\u79F0"],
+    componentInstance: ["\u7EC4\u4EF6\u793A\u4F8B", "\u7EC4\u4EF6\u5B9E\u4F8B", "\u53D8\u4F53"],
+    price: ["\u5230\u624B\u4EF7", "\u73B0\u4EF7", "\u552E\u4EF7"],
+    originalPrice: ["\u539F\u4EF7", "\u540A\u724C\u4EF7", "\u5212\u7EBF\u4EF7"],
+    imageUrl: ["\u5546\u54C1\u56FE", "\u4EA7\u54C1\u56FE", "\u4EA7\u54C1\u56FElink", "\u56FE\u7247", "\u4E3B\u56FE", "\u56FE\u7247\u94FE\u63A5", "\u5546\u54C1\u56FE\u7247"],
+    sellingPoint: ["\u5356\u70B9", "\u79D1\u6280\u5356\u70B9", "\u79D1\u6280\u5356\u70B9\u6807\u7B7E"],
+    cardType: ["\u5361\u7247", "\u5361\u7247\u7C7B\u578B", "\u5546\u54C1\u5361", "\u5361\u7247\u7EC4\u4EF6"]
+    // 这一行要填进哪种商品卡（如 商品卡_服饰、商品卡_大）
+  };
+  function headerKey(h) {
+    return String(h === void 0 || h === null ? "" : h).trim().replace(/^#+/, "").trim();
+  }
+  function headerNorm(h) {
+    return normalize(headerKey(h));
+  }
+  function headerScore(row) {
+    var n = 0;
+    (row || []).forEach(function(h) {
+      var k = headerNorm(h);
+      if (!k) return;
+      for (var f in HEADER_ALIASES) if (HEADER_ALIASES[f].indexOf(k) >= 0) {
+        n++;
+        break;
+      }
     });
-    var colIndex = {
-      style: headers.findIndex(function(h) {
-        return h === "style" || h === "SKU" || h === "sku";
-      }),
-      // 中文名称必须精确匹配 H列；不能用 '名称'，因为 G列也叫"名称"(长名称)
-      name: headers.findIndex(function(h) {
-        return h === "\u4E2D\u6587\u540D\u79F0" || h === "\u5546\u54C1\u540D\u79F0";
-      }),
-      fullName: headers.findIndex(function(h) {
-        return h === "\u540D\u79F0";
-      }),
-      // G列长名称，用于列表显示
-      componentInstance: headers.findIndex(function(h) {
-        return h === "\u7EC4\u4EF6\u793A\u4F8B" || h === "\u7EC4\u4EF6\u5B9E\u4F8B";
-      }),
-      price: headers.findIndex(function(h) {
-        return h === "\u5230\u624B\u4EF7";
-      }),
-      originalPrice: headers.findIndex(function(h) {
-        return h === "\u539F\u4EF7";
-      }),
-      imageUrl: headers.findIndex(function(h) {
-        return h === "\u5546\u54C1\u56FE";
-      }),
-      sellingPoint: headers.findIndex(function(h) {
-        return h === "\u5356\u70B9";
-      })
-    };
+    return n;
+  }
+  function findHeaderRow(rows) {
+    var best = -1, bestScore = 0;
+    for (var i = 0; i < rows.length && i < 15; i++) {
+      var sc = headerScore(rows[i]);
+      if (sc > bestScore) {
+        best = i;
+        bestScore = sc;
+      }
+    }
+    if (best >= 0) return best;
+    for (var j = 0; j < rows.length; j++) {
+      if ((rows[j] || []).some(function(c) {
+        return String(c || "").trim() !== "";
+      })) return j;
+    }
+    return 0;
+  }
+  function cellText(v) {
+    if (v === void 0 || v === null) return "";
+    var s = String(v).trim();
+    if (/^-?\d+\.\d{6,}$/.test(s)) s = String(Math.round(Number(s) * 100) / 100);
+    return s;
+  }
+  function rowsToProducts(rows, images) {
+    if (!rows || rows.length === 0) return [];
+    var hr = findHeaderRow(rows);
+    var headers = (rows[hr] || []).map(function(h) {
+      return headerKey(h);
+    });
+    var col = {};
+    Object.keys(HEADER_ALIASES).forEach(function(f) {
+      col[f] = -1;
+      for (var a = 0; a < HEADER_ALIASES[f].length && col[f] < 0; a++) {
+        col[f] = headers.findIndex(function(h) {
+          return normalize(h) === HEADER_ALIASES[f][a];
+        });
+      }
+    });
     var products = [];
-    for (var j = 1; j < rows.length; j++) {
-      var row = rows[j];
-      if (!row || row.every(function(cell) {
-        return cell === "" || cell === void 0 || cell === null;
-      })) continue;
+    for (var j = hr + 1; j < rows.length; j++) {
+      var row = rows[j] || [];
+      var bytes = images && images[j];
+      var empty = row.every(function(cell) {
+        return cellText(cell) === "";
+      });
+      if (empty) continue;
       var get = function(idx) {
-        return idx >= 0 && row[idx] !== void 0 ? row[idx] : "";
+        return idx >= 0 ? cellText(row[idx]) : "";
       };
+      var fields = {};
+      headers.forEach(function(h, k) {
+        if (h && fields[h] === void 0) fields[h] = cellText(row[k]);
+      });
+      var image = get(col.imageUrl);
       products.push(new ProductData({
-        id: get(colIndex.style),
-        variant: get(colIndex.style),
-        name: get(colIndex.name),
-        // H列 中文名称（短）
-        fullName: get(colIndex.fullName),
-        // G列 名称（长）
-        componentInstance: get(colIndex.componentInstance),
-        price: get(colIndex.price),
-        originalPrice: get(colIndex.originalPrice),
-        imageUrl: get(colIndex.imageUrl),
-        sellingPoint: get(colIndex.sellingPoint),
-        \u6587\u6848: get(colIndex.name)
+        id: get(col.style),
+        variant: get(col.style),
+        name: get(col.name),
+        fullName: get(col.fullName),
+        componentInstance: get(col.componentInstance),
+        price: get(col.price),
+        originalPrice: get(col.originalPrice),
+        imageUrl: /^https?:\/\//i.test(image) ? image : "",
+        imageSource: image,
+        // 表格里原样的产品图格子（不是网址时用于提示）
+        sellingPoint: get(col.sellingPoint),
+        cardType: get(col.cardType),
+        \u6587\u6848: get(col.name),
+        fields,
+        imageBytes: bytes && bytes.length ? bytes : null
       }));
     }
     return products;
+  }
+  function localSheetsToProducts(sheets) {
+    var list = (sheets || []).filter(function(sh) {
+      return sh && sh.rows && sh.rows.length;
+    });
+    if (list.length === 0) throw new Error("\u8FD9\u4E2A\u6587\u4EF6\u91CC\u6CA1\u6709\u8BFB\u5230\u4EFB\u4F55\u6570\u636E");
+    var best = list[0], bestScore = -1;
+    list.forEach(function(sh) {
+      var sc = headerScore(sh.rows[findHeaderRow(sh.rows)]);
+      if (sc > bestScore) {
+        best = sh;
+        bestScore = sc;
+      }
+    });
+    return { sheet: best.name || "", products: rowsToProducts(best.rows, best.images) };
+  }
+  function getField(product, key) {
+    var f = product && product.fields;
+    if (!f || !key) return void 0;
+    if (Object.prototype.hasOwnProperty.call(f, key)) return f[key];
+    var nk = normalize(key);
+    for (var h in f) if (normalize(h) === nk) return f[h];
+    return void 0;
   }
   var SHEET_SETTINGS_KEY = "sheet-settings";
   function handleSheetSettingsMessage(msg) {
@@ -549,6 +619,14 @@
   function normalize(s) {
     if (s === void 0 || s === null) return "";
     return String(s).replace(/[（）()\[\]【】{}]/g, "").replace(/\s+/g, "").replace(/类型[=:：]/g, "").replace(/模式[=:：]/g, "").toLowerCase();
+  }
+  function safeVariants(node) {
+    if (node.type !== "COMPONENT") return {};
+    try {
+      return node.variantProperties || {};
+    } catch (e) {
+      return {};
+    }
   }
   function isVariantMatch(child, product) {
     if (child.type !== "COMPONENT") return false;
@@ -699,8 +777,8 @@
             _context5.p = 3;
             newText = null;
             name = (text.name || "").trim();
-            if (name === "#\u4E2D\u6587\u540D\u79F0" || name.includes("\u4E2D\u6587\u540D\u79F0")) {
-              newText = product.name;
+            if (name === "#CN" || name === "#\u4E2D\u6587\u540D\u79F0" || name.includes("\u4E2D\u6587\u540D\u79F0")) {
+              newText = product.name || getField(product, headerKey(name));
             } else if (name === "#\u5230\u624B\u4EF7" || name.includes("\u5230\u624B\u4EF7") || name.includes("\u73B0\u4EF7")) {
               newText = PRICE_SYMBOL && product.price ? "\xA5" + product.price : product.price;
             } else if (name === "#\u539F\u4EF7" || name.includes("\u539F\u4EF7") || name.includes("\u5212\u7EBF\u4EF7")) {
@@ -712,6 +790,9 @@
                 saved = Number(product.originalPrice) - Number(product.price);
                 newText = PRICE_SYMBOL ? "\xA5" + (saved >= 0 ? saved : 0) : String(saved >= 0 ? saved : 0);
               }
+            }
+            if ((newText === null || newText === void 0 || newText === "") && name.charAt(0) === "#") {
+              newText = getField(product, headerKey(name));
             }
             if (!(newText !== null && newText !== void 0 && newText !== "")) {
               _context5.n = 5;
@@ -756,8 +837,7 @@
       var imageNode = null;
       var _walk = function walk(n) {
         if (imageNode) return;
-        var name = (n.name || "").trim();
-        if (name === "#\u5546\u54C1\u56FE") {
+        if (isImageNode(n)) {
           imageNode = n;
           return;
         }
@@ -790,10 +870,72 @@
       return 0;
     }
   }
+  function isImageNode(n) {
+    var name = (n.name || "").trim();
+    if (name.charAt(0) !== "#" || !/商品图|产品图/.test(name)) return false;
+    return "fills" in n && n.type !== "TEXT" && n.type !== "INSTANCE";
+  }
+  function variantWithValue(set, value, prop) {
+    var want = String(value).split(/[,，、\/]/).map(normalize).filter(Boolean);
+    for (var w = 0; w < want.length; w++) {
+      var hit = set.children.find(function(c) {
+        if (c.type !== "COMPONENT") return false;
+        var vp = safeVariants(c);
+        var keys = prop ? [prop] : Object.keys(vp);
+        return keys.some(function(k) {
+          return normalize(vp[k]) === want[w];
+        });
+      });
+      if (hit) return hit;
+    }
+    return null;
+  }
+  function switchNestedVariants(card, product) {
+    var count = 0;
+    var walk = function walk2(n) {
+      if (n !== card && n.type === "INSTANCE") {
+        try {
+          var main = n.mainComponent;
+          var set = main && main.parent && main.parent.type === "COMPONENT_SET" ? main.parent : null;
+          if (set) {
+            var name = (n.name || "").trim();
+            var target = null;
+            if (name.charAt(0) === "#") {
+              var key = headerKey(name);
+              var value = getField(product, key);
+              if ((value === void 0 || value === "") && /卖点/.test(key)) value = product.sellingPoint;
+              if (value !== void 0) {
+                n.visible = value !== "";
+                if (value !== "") target = variantWithValue(set, value);
+              }
+            } else {
+              var props = set.variantGroupProperties || {};
+              for (var prop in props) {
+                var v = getField(product, prop);
+                if (v) {
+                  target = variantWithValue(set, v, prop);
+                  if (target) break;
+                }
+              }
+            }
+            if (target && target !== main) {
+              n.swapComponent(target);
+              count++;
+            }
+          }
+        } catch (e) {
+          console.error("\u5D4C\u5957\u7EC4\u4EF6\u5207\u6362\u5931\u8D25:", n.name, e);
+        }
+      }
+      if (n.children) for (var k = 0; k < n.children.length; k++) walk2(n.children[k]);
+    };
+    walk(card);
+    return count;
+  }
   function findImageNodes(node) {
     var result = [];
     var walk = function walk2(n) {
-      if ((n.name || "").trim() === "#\u5546\u54C1\u56FE") result.push(n);
+      if (isImageNode(n)) result.push(n);
       if (n.children) {
         for (var k = 0; k < n.children.length; k++) walk2(n.children[k]);
       }
@@ -885,16 +1027,50 @@
   var WALL_MARKER = "\u5546\u54C1\u6392\u5899";
   var PRICE_SYMBOL = false;
   var SKIP_IMAGE = false;
+  var CARD_MARKER = "\u5546\u54C1\u5361";
+  function cardNames(n) {
+    var names = [n.name || ""];
+    try {
+      var main = n.mainComponent;
+      if (main) {
+        names.push(main.name || "");
+        if (main.parent && main.parent.type === "COMPONENT_SET") names.push(main.parent.name || "");
+      }
+    } catch (e) {
+    }
+    return names;
+  }
   function isCard(n) {
     if (n.type !== "INSTANCE") return false;
+    return cardNames(n).some(function(name) {
+      return name.indexOf(CARD_MARKER) !== -1;
+    });
+  }
+  function hasCardMarkers(n) {
+    var found = false;
+    var walk = function walk2(c) {
+      if (found) return;
+      var name = (c.name || "").trim();
+      if (isImageNode(c) || c.type === "TEXT" && name.charAt(0) === "#") {
+        found = true;
+        return;
+      }
+      if (c.children) for (var k = 0; k < c.children.length && !found; k++) walk2(c.children[k]);
+    };
     try {
-      var set = n.mainComponent && n.mainComponent.parent;
-      return n.name === "\u65B0\u7684\u5546\u54C1\u5361" || set && set.type === "COMPONENT_SET" && set.name === "\u65B0\u7684\u5546\u54C1\u5361";
+      walk(n);
     } catch (e) {
-      return n.name === "\u65B0\u7684\u5546\u54C1\u5361";
     }
+    return found;
+  }
+  function isMarkedCard(n) {
+    return n.type === "INSTANCE" && hasCardMarkers(n);
   }
   function getProductCards(nodes) {
+    const cards = collectCards(nodes, isCard);
+    return cards.length > 0 ? cards : collectCards(nodes, isMarkedCard);
+  }
+  function collectCards(nodes, matches) {
     const roots = Array.from(new Set(Array.isArray(nodes) ? nodes : [nodes]));
     const selected = new Set(roots);
     const ordered = [];
@@ -931,7 +1107,7 @@
     const walk = (node) => {
       if (seen.has(node)) return;
       seen.add(node);
-      if (isCard(node)) {
+      if (matches(node)) {
         ordered.push(node);
         return;
       }
@@ -944,6 +1120,38 @@
       return true;
     }).sort(compareRoots).forEach(walk);
     return ordered;
+  }
+  function planCards(cards, products) {
+    if (!products.some(function(p) {
+      return p && p.cardType;
+    })) {
+      var n = Math.min(cards.length, products.length);
+      return { cards: cards.slice(0, n), products: products.slice(0, n), skippedCards: cards.length - n, unusedRows: products.length - n };
+    }
+    var used = products.map(function() {
+      return false;
+    });
+    var outCards = [], outProducts = [], skipped = 0;
+    cards.forEach(function(card) {
+      var names = cardNames(card).map(normalize);
+      var idx = -1;
+      for (var i = 0; i < products.length && idx < 0; i++) {
+        if (!used[i] && products[i].cardType && names.indexOf(normalize(products[i].cardType)) >= 0) idx = i;
+      }
+      for (var j = 0; j < products.length && idx < 0; j++) {
+        if (!used[j] && !products[j].cardType) idx = j;
+      }
+      if (idx < 0) {
+        skipped++;
+        return;
+      }
+      used[idx] = true;
+      outCards.push(card);
+      outProducts.push(products[idx]);
+    });
+    return { cards: outCards, products: outProducts, skippedCards: skipped, unusedRows: used.filter(function(u) {
+      return !u;
+    }).length };
   }
   function processSingleCardWithImage(_x0, _x1) {
     return _processSingleCardWithImage.apply(this, arguments);
@@ -958,13 +1166,18 @@
             _context8.n = 1;
             return switchVariant(card, product);
           case 1:
-            switched = _context8.v;
+            switched = _context8.v + switchNestedVariants(card, product);
             if (switched) restoreImageFills(card, imgSnapshot);
             _context8.n = 2;
             return updateTextContent(card, product);
           case 2:
             textUpdated = _context8.v;
             imgUpdated = 0;
+            if (!SKIP_IMAGE && product.imageBytes && product.imageBytes.length) {
+              imgUpdated = applyImageBytes(card, product.imageBytes);
+              _context8.n = 4;
+              break;
+            }
             if (SKIP_IMAGE || !product.imageUrl) {
               _context8.n = 4;
               break;
@@ -1028,7 +1241,7 @@
   }
   function _processAllInOrder() {
     _processAllInOrder = _asyncToGenerator(/* @__PURE__ */ _regenerator().m(function _callee9(products) {
-      var selection, cards, count, totalSwitched, totalText, totalImg, i, result, summary;
+      var selection, cards, count, totalSwitched, totalText, totalImg, i, result, summary, plan;
       return _regenerator().w(function(_context0) {
         while (1) switch (_context0.n) {
           case 0:
@@ -1049,18 +1262,21 @@
               _context0.n = 2;
               break;
             }
-            figma.notify('\u672A\u627E\u5230"\u65B0\u7684\u5546\u54C1\u5361"\u5B9E\u4F8B\uFF0C\u8BF7\u9009\u4E2D"\u8DD1\u4EF7\u683C"\u7EC4');
+            figma.notify('\u672A\u627E\u5230\u5546\u54C1\u5361\u5B9E\u4F8B\uFF0C\u8BF7\u9009\u4E2D"\u8DD1\u4EF7\u683C"\u7EC4');
             figma.ui.postMessage({
               type: "error",
-              message: '\u9009\u4E2D\u8303\u56F4\u5185\u6CA1\u6709\u627E\u5230"\u65B0\u7684\u5546\u54C1\u5361"\u5B9E\u4F8B\uFF0C\u8BF7\u786E\u8BA4\u9009\u4E2D\u7684\u662F"\u8DD1\u4EF7\u683C"\u7EC4'
+              message: '\u9009\u4E2D\u8303\u56F4\u5185\u6CA1\u6709\u627E\u5230\u5546\u54C1\u5361\uFF1A\u8BF7\u9009\u4E2D"\u8DD1\u4EF7\u683C"\u7EC4\uFF1B\u5546\u54C1\u5361\u8981\u662F\u7EC4\u4EF6\u5B9E\u4F8B\uFF0C\u7EC4\u4EF6\u540D\u542B\u300C\u5546\u54C1\u5361\u300D\uFF08\u5982 \u5546\u54C1\u5361_\u670D\u9970\u3001\u5546\u54C1\u5361_\u5927\uFF09\uFF0C\u6216\u5361\u5185\u6709 #\u5546\u54C1\u56FE\u3001#\u4E2D\u6587\u540D\u79F0 \u7B49\u56FE\u5C42'
             });
             return _context0.a(2);
           case 2:
-            if (cards.length !== products.length) {
-              figma.notify("\u6CE8\u610F\uFF1A\u627E\u5230 ".concat(cards.length, " \u4E2A\u5546\u54C1\u5361\uFF0C\u8868\u683C\u6709 ").concat(products.length, " \u884C\uFF0C\u5C06\u6309\u4E24\u8005\u8F83\u5C0F\u503C ").concat(Math.min(cards.length, products.length), " \u5904\u7406"));
+            plan = planCards(cards, products);
+            if (plan.skippedCards || plan.unusedRows) {
+              figma.notify("\u6CE8\u610F\uFF1A\u627E\u5230 ".concat(cards.length, " \u4E2A\u5546\u54C1\u5361\uFF0C\u8868\u683C\u6709 ").concat(products.length, " \u884C\uFF0C\u5C06\u5904\u7406 ").concat(plan.cards.length, " \u4E2A"));
             }
-            count = Math.min(cards.length, products.length);
-            figma.notify("\u627E\u5230 ".concat(cards.length, " \u4E2A\u5546\u54C1\u5361\uFF0C\u5F00\u59CB\u6309\u987A\u5E8F\u66F4\u65B0 ").concat(count, " \u4E2A..."));
+            cards = plan.cards;
+            products = plan.products;
+            count = cards.length;
+            figma.notify("\u5F00\u59CB\u6309\u987A\u5E8F\u66F4\u65B0 ".concat(count, " \u4E2A\u5546\u54C1\u5361..."));
             totalSwitched = 0, totalText = 0, totalImg = 0;
             i = 0;
           case 3:
@@ -1086,6 +1302,14 @@
             break;
           case 6:
             summary = "\u5DF2\u5904\u7406 ".concat(count, " \u4E2A\u5546\u54C1\u5361\uFF08\u53D8\u4F53\xD7").concat(totalSwitched, ", \u6587\u6848\xD7").concat(totalText, SKIP_IMAGE ? "\uFF0C\u672A\u5904\u7406\u4EA7\u54C1\u56FE\uFF09" : ", \u56FE\xD7".concat(totalImg, "\uFF09"));
+            var noName = products.filter(function(p) {
+              return !p.name;
+            }).length;
+            var badImg = SKIP_IMAGE ? 0 : products.filter(function(p) {
+              return !p.imageUrl && !(p.imageBytes && p.imageBytes.length) && p.imageSource;
+            }).length;
+            if (noName) summary += "\uFF1B".concat(noName, " \u884C\u6CA1\u6709\u4E2D\u6587\u540D\u79F0\uFF0C\u4FDD\u7559\u539F\u6587\u5B57");
+            if (badImg) summary += "\uFF1B".concat(badImg, " \u884C\u4EA7\u54C1\u56FE\u4E0D\u662F\u7F51\u5740\uFF08\u5982\u5171\u4EAB\u76D8\u8DEF\u5F84\uFF09\uFF0C\u4FDD\u7559\u539F\u56FE");
             figma.notify(summary);
             figma.ui.postMessage({
               type: "result",
@@ -1121,6 +1345,13 @@
             _context.n = 7;
             break;
           case 2:
+            if (msg.type === "local-sheets") {
+              m = localSheetsToProducts(msg.sheets);
+              figma.ui.postMessage({ type: "data-loaded", products: m.products, source: "local", sheet: m.sheet, fileName: msg.fileName || "" });
+              figma.notify("\u5DF2\u4ECE\u672C\u5730\u8868\u683C\u52A0\u8F7D ".concat(m.products.length, " \u4E2A\u5546\u54C1"));
+              _context.n = 7;
+              break;
+            }
             if (!(msg.type === "process-product")) {
               _context.n = 4;
               break;
