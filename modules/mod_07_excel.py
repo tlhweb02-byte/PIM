@@ -63,10 +63,10 @@ except ImportError:
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 # 页面顶部两个入口（2026-12-15 用户要求）：本文件的规则给 Nike 奥莱（原来唯一的一套），
-# Nike 乔丹是复制出来的独立规则 mod_07_excel_jordan.py。键 → (按钮文字, logo 文件)；选中项写进网址 ?brand=
+# Nike Jordan（乔丹）是复制出来的独立规则 mod_07_excel_jordan.py。键 → (按钮文字, logo 文件)；选中项写进网址 ?brand=
 BRANDS = {
     "outlet": ("Nike 奥莱", "nike.svg"),
-    "jordan": ("Nike 乔丹", "jordan.svg"),
+    "jordan": ("Nike Jordan", "jordan.svg"),
 }
 
 

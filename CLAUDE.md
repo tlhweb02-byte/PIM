@@ -207,7 +207,7 @@
     - 内置预设「运营线框提取（同 rako.im 表格转化）」是 `mod_07_excel.py` 的 `process_excel` / `simplify_title` / `get_component_example` 的 JS 移植（插件仓库 `src/rako.js`），插件仓库 `test/fixtures/` 是用网站原版函数生成的对照样例，`npm test` 逐格核对。**改 `/excel` 的规则时要同步改插件**（重新生成样例、发新版本）；唯一有意的差别：插件默认跳过整行为空的行。
     - `/excel` 页顶部第二行说明链接到 `/figma-table`（`test_excel_titles` 要求第一行 caption 只有版本号）。
     - 介绍页示意图是 `figma_page._vis_rules` / `_vis_table` / `_canvas_table`，颜色变量 `--fg-hl-*`、`--fg-flag-*`、`--fg-table-head*` 在 `figma.css` 顶部两段；三个插件时页尾标题自动变成「浣客的其他插件」，卡片两列。
-- **`/excel` 表格转化有两个入口**（2026-12-15 用户要求）：标题下方两个带 logo 的按钮「Nike 奥莱」「Nike 乔丹」，默认奥莱，选中项写进网址 `?brand=outlet|jordan`（`mod_07_excel.BRANDS`）。
+- **`/excel` 表格转化有两个入口**（2026-12-15 用户要求）：标题下方两个带 logo 的按钮「Nike 奥莱」「Nike Jordan」（2026-12-16 用户要求乔丹按钮显示英文 Jordan），默认奥莱，选中项写进网址 `?brand=outlet|jordan`（`mod_07_excel.BRANDS`）。
   - 奥莱就是原来那一套规则（`mod_07_excel.py`）；乔丹是独立规则 `modules/mod_07_excel_jordan.py`（2026-12-15 从奥莱复制，**2026-12-16 用户要求按乔丹店运营表改写**，v261216.1），改乔丹不影响奥莱。下载文件名「M月D日乔丹线框提取.xlsx」。版本号那行显示所选入口的版本。
   - **乔丹店运营表**与奥莱完全不同：没有「模块」列，按表头行（同一行有 `SKU` 和 `CN`）认列：二级 / 三级分组、local、序号、SKU、产品图link、CN、CN Reason-To-Buy、科技卖点标签、到手价。只读第一个工作表（男子页，用户要求只做这页），二级分组换成别的（女子/儿童）就停；三级分组是合并单元格，往下沿用。没有 SKU 的行跳过；`#N/A` 等公式错误当空。传奥莱的表会提示切换入口。
   - 输出列名**与 Figma 跑图模板的图层名一致**（文件 `0MsnBYU7RU2gBuXeiIDjdv`，node `20:2057`：每组「商品卡_大」1 张 + 「商品卡_服饰」5 张，图层 `#产品图link` `#CN` `#到手价` `#科技卖点标签`），表格转稿插件按列名直接填：分组、序号、卡片（local 列打 ✅ 的是 `商品卡_大`，其余 `商品卡_服饰`）、SKU、产品图link、CN、原中文名、到手价、科技卖点标签、组件示例、卖点原文。

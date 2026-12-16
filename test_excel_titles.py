@@ -147,7 +147,7 @@ class ExcelTitleTests(unittest.TestCase):
         self.assertEqual(app.title[0].value, '表格转化')
         self.assertEqual(app.caption[0].value, f'v{MODULE_VERSION}')
         # 两个入口，默认 Nike 奥莱
-        self.assertEqual([b.label for b in app.button], ['Nike 奥莱', 'Nike 乔丹'])
+        self.assertEqual([b.label for b in app.button], ['Nike 奥莱', 'Nike Jordan'])
         self.assertEqual(app.button(key='excel-brand-outlet').proto.type, 'primary')
 
     def test_switch_to_jordan(self):
