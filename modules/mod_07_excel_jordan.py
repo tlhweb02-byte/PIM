@@ -6,7 +6,10 @@
 输出列名与 Figma 跑图模板的图层名一致（#产品图link、#CN、#到手价、#科技卖点标签），浣客·表格转稿插件按列名直接填：
 - CN：原中文名称按奥莱同一套规则简化成 6～8 个字（乔丹加了冲锋衣、三合一、运动项目等），修饰词避开科技卖点；
 - 科技卖点标签：把原文归到 Figma 组件集「科技卖点标签」的 11 个变体之一；组件示例写成「Property 1=变体」；
-- 卡片：local 列打 ✅ 的是大卡（商品卡_大，带科技卖点标签），其余商品卡_服饰。
+- 卡片：local 列打 ✅ 的是大卡（商品卡_大，带科技卖点标签），其余商品卡_服饰；
+  大卡的图用 Z 列「link」的场景图（2026-12-16 用户要求），没填场景图时退回产品图并标红；
+- 顺序：每个分组按设计稿位置排 1～6，大卡固定第 3 个（左列上下是 1、2，大卡 3，底下一排 4、5、6），
+  其余按表格原来的序号依次填。
 简化不了、卖点认不出的格子标浅红，提醒人工核对。下载文件名是「M月D日乔丹线框提取.xlsx」。
 """
 import pandas as pd
@@ -17,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 import unicodedata
 from openpyxl.styles import PatternFill
 
-MODULE_VERSION = "261216.1"
+MODULE_VERSION = "261216.2"
 CHINA_TIMEZONE = timezone(timedelta(hours=8))
 
 # 二次识别按具体品类优先排列；只凭明确品类词判断，不以材质/功能猜品类。
@@ -303,9 +306,25 @@ def simplify_title(row):
     return res
 
 HEADER_KEYS = ("SKU", "CN")
-OUTPUT_COLUMNS = ["分组", "序号", "卡片", "SKU", "产品图link", "CN", "原中文名", "到手价",
+OUTPUT_COLUMNS = ["分组", "序号", "卡片", "SKU", "产品图link", "图片来源", "CN", "原中文名", "到手价",
                   "科技卖点标签", "组件示例", "卖点原文"]
 CHECK_COLUMNS = ("CN", "科技卖点标签")  # 空着的格子标浅红，提醒人工核对
+BIG_CARD, SMALL_CARD = "商品卡_大", "商品卡_服饰"
+BIG_POSITION = 3  # 大卡在每组里的位置（设计稿：1、2 在左列，3 是大卡，4、5、6 在底下一排）
+SCENE, PRODUCT, SCENE_MISSING = "Z列场景图", "产品图", "产品图（缺场景图）"
+
+
+def _order_group(items):
+    """一组商品按原序号排好，大卡挪到第 3 个，再重新编 1～N"""
+    items = sorted(items, key=lambda it: (not isinstance(it["序号"], (int, float)), it["序号"]
+                                          if isinstance(it["序号"], (int, float)) else 0))
+    bigs = [it for it in items if it["卡片"] == BIG_CARD]
+    if bigs:
+        items.remove(bigs[0])
+        items.insert(min(BIG_POSITION - 1, len(items)), bigs[0])
+    for i, it in enumerate(items, start=1):
+        it["序号"] = i
+    return items
 UNRESOLVED_FILL = "FFFFC7CE"
 
 
@@ -345,6 +364,7 @@ def process_excel(uploaded_file):
     header_row, cols = _find_header(df_raw)
     c_sku, c_cn = cols["SKU"], cols["CN"]
     c_img = _col(cols, "产品图link", "图片url")
+    c_scene = _col(cols, "link")  # Z 列：大卡用的场景图（素材路径）
     c_reason = _col(cols, "CN Reason-To-Buy")
     c_tag = _col(cols, "科技卖点标签")
     c_price = _col(cols, "到手价")
@@ -368,12 +388,16 @@ def process_excel(uploaded_file):
         name, reason, tag_text = get(r, c_cn), get(r, c_reason), get(r, c_tag)
         feature = tag_text or reason
         tag = identify_tech_tag(tag_text or reason, name)
+        big = "✅" in get(r, c_local)
+        scene = get(r, c_scene) if big else ""
+        source = SCENE if scene else (SCENE_MISSING if big else PRODUCT)
         rows.append({
             "分组": group,
             "序号": _price(get(r, c_no)),
-            "卡片": "商品卡_大" if "✅" in get(r, c_local) else "商品卡_服饰",
+            "卡片": BIG_CARD if big else SMALL_CARD,
             "SKU": sku,
-            "产品图link": get(r, c_img),
+            "产品图link": scene or get(r, c_img),
+            "图片来源": source,
             "CN": simplify_title({"名称": name, "卖点": feature}) if name else "",
             "原中文名": name,
             "到手价": _price(df_raw.iloc[r, c_price]) if c_price is not None else "",
@@ -383,6 +407,10 @@ def process_excel(uploaded_file):
         })
     if not rows:
         raise ValueError("表头下面没有带 SKU 的商品行。")
+    groups = {}
+    for it in rows:
+        groups.setdefault(it["分组"], []).append(it)
+    rows = [it for items in groups.values() for it in _order_group(items)]
     df = pd.DataFrame(rows, columns=OUTPUT_COLUMNS)
 
     output_buffer = io.BytesIO()
@@ -396,6 +424,10 @@ def process_excel(uploaded_file):
             for row_number, value in enumerate(df[column], start=2):
                 if not value or (column == "CN" and str(value).endswith("服装")):
                     worksheet.cell(row=row_number, column=col_number).fill = fill
+        source_col = df.columns.get_loc("图片来源") + 1
+        for row_number, value in enumerate(df["图片来源"], start=2):
+            if value == SCENE_MISSING:
+                worksheet.cell(row=row_number, column=source_col).fill = fill
         workbook.create_sheet('最终视觉稿')
         worksheet.views.sheetView[0].tabSelected = True
         writer.sheets['最终视觉稿'].views.sheetView[0].tabSelected = False

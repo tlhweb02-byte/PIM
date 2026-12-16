@@ -139,41 +139,53 @@ class ExcelTitleTests(unittest.TestCase):
     def test_jordan_rules(self):
         """乔丹店运营表：按表头认列，输出列名对应 Figma 图层，科技卖点归到组件变体（SKU 为虚构）"""
         from modules import mod_07_excel_jordan as jordan
-        blank = [None] * 12
-        head = [None, None, '二级 标题/文案/TAB', '三级 标题/文案/TAB', 'local', '序号', 'SKU', '产品图link',
-                'CN', 'CN Reason-To-Buy', '科技卖点标签', '到手价']
-        def row(level2, level3, local, no, sku, cn, tag, price):
-            return [None, None, level2, level3, local, no, sku, f'https://img.test/{sku}.png', cn, tag, tag, price]
+        head = [None, None, '二级 标题/文案/TAB', '三级 标题/文案/TAB', 'local', '序号', 'SKU', 'link', '产品图link',
+                'CN', 'CN Reason-To-Buy', '科技卖点标签', '到手价', 'LINK']
+        blank = [None] * len(head)
+        def row(level2, level3, local, no, sku, cn, tag, price, scene=None):
+            return [None, None, level2, level3, local, no, sku, scene, f'https://img.test/{sku}.png',
+                    cn, tag, tag, price, 'PDP']
         sheet = [blank, head,
                  row('男子', '羽绒/棉服', None, 1, 'TS0001-010', '男子防风防水三合一两件套羽绒内胆夹克硬壳冲锋衣', '全长拉链开襟', 2999),
-                 row(None, None, '✅', 2, 'TS0002-010', '男子羽绒夹克', '全长拉链开襟设计', 1699),
+                 row(None, None, '✅', 2, 'TS0002-010', '男子羽绒夹克', '全长拉链开襟设计', 1699, r'\\docs\场景\1440x1920'),
                  row(None, None, None, 3, 'TS0003-010', 'THERMA-FIT 锁热科技男子拒水马甲', '双向拉链开襟设计', 899),
                  row(None, '裤装', None, 1, 'TS0004-010', 'JORDAN 男子足球夹克', '松紧抽绳 专属贴合', 1099),
-                 row(None, None, None, 2, 'TS0005-010', '#N/A', '#N/A', 699),
+                 row(None, None, '✅', 2, 'TS0005-010', '#N/A', '#N/A', 699),
                  row(None, None, None, 3, 'TS0006-010', 'DRI-FIT 速干科技男子长袖上衣', '导湿速干 保持干爽', 299),
-                 [None] * 3 + ['探索更多'] + [None] * 8,
+                 [None] * 3 + ['探索更多'] + [None] * 10,
                  row('女子/儿童', None, None, 1, 'TS0007-010', '女子长裤', '弹性腰部', 499)]
         uploaded = io.BytesIO()
         pd.DataFrame(sheet).to_excel(uploaded, index=False, header=False)
         uploaded.seek(0)
         result, exported = jordan.process_excel(uploaded)
         self.assertEqual(list(result.columns), jordan.OUTPUT_COLUMNS)
-        self.assertEqual(result['SKU'].tolist(), [f'TS000{i}-010' for i in range(1, 7)])  # 女子页不收
+        # 女子页不收；每组大卡（local ✅）固定排第 3，其余按原序号
+        self.assertEqual(result['SKU'].tolist(), ['TS0001-010', 'TS0003-010', 'TS0002-010',
+                                                  'TS0004-010', 'TS0006-010', 'TS0005-010'])
+        self.assertEqual(result['序号'].tolist(), [1, 2, 3, 1, 2, 3])
         self.assertEqual(result['分组'].tolist(), ['羽绒/棉服'] * 3 + ['裤装'] * 3)
-        self.assertEqual(result['卡片'].tolist(), ['商品卡_服饰', '商品卡_大'] + ['商品卡_服饰'] * 4)
-        self.assertEqual(result['CN'].tolist(), ['男子三合一冲锋衣', '男子羽绒夹克', '男子拒水马甲',
-                                                 '男子足球夹克', '', '男子长袖上衣'])
-        self.assertEqual(result['科技卖点标签'].tolist(), ['全长拉链', '全长拉链', '双向拉链', '松紧抽绳', '', '导湿速干'])
+        self.assertEqual(result['卡片'].tolist(), ['商品卡_服饰', '商品卡_服饰', '商品卡_大'] * 2)
+        # 大卡用 Z 列场景图；没填场景图时退回产品图并标红
+        self.assertEqual(result['产品图link'][2], r'\\docs\场景\1440x1920')
+        self.assertEqual(result['产品图link'][0], 'https://img.test/TS0001-010.png')
+        self.assertEqual(result['产品图link'][5], 'https://img.test/TS0005-010.png')
+        self.assertEqual(result['图片来源'].tolist(), ['产品图', '产品图', 'Z列场景图', '产品图', '产品图', '产品图（缺场景图）'])
+        self.assertEqual(result['CN'].tolist(), ['男子三合一冲锋衣', '男子拒水马甲', '男子羽绒夹克',
+                                                 '男子足球夹克', '男子长袖上衣', ''])
+        self.assertEqual(result['科技卖点标签'].tolist(), ['全长拉链', '双向拉链', '全长拉链', '松紧抽绳', '导湿速干', ''])
         self.assertEqual(result['组件示例'][0], 'Property 1=全长拉链')
-        self.assertEqual(result['组件示例'][4], '')
-        self.assertEqual(result['到手价'].tolist(), [2999, 1699, 899, 1099, 699, 299])
+        self.assertEqual(result['组件示例'][5], '')
+        self.assertEqual(result['到手价'].tolist(), [2999, 899, 1699, 1099, 299, 699])
         workbook = load_workbook(exported)
         self.assertEqual(workbook.sheetnames, ['首页线框', '最终视觉稿'])
         sheet = workbook['首页线框']
         for column in ('CN', '科技卖点标签'):
             col = jordan.OUTPUT_COLUMNS.index(column) + 1
-            self.assertEqual(sheet.cell(row=6, column=col).fill.fgColor.rgb, 'FFFFC7CE')  # #N/A 那行标红
+            self.assertEqual(sheet.cell(row=7, column=col).fill.fgColor.rgb, 'FFFFC7CE')  # #N/A 那行标红
             self.assertIsNone(sheet.cell(row=2, column=col).fill.patternType)
+        source_col = jordan.OUTPUT_COLUMNS.index('图片来源') + 1
+        self.assertEqual(sheet.cell(row=7, column=source_col).fill.fgColor.rgb, 'FFFFC7CE')
+        self.assertIsNone(sheet.cell(row=4, column=source_col).fill.patternType)
         workbook.close()
         self.assertEqual(jordan.get_download_filename(datetime(2026, 10, 28, 17, tzinfo=timezone.utc)),
                          '10月29日乔丹线框提取.xlsx')
