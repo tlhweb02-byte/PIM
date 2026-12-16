@@ -163,7 +163,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、AI 服务（悬停菜单，点按钮进 `/ai`：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测；原来单独有个「环境检测」菜单，2026-12-03 用户要求并进来、不要了）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`）、作品集 `/cv`（所有人可见）、账号页（显示用户名）、「更多」下拉菜单（表格转化、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、AI 服务（悬停菜单，点按钮进 `/ai`：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测；原来单独有个「环境检测」菜单，2026-12-03 用户要求并进来、不要了）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`）、表格转化 `/excel`（2026-12-16 用户要求与作品集对调）、账号页（显示用户名）、「更多」下拉菜单（作品集 `/cv`（所有人可见，第一项）、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。

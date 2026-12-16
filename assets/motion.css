@@ -52,7 +52,7 @@ header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavS
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="photo_library"]) { order: 5 !important; }
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="extension"]) { order: 12 !important; } /* 浣客生图后面（智能扩图已收进浣客生图菜单） */
 header .rc-overflow-item-rest { order: 101 !important; } /* 窗口窄、放不下时的折叠按钮，排在账号左边 */
-header .rc-overflow-item:has(a[href$="/cv"]) { order: 13 !important; }
+header .rc-overflow-item:has(a[href$="/excel"]) { order: 13 !important; } /* 表格转化排在 Figma 插件后面（2026-12-16 与作品集对调，作品集进「更多」） */
 /* 下拉按钮（AI 服务、浣客生图、Figma 插件、更多）的图标：与普通链接的图标一样大、一样的间距 */
 header [data-testid="stTopNavSection"]:has([aria-label$=" icon"]) p { display: flex; align-items: center; }
 header [data-testid="stTopNavSection"] [aria-label$=" icon"] { font-size: 1.15em; line-height: 1 !important; margin-right: 0.5rem; }

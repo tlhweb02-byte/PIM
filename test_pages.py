@@ -123,7 +123,7 @@ class CvEntryTests(unittest.TestCase):
 
     def test_everyone_sees_it(self):
         for name in ("longhui", "MR WANG", None):
-            self.assertEqual(self._cv_entries(name), [("", "作品集", "https://rako.im/cv")], name)
+            self.assertEqual(self._cv_entries(name), [(":material/apps: 更多", "作品集", "https://rako.im/cv")], name)
 
 
 class NavGroupTests(unittest.TestCase):
@@ -147,7 +147,7 @@ class NavGroupTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0, app.exception)
         nav = app.session_state["nav"]
         self.assertEqual(nav[":material/auto_awesome: AI 服务"], ["AI 服务", "Claude 检测", "Claude 检测", "ChatGPT 检测", "分流测试", "模型指纹检测"])
-        self.assertEqual(nav[""], ["首页", "作品集", "longhui"])
+        self.assertEqual(nav[""], ["首页", "表格转化", "longhui"])
         self.assertEqual(nav[":material/photo_library: 浣客生图"], ["智能扩图", "素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
         self.assertEqual(nav[":material/extension: Figma 插件"], ["浣客·图层搬家", "浣客·妙笔排图"])
         self.assertNotIn("Figma 插件", nav[""])
