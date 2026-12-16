@@ -336,6 +336,14 @@ class ExcelTitleTests(unittest.TestCase):
             bat = z.read('乔丹场景图上传工具/上传乔丹场景图.bat')
             self.assertIn(b'\r\n', bat)  # Windows 换行
             self.assertIn(b'scene_uploader.py', bat)
+            self.assertIn(b'install_env.ps1', bat)  # 缺环境时自动安装
+            ps1 = z.read('乔丹场景图上传工具/install_env.ps1')
+            self.assertTrue(ps1.startswith(b'\xef\xbb\xbf'))  # PowerShell 5.1 要 BOM 才按 UTF-8 读中文
+            text = ps1.decode('utf-8-sig')
+            self.assertIn('pypi.tuna.tsinghua.edu.cn', text)  # pip 走国内镜像
+            self.assertIn('registry.npmmirror.com', text)
+            self.assertRegex(text, r'\$PySha256 = "[0-9a-f]{64}"')  # 安装包要核对官方校验值
+            self.assertIn('Get-AuthenticodeSignature', text)
         app = AppTest.from_string('from modules.mod_07_excel import render_ui\nrender_ui()')
         app.query_params['brand'] = 'jordan'
         app.run()

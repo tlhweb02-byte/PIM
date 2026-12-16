@@ -511,6 +511,8 @@ TOOLS = Path(__file__).resolve().parent.parent / "tools"
 TOOL_NAME = "乔丹场景图上传工具"
 TOOL_FILES = (("scene_uploader.py", TOOLS / "scene_uploader.py"),
               ("上传乔丹场景图.bat", TOOLS / "scene_uploader_win" / "上传乔丹场景图.bat"),
+              ("安装运行环境.bat", TOOLS / "scene_uploader_win" / "安装运行环境.bat"),
+              ("install_env.ps1", TOOLS / "scene_uploader_win" / "install_env.ps1"),
               ("说明.txt", TOOLS / "scene_uploader_win" / "说明.txt"))
 _tool_cache = {}
 
@@ -537,7 +539,8 @@ def render_tools():
             "2. 它从共享盘取出 Z 列的图上传到 rako.im（7 天后自动删除），另存「原名-场景图已上传.xlsx」："
             "Z 列换成网址、只留第一个工作表、图片压缩到 10MB 以内；\n"
             "3. 把新表格传到这里转换，大卡就直接是场景图网址。\n\n"
-            "电脑要装 Python 3；装了 Pillow 会顺便压缩表格里的图片。也可以不装工具，转换后在下面手动补传。")
+            "不用自己装 Python：第一次运行会自动从国内镜像装好 Python 3 和 Pillow（只装给当前用户，不需要管理员），"
+            "也可以先双击「安装运行环境.bat」。不想装工具的话，转换后在下面手动补传也行。")
         st.download_button("下载小工具（Windows）", data=tool_zip(), file_name=f"{TOOL_NAME}.zip",
                            mime="application/zip", on_click="ignore", icon=":material/download:")
 
