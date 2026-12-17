@@ -1,9 +1,10 @@
-"""Figma 插件页：导航「Figma 插件」下拉菜单里的三个插件，各一页介绍和下载，不需要登录。
-（页面和下载不用登录；浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起、浣客·表格转稿 v1.1.0 起插件本身要登录 rako.im 账号，文案见 PLUGINS 的 login。）
+"""Figma 插件页：导航「Figma 插件」下拉菜单里的四个插件，各一页介绍和下载，不需要登录。
+（页面和下载不用登录；浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起、浣客·表格转稿 v1.1.0 起、浣客·切图命名 v1.1.0 起插件本身要登录 rako.im 账号，文案见 PLUGINS 的 login。）
 
 - /figma          浣客·图层搬家（原 Figma2PSD-Pro，Figma 画板导出分层 PSD），GitHub 公开仓库 tlhweb02-byte/FigmaPSD
 - /figma-product  浣客·妙笔排图（原 商品图片生成器，Google 表格填商品卡），GitHub 私有仓库 tlhweb02-byte/ProductImageGenerator-order-fixed
 - /figma-table    浣客·表格转稿（由 /excel 表格转化改造的通用表格 → Figma 插件，v1.1.0 起要登录、可热更新），GitHub 公开仓库 tlhweb02-byte/TableToFigma
+- /figma-slice    浣客·切图命名（按切图规范给页面模块命名、做规范检查，v1.1.0 起要登录、可热更新），GitHub 私有仓库 tlhweb02-byte/FigmaSliceNaming
 
 插件文件放在 figma_plugins/<插件>/，是各仓库里构建好的产物，用 tools/sync_figma_plugins.py 更新；
 版本和来源提交记在 SOURCE.json。下载时在内存里打成 ZIP（解压后是一个文件夹，Figma 桌面版导入其中的 manifest.json）。
@@ -267,6 +268,78 @@ PLUGINS = {
         },
         "readme_extra": "表格只在本机处理，登录只核对账号。v1.1.0 起有新版本时插件会自动更新。源码：https://github.com/tlhweb02-byte/TableToFigma",
     },
+    # 2026-12-17 用户要求：浣客·切图命名（按切图教学手册给 Figma 页面模块命名，导出给 utools plus ai 解析、用于天猫装修）
+    # 发布到本站，v1.1.0 起照搬妙笔排图的 rako.im 账号登录和热更新；GitHub 私有仓库，页面上不放源码链接
+    "slice-naming": {
+        "url": "figma-slice",
+        "nav": "浣客·切图命名",
+        "name": "浣客·切图命名",
+        "repo": "tlhweb02-byte/FigmaSliceNaming",
+        "public": False,
+        "version_in": "dist/ui.html",
+        "lead": "<b>浣客·切图命名</b>：选中 Figma 页面模块，按切图规范一键整理成 base_ / cut_ / hotspot_ / TAB / 长图滑动结构并命名，再逐条规范检查，交给 utools plus ai 解析后用于天猫装修。",
+        "needs": "需要 Figma 桌面版和 rako.im 账号",
+        "login": LOGIN,
+        "files": [("manifest.json", "manifest.json"), ("code.js", "dist/code.js"), ("ui.html", "dist/ui.html"),
+                  ("CHANGELOG.md", "更新日志.md")],
+        "repo_files": ["manifest.json", "dist/code.js", "dist/ui.html", "CHANGELOG.md"],
+        # 热更新下发的主线程代码（v1.1.0 起，与妙笔排图相同）：插件构建输出在 dist/，只同步、不打进压缩包
+        "update_files": [("app.js", "dist/app.js")],
+        "prepare": [
+            ("页面模块画板", "每个页面模块做成一个画板（Frame），宽度按视口 726；一个模块对应一个 base_，插件以选中的画板为根节点。"),
+            ("TAB 做成组件变体", "TAB 按钮做成组件集，用一个属性区分选中 / 未选中（如「选择 = yes / no」），插件才能自动认出 TAB；普通 Frame 做的按钮要手动命名。"),
+            ("命名规范", "前缀固定（base_、cut_、hotspot_、tab_、LongSlider_ 等）；自定义名称只用中英文和数字，不超过 20 字，不能有空格、符号、下划线。"),
+        ],
+        "use": "在画布上选中一个页面模块（画板），菜单 → Plugins → Development → 浣客·切图命名，点「生成命名预览」核对名字，再点「应用命名」；已经命名好的稿子切到「规范检查」逐条检查。",
+        "faq": [
+            *_login_faq("v1.1.0", "命名和检查"),
+            ("应用命名后不满意，能撤销吗？",
+             "能。先在预览里逐项改名、取消不想处理的项，再点「应用命名」；应用后整个操作可以用 Ctrl / ⌘ + Z 撤销，删除的隐藏图层也会回来。"),
+            ("TAB 没有被认出来？",
+             "插件只认「组件实例 + 变体」做的 TAB：同一组件集的实例至少 2 个，且有一个属性区分选中 / 未选中（yes / no、true / false、选中 / 未选中等）。"
+             "用普通 Frame 做的按钮先做成组件变体，或者手动命名后用「规范检查」核对。"),
+            ("规范检查报「-」「__」这类名字不规范？",
+             "自定义名称只能用中英文和数字，「-」、下划线、空格都算符号。插件自己起的名字已经避开（如 cut_篮球选中），手动起的按提示改掉再查一遍即可。"),
+            ("热区的跳转链接在哪里设置？",
+             "插件只负责生成和命名透明的 hotspot_ 热区；跳转链接按切图规范在 utools plus ai 里由 Excel 导入。"),
+            ("组件实例里的隐藏图层删不掉？",
+             "实例内部的图层只能在主组件里改。规范检查会把它们报成提醒，到主组件里删除或显示后再检查。"),
+        ],
+        "page": {
+            "short": "切图图层按规范一键命名，交稿前逐条检查。",
+            "hero": ("让切图图层", "一键命名", "的 Figma 插件"),
+            "sub": "选中页面模块，按切图规范自动整理 base_、cut_、hotspot_、TAB 和长图滑动结构并命名，应用后自动做一遍规范检查。",
+            "canvas": "slices",
+            "tabs": [("options", "命名选项", "tune"), ("preview", "确认命名", "label"), ("check", "规范检查", "fact_check")],
+            "rows": [
+                {"title": ("切图热区", "名字一键起好"), "visual": "rename", "items": [
+                    ("切图和热区", "每个分区命名 cut_；重复的商品卡、「查看全部」「立即购买」等按钮上方加透明 hotspot_ 热区。"),
+                    ("名字按规范来", "取分区里的第一段文字当名字，只留中英文和数字、最多 20 字，重名自动编号。"),
+                    ("多余包装框", "只包了一个子框的外层框会被去掉，内容提到 base_ 下。")]},
+                {"title": ("TAB 和长图滑动", "结构自动搭好"), "visual": "tabs", "items": [
+                    ("TAB 自动拆分", "认出组件变体做的 TAB 按钮，生成 tab_header_ 下的选中 active_ 和未选中 inactive_。"),
+                    ("面板自动补齐", "内容区做成 panel_，数量不够时复制第一个补齐，名字跟着 TAB 按钮走。"),
+                    ("长图滑动", "开了裁剪、里面的长图比框更宽时，包成 LongSlider_ › scroller_ › content_。")]},
+                {"title": ("交稿之前", "逐条检查"), "visual": "report", "items": [
+                    ("规范逐条查", "前缀、字符、字数、TAB 按钮和面板数量、长图滑动层级，一条条列出来。"),
+                    ("团队要求一起查", "不能重复、不能有隐藏、不能双 tab，违规的直接报错误。"),
+                    ("点问题就定位", "点检查结果直接跳到画布上的那个图层，改完再查一遍。")]},
+            ],
+            "banner": {"title": ("几百个图层", "不用一个个改名"), "shot": "preview",
+                       "sub": "选中整个页面模块点一下，名字按规范起好、热区加好；先预览再应用，不满意的逐项改。"},
+            "scenes": [("店铺首页", "HOMEPAGE"), ("活动会场", "CAMPAIGN"), ("TAB 切换", "TAB SWITCH"),
+                       ("长图滑动", "LONG SLIDER"), ("商品楼层", "PRODUCT FLOOR"), ("热区跳转", "HOTSPOT")],
+            "stats_title": "省下的，都是重复劳动",
+            "stats": [("12", "种", "约定字段自动识别", "base_、cut_、hotspot_、tab_ 一直到 LongSlider_、content_"),
+                      ("20", "字", "自定义名称上限", "只留中英文和数字，超长自动截断"),
+                      ("4", "条", "团队要求一起检查", "热区 / 图片前缀、不能重复、不能有隐藏、不能双 tab")],
+            "more": {"title": ("还有这些", "贴心细节"), "sub": "命名之外的小事，插件也替你想到了。", "items": [
+                ("edit", "预览里逐项改名"), ("my_location", "点问题定位图层"), ("visibility_off", "一键删隐藏图层"),
+                ("undo", "一步撤销"), ("contrast", "跟随深浅主题"), ("lock", "本地处理不上传")]},
+            "cta": "把时间留给设计本身",
+        },
+        "readme_extra": "插件只访问 rako.im（登录、检查更新），设计稿在 Figma 里本地处理，不会上传。v1.1.0 起有新版本时插件会自动更新。",
+    },
 }
 
 
@@ -344,6 +417,10 @@ def render_product():
 
 def render_table():
     render("table-to-figma")
+
+
+def render_slice():
+    render("slice-naming")
 
 
 render_ui = render_psd  # 兼容旧引用

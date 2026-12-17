@@ -60,7 +60,7 @@
 
 ## Figma 插件账号接口（`plugin_api.py`，2026-12-07 用户要求）
 
-- 让 rako.im 的注册用户在 Figma 插件（浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起、浣客·表格转稿 v1.1.0 起）里直接登录：插件打开后先登录，登录后才能用。账号与网站**同一套**（直接调用 `modules/auth.py` 的 `login` / `register` / `create_session` / `user_from_token` / `delete_session`，读写同一个 `data/users.db`），插件里也能凭邀请码注册。
+- 让 rako.im 的注册用户在 Figma 插件（浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起、浣客·表格转稿 v1.1.0 起、浣客·切图命名 v1.1.0 起）里直接登录：插件打开后先登录，登录后才能用。账号与网站**同一套**（直接调用 `modules/auth.py` 的 `login` / `register` / `create_session` / `user_from_token` / `delete_session`，读写同一个 `data/users.db`），插件里也能凭邀请码注册。
 - Streamlit 提供不了普通 HTTP 接口，所以是**单独的小服务**：只用标准库（`http.server`），不加依赖；systemd `pim-api.service` → `.venv/bin/python plugin_api.py`，以 `tlhweb` 用户运行、只监听 `127.0.0.1:8502`；nginx 把 `https://rako.im/api/plugin/` 反代过去。两份配置的模板在 `deploy/`（`pim-api.service`、`nginx-pim-api.conf`，后者放 `/etc/nginx/snippets/pim-api.conf` 并在 443 块 include）。与 pim 是两个进程，互不影响：改 `plugin_api.py` 或 `modules/auth.py` 后要 `systemctl restart pim-api`（不会断开网站上的人）。
 - 接口：`POST /login`、`POST /register`、`GET /me`、`POST /logout`、`GET /health`，请求和返回都是 JSON，出错返回 `{error: 中文提示}`（与网站表单的提示相同）。
 - 插件界面在 Figma 的 iframe 里（Origin 是 `null`），带不了 Cookie，所以用 `Authorization: Bearer <令牌>`，CORS 只能放开 `*`（不用 Cookie，别的网站借用不了登录状态）。令牌就是网站 `sessions` 表里的会话（只存 SHA-256 摘要），30 天有效；在网站上改密码会让插件里的登录一起失效。
@@ -74,6 +74,7 @@
   - v1.8.0 及更早的插件没有启动器，要手动下载安装一次 v1.9.0，之后才能自动更新。
   - **浣客·妙笔排图 v1.3.0 起同样支持热更新**（2026-12-07 用户要求，照搬图层搬家的启动器、`upd:` 协议和登录，`LOADER_VERSION` 同为 1）：`GET /api/plugin/update/product-image`，`UPDATE_FILES` 里是 `app.js`、`ui.html`。下发的 `ui.html` 就是 `figma_plugins/product-image/ui.html`，同步时已用 `scrub()` 清空表格 ID 和 API Key（`test_plugin_api` 核对），所以热更新后插件里这两项是空的；`app.js` 不经过 `scrub()`（要和 `code.js` 里内置的一致），同步脚本发现里面有 Google API Key 就拒绝同步。v1.2.2 及更早没有启动器，要手动下载安装一次 v1.3.0。
   - **浣客·表格转稿 v1.1.0 起同样支持热更新和登录**（2026-12-08 用户要求，照搬妙笔排图，`LOADER_VERSION` 同为 1）：`GET /api/plugin/update/table-to-figma`，`UPDATE_FILES` 里是 `app.js`、`ui.html`；界面没有预填内容，不经过 `scrub()`。v1.0.0 没有启动器，要手动下载安装一次 v1.1.0。
+  - **浣客·切图命名 v1.1.0 起同样支持热更新和登录**（2026-12-17 用户要求，照搬妙笔排图，`LOADER_VERSION` 同为 1）：`GET /api/plugin/update/slice-naming`，`UPDATE_FILES` 里是 `app.js`、`ui.html`；界面没有预填内容，不经过 `scrub()`。插件 manifest 的 `networkAccess` 只放行 `https://rako.im`。v1.0.0 没有启动器，要手动下载安装一次 v1.1.0。
 - 测试：`test_plugin_api`（离线，本机随机端口起真实服务，账号库、插件目录换成临时文件）。
 
 ## 素材生成（宝尊 DAM，`modules/baozun_dam/`）
@@ -163,7 +164,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、AI 服务（悬停菜单，点按钮进 `/ai`：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测；原来单独有个「环境检测」菜单，2026-12-03 用户要求并进来、不要了）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`）、表格转化 `/excel`（2026-12-16 用户要求与作品集对调）、账号页（显示用户名）、「更多」下拉菜单（作品集 `/cv`（所有人可见，第一项）、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、AI 服务（悬停菜单，点按钮进 `/ai`：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测；原来单独有个「环境检测」菜单，2026-12-03 用户要求并进来、不要了）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`、浣客·切图命名 `/figma-slice`）、表格转化 `/excel`（2026-12-16 用户要求与作品集对调）、账号页（显示用户名）、「更多」下拉菜单（作品集 `/cv`（所有人可见，第一项）、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
   - 开关链接是抓包得到的 GET 请求 `clientarea.php?action=productdetails&id=<产品ID>&V2raySocksAction=ActivateSublink&Serviceid=<产品ID>`，返回 `success`，只靠浏览器登录 Cookie 鉴权。页面按钮只是让用户在**自己的浏览器**里打开它。
@@ -186,7 +187,7 @@
 - 首页每屏的按钮（ui-ux-pro-max，2026-12-04，用户要求）：原来是「→ 打开」文字链接，改成高 44px 的胶囊按钮，文字写清去处（`mod_home.CTA`，按首页上的名字取，没写的显示「打开」）；前两屏实心、其余描边，样式在 `home.css`「每屏的按钮」一段。右侧章节圆点外观不变，`home.css` 用伪元素把点击区扩到 44px 宽并加焦点框，没有改 `particles.js`。增减章节时给 `CTA` 补一条。
 - **右侧章节圆点是一个共用的选中胶囊**（2026-12-04，用户按「界面连续性动画改造规范」要求，模式 g）：`particles.js` 的 `syncDots`。11 个圆点固定 6px、间距 10px，只用 `transform` 定位；选中位空出 16px，跟着滚动进度连续打开 / 合上，相邻圆点平移让位。胶囊（`nav` 的最后一个子元素，`aria-hidden`）只改 `translateY` + `scale`，两端各自追目标：顺着运动方向的一端快（速率 34/秒）、另一端慢（桌面 10/秒约 0.3 秒、手机 7/秒），途中拉长、最长时宽度约 85%，中途反向从当前帧接着走。被胶囊整个盖住的圆点不画（否则从圆角抗锯齿边上透出来），静止画面与原来「选中点变成 6×22」逐像素一致。不要改回给 `height` 做动画。「减少动态效果」时直接落到最近一屏、不拉伸。当前圆点带 `aria-current`。
 - 首页左右两个「AI」联动（用户要求）：左边标题的「AI」先是黑色，右边粒子「AI」分出粒子流飞过去，从右往左点亮，之后留少量细流，滚到第二屏归零、回来重播。`particles.js` 的 `link()` 在第一屏容器上写 `--ai-charge` / `--ai-pulse`，`home.css` 据此显示；默认值 0 就是黑色，去掉脚本里的赋值左边会一直黑。开了「减少动态效果」时直接彩色、不飞粒子。
-- **Figma 插件**（`modules/mod_figma.py` + `assets/figma.css`）：导航里是下拉菜单（用户要求，排在浣客生图后面；原来在智能扩图后面，智能扩图已收进浣客生图菜单），三个插件各一页介绍和下载，不需要登录。都是用户自己做的插件。
+- **Figma 插件**（`modules/mod_figma.py` + `assets/figma.css`）：导航里是下拉菜单（用户要求，排在浣客生图后面；原来在智能扩图后面，智能扩图已收进浣客生图菜单），四个插件各一页介绍和下载，不需要登录。都是用户自己做的插件。
   - `/figma` 浣客·图层搬家（原 Figma2PSD-Pro，画板导出分层 PSD），GitHub **公开**仓库 `tlhweb02-byte/FigmaPSD`；`/figma-product` 浣客·妙笔排图（原 商品图片生成器 / Product Image Generator，从 Google 表格填 Figma 商品卡），GitHub **私有**仓库 `tlhweb02-byte/ProductImageGenerator-order-fixed`，页面上不放源码链接。
   - 菜单与「浣客生图」同一套（但没有自己的页面，点按钮保持展开）：`app.py` 的分组 `:material/extension: Figma 插件`，`nav.js` 的 `ICONS` 靠图标 `extension` 认按钮、`data-figma` 高亮，`motion.css` 用 order 12 排位。改网址要同步 `nav.js`。
   - 插件文件在 `figma_plugins/<插件>/`（各仓库里已构建好的产物），版本和来源提交记在 `SOURCE.json`；各插件的文案、文件清单都在 `mod_figma.PLUGINS`。下载时在内存里打成 ZIP（插件名文件夹 + 安装说明），按文件修改时间缓存。不要在服务器上构建插件。
@@ -206,6 +207,12 @@
     - 插件仓库用 `npm run build`（esbuild）构建，`dist/` 随源码提交，网站照常 `tools/sync_figma_plugins.py table-to-figma` 同步（公开仓库不用令牌）。版本号在插件仓库 `package.json` 和 `src/core.js` 的 `VERSION`，构建时核对并写进 `dist/ui.html`。界面内联了 SheetJS（读写 Excel），所以 `ui.html` 约 540KB，且代码里有 `</body>` 字样：`figma_plugin_shots.py` 已改成在**最后一个** `</body>` 前注入脚本，别改回 `replace(..., 1)`。
     - 内置预设「运营线框提取（同 rako.im 表格转化）」是 `mod_07_excel.py` 的 `process_excel` / `simplify_title` / `get_component_example` 的 JS 移植（插件仓库 `src/rako.js`），插件仓库 `test/fixtures/` 是用网站原版函数生成的对照样例，`npm test` 逐格核对。**改 `/excel` 的规则时要同步改插件**（重新生成样例、发新版本）；唯一有意的差别：插件默认跳过整行为空的行。
     - `/excel` 页顶部第二行说明链接到 `/figma-table`（`test_excel_titles` 要求第一行 caption 只有版本号）。
+  - **`/figma-slice` 浣客·切图命名**（2026-12-17 用户要求发布到本站）：选中 Figma 页面模块，按切图教学手册整理成 base_ / cut_ / hotspot_ / tab_ / LongSlider_ 结构并命名、做规范检查，导出给 utools plus ai 解析后用于天猫装修。GitHub **私有**仓库 `tlhweb02-byte/FigmaSliceNaming`（页面上不放源码链接），`PLUGINS["slice-naming"]`，导航图标 `label`。
+    - v1.1.0 起照搬妙笔排图的 rako.im 账号登录和热更新（见「Figma 插件账号接口」），插件仓库同样 `npm run build`（esbuild），`dist/` 随源码提交，版本号只在插件仓库 `package.json`；插件仓库 `npm test` 用假 figma 对象跑 `dist/code.js` 核对启动器、账号、热更新消息。
+    - 同步要临时给只读令牌（私有仓库）：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py slice-naming`。
+    - 切图规范来自用户的《教学手册》（插件仓库里 `.gitignore` 排除，不要放进任何仓库）；介绍页只写通用规则，不抄手册原文。
+    - 介绍页示意图是 `figma_page._vis_rename` / `_vis_tabs` / `_vis_report` / `_canvas_slices`，样式在 `figma.css`「浣客·切图命名」一段（只用变量）；截图脚本注入虚构的登录状态、命名预览和检查结果（`SLICE_*`），图层名都是虚构的。
+    - 首页「Figma 插件」那一屏的说明文字没改（仍只写图层搬家、妙笔排图，与加表格转稿时一致）。
     - 介绍页示意图是 `figma_page._vis_rules` / `_vis_table` / `_canvas_table`，颜色变量 `--fg-hl-*`、`--fg-flag-*`、`--fg-table-head*` 在 `figma.css` 顶部两段；三个插件时页尾标题自动变成「浣客的其他插件」，卡片两列。
 - **`/excel` 表格转化有两个入口**（2026-12-15 用户要求）：标题下方两个带 logo 的按钮「Nike 奥莱」「Nike Jordan」（2026-12-16 用户要求乔丹按钮显示英文 Jordan），默认奥莱，选中项写进网址 `?brand=outlet|jordan`（`mod_07_excel.BRANDS`）。
   - 奥莱就是原来那一套规则（`mod_07_excel.py`）；乔丹是独立规则 `modules/mod_07_excel_jordan.py`（2026-12-15 从奥莱复制，**2026-12-16 用户要求按乔丹店运营表改写**，v261216.1），改乔丹不影响奥莱。下载文件名「M月D日乔丹线框提取.xlsx」。版本号那行显示所选入口的版本。

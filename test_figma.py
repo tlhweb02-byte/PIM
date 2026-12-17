@@ -225,10 +225,35 @@ class TablePluginTests(unittest.TestCase):
         self.assertTrue(m["networkAccess"]["reasoning"])
 
 
+class SlicePluginTests(unittest.TestCase):
+    """浣客·切图命名（2026-12-17 用户要求发布到本站）：私有仓库，v1.1.0 起要登录、可热更新，只访问 rako.im"""
+
+    def test_login_and_update(self):
+        p = mod_figma.PLUGINS["slice-naming"]
+        self.assertEqual((p["url"], p["public"]), ("figma-slice", False))
+        self.assertEqual(p["login"], mod_figma.LOGIN)
+        self.assertEqual(p["update_files"], [("app.js", "dist/app.js")])
+        import plugin_api
+        self.assertEqual(plugin_api.UPDATE_FILES["slice-naming"], ("app.js", "ui.html"))
+
+    def test_manifest_only_rako(self):
+        m = json.loads((mod_figma.PLUGINS_DIR / "slice-naming" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((m["main"], m["ui"]), ("dist/code.js", "dist/ui.html"))
+        self.assertEqual(m["networkAccess"]["allowedDomains"], ["https://rako.im"])
+
+    def test_update_page_and_app(self):
+        # 插件界面里查询更新用的标识、下载页要和本站一致；热更新的 app.js 就是 code.js 里内置的那份
+        d = mod_figma.PLUGINS_DIR / "slice-naming"
+        ui = (d / "ui.html").read_text(encoding="utf-8")
+        self.assertIn('"slice-naming"', ui.replace("'", '"'))
+        self.assertIn("https://rako.im/figma-slice", ui)
+        self.assertIn((d / "app.js").read_text(encoding="utf-8"), (d / "code.js").read_text(encoding="utf-8"))
+
+
 class LoginCopyTests(unittest.TestCase):
     def test_login_copy(self):
         # 图层搬家 v1.8.0 起、妙笔排图 v1.3.0 起、表格转稿 v1.1.0 起要登录 rako.im 账号：安装步骤、安装说明.txt、常见问题、needs 都要写到
-        for slug, since in (("figma2psd", "v1.8.0"), ("product-image", "v1.3.0"), ("table-to-figma", "v1.1.0")):
+        for slug, since in (("figma2psd", "v1.8.0"), ("product-image", "v1.3.0"), ("table-to-figma", "v1.1.0"), ("slice-naming", "v1.1.0")):
             with self.subTest(slug=slug):
                 p = mod_figma.PLUGINS[slug]
                 self.assertIn("rako.im", p["login"])
@@ -240,7 +265,8 @@ class LoginCopyTests(unittest.TestCase):
 
 class PageTests(unittest.TestCase):
     def test_pages_render_with_download(self):
-        for fn, slug in (("render_psd", "figma2psd"), ("render_product", "product-image"), ("render_table", "table-to-figma")):
+        for fn, slug in (("render_psd", "figma2psd"), ("render_product", "product-image"), ("render_table", "table-to-figma"),
+                         ("render_slice", "slice-naming")):
             with self.subTest(slug=slug):
                 app = AppTest.from_string(f"from modules.mod_figma import {fn}\n{fn}()").run(timeout=30)
                 self.assertEqual(len(app.exception), 0)

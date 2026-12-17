@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>浣客·切图命名</title>
+  <style>
+    /* 设计令牌与组件样式沿用「浣客·妙笔排图」：优先用 Figma 注入的主题变量，浅色值兜底 */
+    :root {
+      --bg: var(--figma-color-bg, #ffffff);
+      --bg-subtle: var(--figma-color-bg-secondary, #f5f5f5);
+      --bg-hover: var(--figma-color-bg-hover, #f0f0f0);
+      --bg-selected: var(--figma-color-bg-selected, #e5f4ff);
+      --bg-brand: var(--figma-color-bg-brand, #0d99ff);
+      --bg-brand-hover: var(--figma-color-bg-brand-hover, #007be5);
+      --bg-success: var(--figma-color-bg-success-tertiary, #e3f6e8);
+      --bg-danger: var(--figma-color-bg-danger-tertiary, #fde8e8);
+      --bg-warning: var(--figma-color-bg-warning-tertiary, #fff4d6);
+      --bg-info: var(--figma-color-bg-brand-tertiary, #e5f4ff);
+      --text: var(--figma-color-text, #1e1e1e);
+      --text-secondary: var(--figma-color-text-secondary, #5c5c5c);
+      --text-tertiary: var(--figma-color-text-tertiary, #757575);
+      --text-onbrand: var(--figma-color-text-onbrand, #ffffff);
+      --text-brand: var(--figma-color-text-brand, #007be5);
+      --text-success: var(--figma-color-text-success, #14763a);
+      --text-danger: var(--figma-color-text-danger, #c4221a);
+      --text-warning: var(--figma-color-text-warning, #a35e00);
+      --border: var(--figma-color-border, #e6e6e6);
+      --border-strong: var(--figma-color-border-strong, #b3b3b3);
+      --border-selected: var(--figma-color-border-selected, #0d99ff);
+      --focus: var(--figma-color-border-selected, #0d99ff);
+      --radius-sm: 4px; --radius: 6px; --radius-lg: 8px;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --dur-fast: 120ms; --dur: 180ms;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { font-family: var(--font); font-size: 12px; line-height: 1.5; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+    svg.icon { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    [hidden] { display: none !important; }
+
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    .header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+      padding: var(--space-3) var(--space-4); background: var(--bg); border-bottom: 1px solid var(--border); }
+    .header h1 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; }
+    .brand { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+    .logo-mark { width: 24px; height: 24px; flex: none; fill: var(--text); }
+    .logo-mark-sm { width: 16px; height: 16px; fill: currentColor; }
+    .version { font-size: 12px; font-weight: 500; color: var(--text-secondary); padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; font-variant-numeric: tabular-nums; }
+    main { flex: 1; padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; margin: 0; border: none; border-radius: var(--radius); background: var(--bg-subtle); }
+    .seg label { position: relative; display: block; cursor: pointer; }
+    .seg input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .seg span { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; border-radius: var(--radius-sm); color: var(--text-secondary); font-weight: 500;
+      transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
+    .seg span .icon { width: 14px; height: 14px; }
+    .seg input:checked + span { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+    .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+    .card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); padding: var(--space-3); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+    .card-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 12px; font-weight: 600; }
+    .step { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: var(--bg-subtle); color: var(--text-secondary); font-size: 11px; font-weight: 600; }
+    .meta { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .hint { color: var(--text-secondary); margin: 0 0 var(--space-2); }
+
+    .target { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--bg-subtle); }
+    .target .icon { color: var(--text-tertiary); }
+    .target-name { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .target.empty .target-name { color: var(--text-secondary); font-weight: 400; }
+
+    .check { display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer; padding: 6px var(--space-2); margin: 0 calc(-1 * var(--space-2)); border-radius: var(--radius); }
+    .check:hover { background: var(--bg-hover); }
+    .check input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--bg-brand); cursor: pointer; flex: none; }
+    .check-title { font-weight: 500; }
+    .check-desc { display: block; color: var(--text-secondary); }
+
+    details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--space-2); min-height: 28px; padding: var(--space-1) var(--space-2);
+      margin: 0 calc(-1 * var(--space-2)); border-radius: var(--radius); color: var(--text-secondary); font-weight: 500; }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary:hover { background: var(--bg-hover); }
+    details > summary .chev { transition: transform var(--dur) ease; }
+    details[open] > summary .chev { transform: rotate(90deg); }
+    details > summary .summary-meta { margin-left: auto; color: var(--text-tertiary); font-weight: 400; }
+
+    .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 32px; padding: 6px 12px; border-radius: var(--radius);
+      font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid transparent;
+      transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, opacity var(--dur-fast) ease, transform var(--dur-fast) ease; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:focus-visible, details > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--bg-brand); color: var(--text-onbrand); }
+    .btn-primary:hover:not(:disabled) { background: var(--bg-brand-hover); }
+    .btn-secondary { background: var(--bg); color: var(--text); border-color: var(--border-strong); }
+    .btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
+    .btn-block { width: 100%; }
+    .btn .spinner { display: none; }
+    .btn.is-loading .spinner { display: inline-block; }
+    .btn.is-loading .btn-icon { display: none; }
+    .spinner { width: 14px; height: 14px; border-radius: 50%; flex: none; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .row-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: var(--space-3); }
+
+    .input { width: 100%; min-height: 28px; padding: 4px 8px; font: inherit; font-size: 12px; color: var(--text); background: var(--bg);
+      border: 1px solid var(--border-strong); border-radius: var(--radius); transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease; }
+    .input:hover { border-color: var(--text-tertiary); }
+    .input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+    .input[aria-invalid="true"] { border-color: var(--text-danger); }
+    .field-inline { display: flex; align-items: center; gap: var(--space-2); }
+    .field-inline .input { width: 72px; }
+
+    .status { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--bg-subtle); }
+    .status .status-icon { display: inline-flex; margin-top: 1px; }
+    .status .status-body { flex: 1; min-width: 0; }
+    .status.info { background: var(--bg-info); } .status.info .status-icon { color: var(--text-brand); }
+    .status.success { background: var(--bg-success); } .status.success .status-icon { color: var(--text-success); }
+    .status.error { background: var(--bg-danger); } .status.error .status-icon { color: var(--text-danger); }
+    .status.warn { background: var(--bg-warning); } .status.warn .status-icon { color: var(--text-warning); }
+    .status ul { margin: 2px 0 0; padding-left: 16px; }
+
+    /* 识别结果概要 */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--space-2); }
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--bg-subtle); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .chip b { color: var(--text); font-weight: 600; }
+
+    /* 改名列表 */
+    .list { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+    .group-title { position: sticky; top: 0; z-index: 1; padding: 4px var(--space-3); background: var(--bg-subtle); color: var(--text-secondary); font-weight: 600; border-bottom: 1px solid var(--border); }
+    .item { display: grid; grid-template-columns: 16px 1fr; gap: var(--space-2); align-items: start; padding: 6px var(--space-3); border-bottom: 1px solid var(--border); }
+    .item:last-child { border-bottom: none; }
+    .item.off { opacity: 0.45; }
+    .item input[type=checkbox] { width: 14px; height: 14px; margin: 7px 0 0; accent-color: var(--bg-brand); cursor: pointer; }
+    .item-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .item-from { display: flex; align-items: center; gap: 6px; color: var(--text-tertiary); min-width: 0; }
+    .item-from span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item-from button { margin-left: auto; flex: none; }
+    .item .input { font-family: var(--mono); font-size: 11px; }
+    .item-err { color: var(--text-danger); }
+    .role { flex: none; padding: 0 6px; border-radius: var(--radius-sm); font-family: var(--mono); font-size: 10px; font-weight: 600; line-height: 16px; }
+    .role-base { background: #ede7ff; color: #5b3cc4; }
+    .role-cut { background: #e5f4ff; color: #0768b5; }
+    .role-hotspot { background: #ffece0; color: #b4500d; }
+    .role-tab { background: #e3f6e8; color: #14763a; }
+    .role-slider { background: #fff4d6; color: #8a5a00; }
+    .link-btn { display: inline-flex; align-items: center; gap: 2px; min-height: 20px; padding: 0 4px; background: none; border: none; border-radius: var(--radius-sm); cursor: pointer; font: inherit; color: var(--text-secondary); }
+    .link-btn:hover { background: var(--bg-hover); color: var(--text); }
+    .link-btn .icon { width: 12px; height: 12px; }
+
+    /* 检查结果 */
+    .issues { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); max-height: 320px; overflow-y: auto; }
+    .issue { display: grid; grid-template-columns: 16px 1fr; gap: var(--space-2); padding: 6px var(--space-3); border-bottom: 1px solid var(--border); cursor: pointer; text-align: left;
+      background: none; border-left: 0; border-right: 0; border-top: 0; font: inherit; color: inherit; }
+    .issue:last-child { border-bottom: none; }
+    .issue:hover { background: var(--bg-hover); }
+    .issue .icon { width: 14px; height: 14px; margin-top: 2px; }
+    .issue.error .icon { color: var(--text-danger); }
+    .issue.warn .icon { color: var(--text-warning); }
+    .issue.info .icon { color: var(--text-tertiary); }
+    .issue-name { font-family: var(--mono); font-size: 11px; color: var(--text-secondary); overflow-wrap: anywhere; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin-bottom: var(--space-2); }
+    .stat { padding: var(--space-2); border-radius: var(--radius); background: var(--bg-subtle); text-align: center; }
+    .stat b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+    .stat.bad b { color: var(--text-danger); } .stat.ok b { color: var(--text-success); }
+
+    .rules { margin: 0; padding-left: 18px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 2px; }
+    .rules code { font-family: var(--mono); font-size: 11px; color: var(--text); }
+    .footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border); color: var(--text-tertiary); }
+    .wordmark { display: inline-flex; align-items: center; gap: 6px; color: var(--text); letter-spacing: -0.2px; }
+    .wordmark b { font-weight: 800; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+    /* ===== 左上角 Logo：点了打开插件主页 rako.im/figma-slice ===== */
+    .brand-link { margin: -4px -6px; padding: 4px 6px; border-radius: var(--radius); color: inherit; text-decoration: none; transition: background-color var(--dur-fast) ease; }
+    .brand-link:hover { background: var(--bg-hover); }
+    .brand-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .brand-ext { width: 12px; height: 12px; color: var(--text-tertiary); opacity: 0; transition: opacity var(--dur-fast) ease; }
+    .brand-link:hover .brand-ext, .brand-link:focus-visible .brand-ext { opacity: 1; color: var(--text-brand); }
+
+    /* ===== 右上角账号（src/account/ui.ts）===== */
+    .header-side { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+    .account { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: var(--space-2); border-left: 1px solid var(--border); }
+    .account .avatar { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 999px;
+      background: var(--bg-brand); color: var(--text-onbrand); font-size: 11px; font-weight: 600; line-height: 1; }
+    .account .name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .icon-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0; background: none; border: none;
+      border-radius: var(--radius-sm); color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+    .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+    .icon-btn svg.icon { width: 14px; height: 14px; }
+
+    /* ===== 热更新提示条（src/update/ui.ts）：登录前后都显示 ===== */
+    .update-bar { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-3) var(--space-4) 0;
+      padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--bg-info); }
+    .update-bar > svg.icon { color: var(--text-brand); }
+    .update-bar[data-kind="warning"] { background: var(--bg-danger); }
+    .update-bar[data-kind="warning"] > svg.icon { color: var(--text-danger); }
+    .update-bar .text { flex: 1; min-width: 0; }
+    .update-bar .spinner { color: var(--text-brand); }
+    .update-bar .link-btn { color: var(--text-brand); font-weight: 600; text-decoration: none; white-space: nowrap; }
+
+    /* ===== 登录页（src/account/ui.ts）：登录后才显示插件原来的功能 ===== */
+    .app:not([data-auth="in"]) > main, .app[data-auth="in"] > .auth-gate { display: none !important; }
+    .auth-gate { flex: 1; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; }
+    .auth-card { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6) var(--space-4) var(--space-4); }
+    .auth-intro { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); text-align: center; }
+    .auth-intro .logo-mark { width: 40px; height: 40px; margin-bottom: var(--space-1); }
+    .auth-intro h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .auth-intro p { margin: 0; color: var(--text-secondary); }
+    .auth-checking { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 120px; color: var(--text-secondary); }
+    .auth-form { display: flex; flex-direction: column; gap: var(--space-3); }
+    .auth-form .status { align-items: flex-start; }
+    .auth-form .btn-primary { min-height: 36px; }
+    .field { display: flex; flex-direction: column; gap: var(--space-1); }
+    .field label { font-weight: 500; color: var(--text); }
+    .auth-foot { margin: 0; text-align: center; color: var(--text-tertiary); }
+    .auth-foot a { color: var(--text-brand); text-decoration: none; }
+    .auth-foot a:hover { text-decoration: underline; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; } }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo-mark" viewBox="154.9 155.5 714.2 714.2"><path fill-rule="evenodd" d="M 383.8 323.6 C 318.6 346.5 259.7 389.2 221.7 447.3 C 188.2 389.2 162.9 318.9 178.8 252.0 C 181.2 246.3 184.4 240.9 189.5 237.3 C 193.0 234.5 197.3 233.3 201.5 232.1 C 271.2 234.9 333.1 279.0 383.8 323.6 Z"/><path fill-rule="evenodd" d="M 640.2 323.6 C 690.9 279.0 752.8 234.9 822.5 232.1 C 826.7 233.3 831.0 234.5 834.5 237.3 C 839.6 240.9 842.8 246.3 845.2 252.0 C 861.1 318.9 835.8 389.2 802.3 447.3 C 764.3 389.2 705.4 346.5 640.2 323.6 Z"/><path fill-rule="evenodd" d="M 477.1 599.9 C 420.4 618.2 348.1 664.2 361.8 733.0 C 364.0 741.0 366.5 749.1 371.2 756.0 C 375.0 763.6 382.5 770.4 386.4 776.9 C 294.9 744.6 215.6 679.1 164.6 597.0 C 220.4 512.2 362.7 399.5 454.2 495.0 C 464.2 510.1 470.3 527.4 473.8 545.0 C 477.3 563.0 479.3 581.7 477.1 599.9 Z M 356.5 515.0 C 382.9 513.3 416.3 528.1 419.9 557.0 C 420.5 571.2 406.2 580.0 393.5 581.0 C 367.1 582.6 335.2 567.1 330.5 539.0 C 329.8 524.8 343.9 516.2 356.5 515.0 Z"/><path fill-rule="evenodd" d="M 546.9 599.9 C 544.7 581.7 546.7 563.0 550.2 545.0 C 553.7 527.4 559.8 510.1 569.8 495.0 C 661.3 399.5 803.6 512.2 859.4 597.0 C 808.4 679.1 729.1 744.6 637.6 776.9 C 641.5 770.4 649.0 763.6 652.8 756.0 C 657.5 749.1 660.0 741.0 662.2 733.0 C 675.9 664.2 603.6 618.2 546.9 599.9 Z M 667.5 515.0 C 680.1 516.2 694.2 524.8 693.5 539.0 C 688.8 567.1 656.9 582.6 630.5 581.0 C 617.8 580.0 603.5 571.2 604.1 557.0 C 607.7 528.1 641.1 513.3 667.5 515.0 Z"/><path fill-rule="evenodd" d="M 510.5 695.0 C 532.3 696.7 559.7 696.1 573.7 716.0 C 575.4 719.5 575.6 723.3 576.5 727.0 C 571.1 756.3 547.0 784.4 517.5 791.0 C 499.1 793.2 481.8 782.6 470.5 769.0 C 459.5 757.4 449.1 743.4 447.5 727.0 C 450.9 697.3 487.8 697.2 510.5 695.0 Z"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.7 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 24 24"><path d="M22 6H2M22 18H2M6 2v20M18 2v20"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="m21.6 2.4-1-1-17.2 17.2 1 1z" transform="translate(0 2)"/><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M12.2 6.2 11 5"/></symbol>
+    <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></symbol>
+  </svg>
+
+  <div class="app" id="app" data-auth="checking">
+    <header class="header">
+      <a class="brand brand-link" href="https://rako.im/figma-slice" target="_blank" rel="noopener" title="打开插件主页 rako.im/figma-slice：使用说明、更新记录">
+        <svg class="logo-mark" role="img" aria-label="rako.im"><use href="#logo-mark"/></svg>
+        <h1>浣客·切图命名</h1>
+        <svg class="icon brand-ext" aria-hidden="true"><use href="#i-external"/></svg>
+      </a>
+      <div class="header-side">
+        <span class="version" id="plugin-version" title="插件版本">v1.1.0</span>
+        <div class="account" id="acct-chip" hidden>
+          <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
+          <span class="name" id="acct-name"></span>
+          <button type="button" class="icon-btn" id="acct-logout" aria-label="退出登录" title="退出登录">
+            <svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 热更新提示（src/update/ui.ts）：登录前后都显示 -->
+    <div class="update-bar" id="upd-bar" role="status" aria-live="polite" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+      <span class="text" id="upd-text"></span>
+      <span class="spinner" id="upd-spinner" aria-hidden="true" hidden></span>
+      <button type="button" class="link-btn" id="upd-action" hidden>立即重启</button>
+      <a class="link-btn" id="upd-link" target="_blank" rel="noopener" hidden>前往下载</a>
+      <button type="button" class="icon-btn" id="upd-close" aria-label="关闭提示" title="关闭提示">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+      </button>
+    </div>
+
+    <!-- ================= rako.im 账号登录（src/account/ui.ts）：登录后才显示下面的插件功能 ================= -->
+    <section class="auth-gate" id="auth-gate" aria-labelledby="auth-title">
+      <div class="card auth-card">
+        <div class="auth-intro">
+          <svg class="logo-mark" aria-hidden="true"><use href="#logo-mark"/></svg>
+          <h2 id="auth-title">登录 Rako 账号</h2>
+          <p id="auth-sub">使用 rako.im 的账号登录后即可使用插件</p>
+        </div>
+
+        <div class="auth-checking" id="auth-checking" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>正在核对登录状态…</span>
+        </div>
+
+        <div id="auth-forms" hidden>
+          <div class="auth-form">
+            <fieldset class="seg">
+              <legend class="sr-only">登录或注册</legend>
+              <label><input type="radio" name="auth-mode" value="login" checked><span>登录</span></label>
+              <label><input type="radio" name="auth-mode" value="register"><span>注册</span></label>
+            </fieldset>
+
+            <form class="auth-form" id="auth-form" novalidate>
+              <div class="field">
+                <label for="auth-username">用户名</label>
+                <input class="input" id="auth-username" name="username" autocomplete="username" maxlength="20" required>
+              </div>
+              <div class="field">
+                <label for="auth-password">密码</label>
+                <input class="input" id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+              </div>
+              <div class="field" data-register hidden>
+                <label for="auth-confirm">确认密码</label>
+                <input class="input" id="auth-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128">
+              </div>
+              <div class="field" data-register hidden>
+                <label for="auth-invite">邀请码</label>
+                <input class="input" id="auth-invite" name="invite" autocomplete="off" maxlength="64">
+              </div>
+
+              <div class="status error" id="auth-error" role="alert" hidden>
+                <span class="status-icon"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg></span>
+                <div class="status-body" id="auth-error-text"></div>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block" id="auth-submit">
+                <span class="spinner" id="auth-spinner" aria-hidden="true" hidden></span>
+                <span id="auth-submit-label">登录</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <p class="auth-foot">与 <a href="https://rako.im" target="_blank" rel="noopener">rako.im</a> 共用账号 · 忘记密码请联系管理员</p>
+      </div>
+    </section>
+
+    <main>
+      <fieldset class="seg" role="tablist" aria-label="功能">
+        <label><input type="radio" name="mode" value="name" checked><span><svg class="icon"><use href="#i-wand"/></svg>自动命名</span></label>
+        <label><input type="radio" name="mode" value="check"><span><svg class="icon"><use href="#i-shield"/></svg>规范检查</span></label>
+      </fieldset>
+
+      <div class="target empty" id="target">
+        <svg class="icon"><use href="#i-frame"/></svg>
+        <span class="target-name" id="target-name">在画布上选中一个页面模块（画板）</span>
+        <span class="meta" id="target-size"></span>
+      </div>
+
+      <!-- ========== 自动命名 ========== -->
+      <section id="pane-name">
+        <div class="card">
+          <div class="card-head"><h2 class="card-title"><span class="step">1</span>命名选项</h2></div>
+          <label class="check"><input type="checkbox" id="opt-hotspots" checked>
+            <span><span class="check-title">卡片、按钮生成热区</span><span class="check-desc">重复的商品卡、「全部 / 查看 / 立即购买」等按钮上方加透明 hotspot_</span></span></label>
+          <label class="check"><input type="checkbox" id="opt-fillPanels" checked>
+            <span><span class="check-title">TAB 面板数量不够时复制补齐</span><span class="check-desc">每个 TAB 需要一个 panel_，先复制第一个面板，之后替换内容</span></span></label>
+          <label class="check"><input type="checkbox" id="opt-removeHidden" checked>
+            <span><span class="check-title">删除隐藏图层</span><span class="check-desc">团队要求「不能有隐藏」；应用时删除 base_ 里所有隐藏图层（可撤销）</span></span></label>
+          <details>
+            <summary><svg class="icon chev"><use href="#i-chev"/></svg>更多选项</summary>
+            <label class="check"><input type="checkbox" id="opt-keepNamed" checked>
+              <span><span class="check-title">保留已规范命名的图层</span><span class="check-desc">已经以约定字段开头的图层不改名</span></span></label>
+            <label class="check"><input type="checkbox" id="opt-liftWrapper" checked>
+              <span><span class="check-title">去掉多余的包装框</span><span class="check-desc">只有一个子框的外层框，把内容提到 base_ 下</span></span></label>
+          </details>
+          <button class="btn btn-primary btn-block" id="btn-analyze" style="margin-top:8px">
+            <span class="spinner"></span><svg class="icon btn-icon"><use href="#i-eye"/></svg>生成命名预览
+          </button>
+        </div>
+
+        <div class="card" id="preview-card" hidden style="margin-top:12px">
+          <div class="card-head">
+            <h2 class="card-title"><span class="step">2</span>确认命名</h2>
+            <span class="meta" id="preview-meta"></span>
+          </div>
+          <div class="chips" id="chips"></div>
+          <div class="status warn" id="plan-warnings" hidden>
+            <span class="status-icon"><svg class="icon"><use href="#i-warn"/></svg></span>
+            <div class="status-body"><ul id="plan-warnings-list"></ul></div>
+          </div>
+          <p class="hint" style="margin-top:8px">名称可以直接改；取消勾选的项不处理。自定义名称只能用中英文和数字，最多 20 字。</p>
+          <div class="list" id="plan-list"></div>
+          <div class="row-actions">
+            <button class="btn btn-secondary" id="btn-cancel">取消</button>
+            <button class="btn btn-primary" id="btn-apply"><span class="spinner"></span><svg class="icon btn-icon"><use href="#i-tag"/></svg>应用命名</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== 规范检查 ========== -->
+      <section id="pane-check" hidden>
+        <div class="card">
+          <div class="card-head"><h2 class="card-title"><span class="step">1</span>检查当前 base_</h2></div>
+          <p class="hint">按《教学手册》第二、五、八章和团队要求（不能重复、不能有隐藏、不能双 tab）逐条检查。</p>
+          <div class="field-inline" style="margin-bottom:8px">
+            <label for="opt-viewport">视口宽度</label>
+            <input class="input" id="opt-viewport" type="number" value="726" min="1">
+            <span class="meta">手册固定 726</span>
+          </div>
+          <button class="btn btn-primary btn-block" id="btn-validate"><span class="spinner"></span><svg class="icon btn-icon"><use href="#i-shield"/></svg>开始检查</button>
+        </div>
+      </section>
+
+      <div id="report-card" class="card" hidden>
+        <div class="card-head"><h2 class="card-title"><svg class="icon"><use href="#i-shield"/></svg>检查结果</h2><span class="meta" id="report-meta"></span></div>
+        <div class="stats">
+          <div class="stat" id="stat-err"><b id="n-err">0</b>错误</div>
+          <div class="stat" id="stat-warn"><b id="n-warn">0</b>提醒</div>
+          <div class="stat"><b id="n-size">-</b>项目宽×高</div>
+        </div>
+        <div class="issues" id="issues"></div>
+      </div>
+
+      <div class="status" id="status" hidden>
+        <span class="status-icon" id="status-icon"></span>
+        <div class="status-body" id="status-text"></div>
+      </div>
+
+      <details>
+        <summary><svg class="icon chev"><use href="#i-chev"/></svg>命名规范速查<span class="summary-meta">教学手册 20260917</span></summary>
+        <ol class="rules">
+          <li><code>base_</code> 根节点，必须是 Frame，一个项目只能一个</li>
+          <li><code>cut_</code> 图片切图；<code>hotspot_</code> 热区，图层要高于背景</li>
+          <li><code>tab_</code> › <code>tab_header_</code>（<code>active_</code> / <code>inactive_</code>）+ <code>tab_content_</code> › <code>panel_</code></li>
+          <li><code>LongSlider_</code> › <code>scroller_</code> › <code>content_</code>（只支持左右滑动）</li>
+          <li>前缀大小写不限、必须打头；自定义名称只用中英文数字，≤ 20 字，不能有空格和下划线</li>
+          <li>active_ / inactive_ / panel_ 按图层顺序一一对应，数量要一致</li>
+          <li>不支持 TAB 嵌套 TAB、长图滑动嵌套长图滑动</li>
+        </ol>
+        <p class="hint" style="margin:8px 0 4px;font-weight:600;color:var(--text)">团队要求</p>
+        <ol class="rules">
+          <li>热区用 <code>hotspot_</code>，图片用 <code>cut_</code></li>
+          <li>不能重复：<code>cut_</code> / <code>hotspot_</code> / <code>panel_</code> 等名字在一个 base_ 里唯一</li>
+          <li>不能有隐藏：base_ 里不留隐藏图层</li>
+          <li>不能双 tab：一个 base_ 里只能有一个 <code>tab_</code></li>
+        </ol>
+      </details>
+    </main>
+
+    <footer class="footer">
+      <span class="wordmark"><svg class="logo-mark-sm" aria-hidden="true"><use href="#logo-mark"/></svg><b>浣客</b></span>
+      <span>Figma → utools plus ai → 天猫装修</span>
+    </footer>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const post = msg => parent.postMessage({ pluginMessage: msg }, '*');
+    const CUSTOM_OK = /^[㐀-鿿A-Za-z0-9]*$/;
+    const PREFIX_RE = /^(tab_header_|tab_content_|longslider_|scroller_|inactive_|hotspot_|content_|active_|panel_|base_|cut_|tab_)/i;
+    let plan = null;
+    let root = null;
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    function options() {
+      return {
+        hotspots: $('opt-hotspots').checked, fillPanels: $('opt-fillPanels').checked, keepNamed: $('opt-keepNamed').checked,
+        liftWrapper: $('opt-liftWrapper').checked, removeHidden: $('opt-removeHidden').checked,
+        viewport: Number($('opt-viewport').value) || 726,
+      };
+    }
+    function loading(btn, on) { btn.classList.toggle('is-loading', on); btn.disabled = on; }
+    function status(kind, html) {
+      const el = $('status');
+      if (!kind) { el.hidden = true; return; }
+      const icon = { success: 'i-check', error: 'i-alert', info: 'i-info', warn: 'i-warn' }[kind];
+      el.className = 'status ' + kind;
+      $('status-icon').innerHTML = `<svg class="icon"><use href="#${icon}"/></svg>`;
+      $('status-text').innerHTML = html;
+      el.hidden = false;
+    }
+    function nameError(name, role) {
+      const m = name.match(PREFIX_RE);
+      if (!m) return '要以约定字段开头';
+      const custom = name.slice(m[0].length);
+      if (!CUSTOM_OK.test(custom)) return '只能用中英文和数字（不能有空格、符号、下划线）';
+      if (custom.length > 20) return `自定义名称 ${custom.length} 字，超过 20 字`;
+      if (role && m[0].toLowerCase() !== role.toLowerCase()) return `前缀应为 ${role}`;
+      return '';
+    }
+    function roleClass(role) {
+      if (role === 'base_') return 'role-base';
+      if (role === 'hotspot_') return 'role-hotspot';
+      if (/tab|panel|active/i.test(role)) return 'role-tab';
+      if (/slider|scroller|content_$/i.test(role)) return 'role-slider';
+      return 'role-cut';
+    }
+
+    // ---------- 模式切换 ----------
+    document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+      const m = document.querySelector('input[name=mode]:checked').value;
+      $('pane-name').hidden = m !== 'name';
+      $('pane-check').hidden = m !== 'check';
+      $('report-card').hidden = true;
+      status(null);
+    }));
+
+    // ---------- 预览 ----------
+    $('btn-analyze').onclick = () => {
+      if (!root) return status('info', '先在画布上选中一个页面模块（画板 Frame）。');
+      loading($('btn-analyze'), true); status(null); $('report-card').hidden = true;
+      post({ type: 'analyze', options: options() });
+    };
+    $('btn-cancel').onclick = () => { plan = null; $('preview-card').hidden = true; };
+    $('btn-apply').onclick = () => {
+      if (!plan) return;
+      const bad = plan.steps.filter(s => !s.skip && nameError(s.name, s.role));
+      if (bad.length) return status('error', `有 ${bad.length} 个名称不符合规范，请先改好（红框标出）。`);
+      const dup = duplicateNames();
+      if (dup.length) return status('error', `团队要求「不能重复」：${dup.map(esc).join('、')} 重名了，请改成不同的名字。`);
+      loading($('btn-apply'), true); status(null);
+      post({ type: 'apply', plan, options: options() });
+    };
+
+    function itemRow(entry, onChange, label, noToggle) {
+      const div = document.createElement('div');
+      div.className = 'item' + (entry.skip ? ' off' : '');
+      const err = nameError(entry.name, entry.role);
+      div.innerHTML = `
+        ${noToggle ? '<span></span>' : `<input type="checkbox" ${entry.skip ? '' : 'checked'} aria-label="处理这一项">`}
+        <div class="item-main">
+          <div class="item-from"><span class="role ${roleClass(entry.role)}">${esc(entry.role)}</span><span title="${esc(label)}">${esc(label)}</span>
+            ${entry.focusId ? '<button class="link-btn" title="在画布上定位"><svg class="icon"><use href="#i-locate"/></svg></button>' : ''}</div>
+          <input class="input" value="${esc(entry.name)}" spellcheck="false" ${err ? 'aria-invalid="true"' : ''}>
+          <span class="item-err"${err ? '' : ' hidden'}>${esc(err)}</span>
+        </div>`;
+      const cb = noToggle ? null : div.querySelector('input[type=checkbox]');
+      const input = div.querySelector('input.input');
+      const errEl = div.querySelector('.item-err');
+      if (cb) cb.onchange = () => { entry.skip = !cb.checked; div.classList.toggle('off', entry.skip); onChange && onChange(); };
+      input.oninput = () => {
+        entry.name = input.value.trim();
+        const e = nameError(entry.name, entry.role);
+        input.setAttribute('aria-invalid', e ? 'true' : 'false');
+        errEl.textContent = e; errEl.hidden = !e;
+        onChange && onChange();
+      };
+      const loc = div.querySelector('.link-btn');
+      if (loc) loc.onclick = () => post({ type: 'focus', id: entry.focusId });
+      return div;
+    }
+    // 团队要求「不能重复」：预览里所有要用的名字（含 TAB 生成的 cut_/panel_）不能重名
+    function duplicateNames() {
+      const names = [];
+      plan.steps.filter(s => !s.skip && s.role !== 'base_').forEach(s => names.push(s.name));
+      if (plan.tab) plan.tab.items.forEach(it => names.push('cut_' + it.label + '选中', 'cut_' + it.label + '未选中', 'panel_' + it.label));
+      (plan.sliders || []).filter(s => !s.skip).forEach(s => names.push('LongSlider_' + s.label));
+      const seen = new Map();
+      names.forEach(n => { const k = n.toLowerCase(); seen.set(k, (seen.get(k) || 0) + 1); });
+      return [...seen].filter(([, c]) => c > 1).map(([k]) => k);
+    }
+    function group(title) { const d = document.createElement('div'); d.className = 'group-title'; d.textContent = title; return d; }
+
+    function renderPlan() {
+      const list = $('plan-list');
+      list.innerHTML = '';
+      const chips = [];
+      const renames = plan.steps.filter(s => s.kind === 'rename');
+      const hots = plan.steps.filter(s => s.kind === 'hotspot');
+      renames.forEach(s => { s.focusId = s.id; });
+      hots.forEach(s => { s.focusId = s.targetId; });
+
+      const base = renames.find(s => s.role === 'base_');
+      if (base) { list.appendChild(group('根节点')); list.appendChild(itemRow(base, null, base.from, true)); }
+
+      if (plan.tab) {
+        const t = plan.tab;
+        chips.push(`TAB <b>${t.items.length}</b> 个`, `变体 <b>${esc(t.prop)}</b>：${esc(t.active)} / ${esc(t.inactive)}`);
+        list.appendChild(group(`TAB（组件「${t.setName}」）· 按钮名同时用于 cut_ 和 panel_`));
+        t.items.forEach((it, i) => {
+          // TAB 名称以 panel_ 形式编辑，生成 cut_xx选中 / cut_xx未选中 / panel_xx
+          const entry = { role: 'panel_', name: 'panel_' + it.label, focusId: it.id };
+          list.appendChild(itemRow(entry, () => { it.label = entry.name.replace(PREFIX_RE, ''); }, `第 ${i + 1} 个 · cut_…选中 / cut_…未选中`, true));
+        });
+      }
+      const cuts = renames.filter(s => s.role === 'cut_');
+      if (cuts.length) { list.appendChild(group(`切图 cut_ · ${cuts.length}`)); cuts.forEach(s => list.appendChild(itemRow(s, null, s.from))); }
+      if (hots.length) { list.appendChild(group(`热区 hotspot_ · ${hots.length}`)); hots.forEach(s => list.appendChild(itemRow(s, null, s.from))); }
+      if (plan.sliders && plan.sliders.length) {
+        list.appendChild(group(`长图滑动 · ${plan.sliders.length}`));
+        plan.sliders.forEach(s => {
+          const entry = { role: 'LongSlider_', name: 'LongSlider_' + s.label, focusId: s.scrollerId };
+          list.appendChild(itemRow(entry, () => { s.label = entry.name.replace(PREFIX_RE, ''); s.skip = entry.skip; }, '外包 LongSlider_ › scroller_ › content_'));
+        });
+      }
+      chips.push(`切图 <b>${cuts.length}</b>`, `热区 <b>${hots.length}</b>`);
+      if (plan.sliders && plan.sliders.length) chips.push(`长图滑动 <b>${plan.sliders.length}</b>`);
+      if (plan.hidden && plan.hidden.own) chips.push(`隐藏图层 <b>${plan.hidden.own}</b>`);
+      $('chips').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
+      $('preview-meta').textContent = plan.rootName;
+      const w = plan.warnings || [];
+      $('plan-warnings').hidden = !w.length;
+      $('plan-warnings-list').innerHTML = w.map(x => `<li>${esc(x)}</li>`).join('');
+      $('preview-card').hidden = false;
+    }
+
+    // ---------- 检查 ----------
+    $('btn-validate').onclick = () => {
+      if (!root) return status('info', '先在画布上选中 base_ 画板。');
+      loading($('btn-validate'), true); status(null);
+      post({ type: 'validate', options: options() });
+    };
+    function renderReport(report, title) {
+      $('report-card').hidden = false;
+      $('report-meta').textContent = title || '';
+      $('n-err').textContent = report.errors;
+      $('n-warn').textContent = report.warns;
+      $('n-size').textContent = report.size.w && report.size.h ? `${report.size.w}×${report.size.h}` : '-';
+      $('stat-err').className = 'stat ' + (report.errors ? 'bad' : 'ok');
+      const box = $('issues');
+      box.innerHTML = '';
+      if (!report.issues.length) {
+        box.innerHTML = '<div class="issue info" style="cursor:default"><svg class="icon" style="color:var(--text-success)"><use href="#i-check"/></svg><span>全部符合规范，可以复制链接导入 utools plus ai。</span></div>';
+        return;
+      }
+      for (const it of report.issues) {
+        const b = document.createElement('button');
+        b.className = 'issue ' + it.level;
+        const icon = it.level === 'error' ? 'i-alert' : it.level === 'warn' ? 'i-warn' : 'i-info';
+        b.innerHTML = `<svg class="icon"><use href="#${icon}"/></svg><span><span class="issue-name">${esc(it.name)}</span><br>${esc(it.msg)}</span>`;
+        if (it.id) b.onclick = () => post({ type: 'focus', id: it.id });
+        box.appendChild(b);
+      }
+    }
+
+    // ---------- 主线程消息 ----------
+    window.onmessage = e => {
+      const msg = e.data.pluginMessage;
+      if (!msg) return;
+      if (msg.type === 'selection') {
+        root = msg.root;
+        const t = $('target');
+        t.classList.toggle('empty', !root);
+        $('target-name').textContent = root ? root.name : (msg.count > 1 ? '只能选一个画板' : '在画布上选中一个页面模块（画板）');
+        $('target-size').textContent = root ? `${root.w}×${root.h}` : '';
+        if (plan && (!root || root.id !== plan.rootId)) { plan = null; $('preview-card').hidden = true; }
+      } else if (msg.type === 'plan') {
+        loading($('btn-analyze'), false);
+        plan = msg.plan;
+        renderPlan();
+      } else if (msg.type === 'applied') {
+        loading($('btn-apply'), false);
+        plan = null; $('preview-card').hidden = true;
+        const l = msg.log;
+        const extra = msg.removed ? `，删除隐藏图层 ${msg.removed} 个` : '';
+        status(msg.report.errors ? 'warn' : 'success',
+          `已改名 ${l.renamed} 个、新建热区 ${l.hotspots} 个${extra}。` +
+          (msg.report.errors ? `还有 ${msg.report.errors} 个规范错误，见下方。` : '规范检查通过，可撤销（Ctrl/⌘ + Z）。'));
+        renderReport(msg.report, '应用后自动检查');
+      } else if (msg.type === 'report') {
+        loading($('btn-validate'), false);
+        renderReport(msg.report, msg.rootName);
+      } else if (msg.type === 'error') {
+        ['btn-analyze', 'btn-apply', 'btn-validate'].forEach(id => loading($(id), false));
+        status('error', esc(msg.message));
+      }
+    };
+    post({ type: 'ready' });
+  </script>
+  <!-- rako.im 账号登录 + 热更新（src/ui/entry.ts），构建时打包后填进来 -->
+  <script>"use strict";(()=>{var M="https://rako.im/api/plugin";var T=class extends Error{constructor(i,s){super(i);this.status=s}};async function S(e,o={}){let i=new AbortController,s=setTimeout(()=>i.abort(),15e3),c={};o.body!==void 0&&(c["Content-Type"]="application/json"),o.token&&(c.Authorization=`Bearer ${o.token}`);let l;try{l=await fetch(M+e,{method:o.method||"GET",headers:c,body:o.body===void 0?void 0:JSON.stringify(o.body),signal:i.signal})}catch{throw new T("\u65E0\u6CD5\u8FDE\u63A5 rako.im\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5",0)}finally{clearTimeout(s)}let p={};try{p=await l.json()}catch{}if(!l.ok)throw new T(p.error||`rako.im \u6682\u65F6\u65E0\u6CD5\u8BBF\u95EE\uFF08${l.status}\uFF09`,l.status);return p}function $(){let e=t=>document.getElementById(t),o=e("app"),i=e("auth-checking"),s=e("auth-forms"),c=e("auth-title"),l=e("auth-sub"),p=e("auth-form"),m=e("auth-username"),u=e("auth-password"),f=e("auth-confirm"),h=e("auth-invite"),k=e("auth-error"),a=e("auth-error-text"),n=e("auth-submit"),g=e("auth-submit-label"),y=e("auth-spinner"),v=e("acct-chip"),O=e("acct-avatar"),D=e("acct-name"),F=e("acct-logout"),N=e("auth-gate"),j=e("upd-bar"),w="login",U=null,P=!1,A=t=>parent.postMessage({pluginMessage:t},"*");function b(t){o.dataset.auth=t,i.hidden=t!=="checking",s.hidden=t!=="out",v.hidden=t!=="in"}function E(t){a.textContent=t,k.hidden=!t}function I(t){w=t;let r=w==="register";p.querySelectorAll("[data-register]").forEach(d=>d.hidden=!r),u.autocomplete=r?"new-password":"current-password",c.textContent=r?"\u6CE8\u518C Rako \u8D26\u53F7":"\u767B\u5F55 Rako \u8D26\u53F7",l.textContent=r?"\u6CE8\u518C\u9700\u8981\u9080\u8BF7\u7801\uFF0C\u6CE8\u518C\u540E\u7F51\u7AD9\u548C\u63D2\u4EF6\u90FD\u80FD\u7528":"\u4F7F\u7528 rako.im \u7684\u8D26\u53F7\u767B\u5F55\u540E\u5373\u53EF\u4F7F\u7528\u63D2\u4EF6",g.textContent=r?"\u6CE8\u518C\u5E76\u767B\u5F55":"\u767B\u5F55",E("")}function H(t){P=t,n.disabled=t,n.classList.toggle("is-loading",t),y.hidden=!t,p.querySelectorAll("input").forEach(r=>r.disabled=t)}function L(t,r=!0){U=t,r&&A({type:"acct:save",account:t});let d=t.user;D.textContent=d.username,v.title=`rako.im \u8D26\u53F7\uFF1A${d.username}`,O.textContent=Array.from(d.username.trim())[0]?.toUpperCase()||"?",b("in")}function B(t=""){let r=U?.token;U=null,A({type:"acct:clear"}),r&&S("/logout",{method:"POST",body:{},token:r}).catch(()=>{}),u.value="",f.value="",I("login"),b("out"),E(t),(m.value?u:m).focus()}function q(){if(!m.value.trim()||!u.value)return"\u8BF7\u8F93\u5165\u7528\u6237\u540D\u548C\u5BC6\u7801";if(w==="register"){if(u.value.length<6)return"\u5BC6\u7801\u81F3\u5C11 6 \u4F4D";if(u.value!==f.value)return"\u4E24\u6B21\u8F93\u5165\u7684\u5BC6\u7801\u4E0D\u4E00\u81F4";if(!h.value.trim())return"\u8BF7\u8F93\u5165\u9080\u8BF7\u7801"}return""}async function z(t){if(t.preventDefault(),P)return;let r=q();if(r)return E(r);E(""),H(!0);try{let d=w==="login"?{username:m.value,password:u.value}:{username:m.value,password:u.value,confirm:f.value,invite:h.value.trim()},V=await S(w==="login"?"/login":"/register",{method:"POST",body:d});u.value="",f.value="",h.value="",L(V)}catch(d){E(d instanceof Error?d.message:String(d)),u.focus()}finally{H(!1)}}async function G(t){if(!t){b("out"),m.focus();return}try{let r=await S("/me",{token:t.token});L({...t,user:r.user},!0)}catch(r){r instanceof T&&r.status===401?B(r.message):L(t,!1)}}document.querySelectorAll('input[name="auth-mode"]').forEach(t=>t.addEventListener("change",()=>t.checked&&I(t.value))),p.addEventListener("submit",z),F.addEventListener("click",()=>B()),window.addEventListener("keydown",t=>{if(o.dataset.auth==="in")return;if((t.metaKey||t.ctrlKey)&&t.key==="Enter"){t.preventDefault(),t.stopImmediatePropagation(),s.hidden||p.requestSubmit();return}let r=t.target instanceof Node?t.target:null;r&&(N.contains(r)||j.contains(r))||t.stopImmediatePropagation()},!0),window.addEventListener("message",t=>{let r=t.data?.pluginMessage;r?.type==="acct:state"&&G(r.account)}),I("login"),b("checking"),A({type:"acct:load"})}function x(e,o){let i=e.replace(/^v/,"").split(".").map(c=>parseInt(c,10)||0),s=o.replace(/^v/,"").split(".").map(c=>parseInt(c,10)||0);for(let c=0;c<Math.max(i.length,s.length);c++){let l=(i[c]||0)-(s[c]||0);if(l)return l}return 0}var W="slice-naming",K="https://rako.im/figma-slice",J=6e4;async function C(e){let o=new AbortController,i=setTimeout(()=>o.abort(),J);try{let s=await fetch(e,{signal:o.signal,cache:"no-store"});if(!s.ok)throw new Error(`HTTP ${s.status}`);return s}finally{clearTimeout(i)}}async function X(e){let o=globalThis.crypto?.subtle;if(!o)return null;let i=await o.digest("SHA-256",e);return Array.from(new Uint8Array(i),s=>s.toString(16).padStart(2,"0")).join("")}async function R(e){let i=await(await C(new URL(e.url,M).href)).arrayBuffer();if(i.byteLength!==e.size)throw new Error("\u6587\u4EF6\u5927\u5C0F\u4E0D\u5BF9\uFF0C\u53EF\u80FD\u6CA1\u6709\u4E0B\u8F7D\u5B8C\u6574");let s=await X(i);if(s!==null&&s!==e.sha256.toLowerCase())throw new Error("\u6587\u4EF6\u6821\u9A8C\u5931\u8D25");return new TextDecoder("utf-8",{fatal:!0}).decode(i)}function _(){let e=a=>document.getElementById(a),o=e("upd-bar"),i=e("upd-text"),s=e("upd-action"),c=e("upd-link"),l=e("upd-close"),p=e("upd-spinner"),m=!1,u=a=>parent.postMessage({pluginMessage:a},"*");function f(a,n,g=!1){o.dataset.kind=a,i.textContent=n,p.hidden=!g,s.hidden=a!=="ready",c.hidden=a!=="reinstall",l.hidden=g,o.hidden=!1}function h(){o.hidden=!0}async function k(a){let n;try{n=await(await C(`${M}/update/${W}`)).json()}catch{return}if(!n||typeof n.version!="string")return;let g=a.cached&&x(a.cached,a.running)>0?a.cached:a.running;if(x(n.version,g)<=0){g!==a.running&&f("ready",`\u65B0\u7248\u672C v${g} \u5DF2\u4E0B\u8F7D\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`);return}if(n.version!==a.fallback){if(n.manifest_sha256!==a.manifest||(n.min_loader||1)>a.loader){f("reinstall",`\u65B0\u7248\u672C v${n.version} \u9700\u8981\u91CD\u65B0\u4E0B\u8F7D\u5B89\u88C5`);return}f("info",`\u6B63\u5728\u4E0B\u8F7D\u65B0\u7248\u672C v${n.version}\u2026`,!0);try{let[y,v]=await Promise.all([R(n.app),R(n.ui)]);if(!v.includes(`v${n.version}`))throw new Error("\u754C\u9762\u6587\u4EF6\u4E0E\u7248\u672C\u53F7\u4E0D\u7B26");u({type:"upd:store",pkg:{version:n.version,app:y,ui:v}})}catch(y){console.warn("[\u70ED\u66F4\u65B0] \u4E0B\u8F7D\u65B0\u7248\u672C\u5931\u8D25",y),h()}}}window.addEventListener("message",a=>{let n=a.data?.pluginMessage;!n||typeof n.type!="string"||!n.type.startsWith("upd:")||(n.type==="upd:env"?(n.env.fallback&&f("warning",`\u65B0\u7248\u672C v${n.env.fallback} \u542F\u52A8\u5931\u8D25\uFF0C\u5DF2\u9000\u56DE v${n.env.running}`),m||(m=!0,k(n.env))):n.type==="upd:stored"?f("ready",`\u65B0\u7248\u672C v${n.version} \u5DF2\u5C31\u7EEA\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`):n.type==="upd:store-failed"&&(console.warn("[\u70ED\u66F4\u65B0]",n.message),h()))}),s.addEventListener("click",()=>u({type:"upd:restart"})),c.href=K,l.addEventListener("click",h),u({type:"upd:hello"})}$();_();})();
+</script>
+</body>
+</html>

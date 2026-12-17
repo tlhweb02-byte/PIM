@@ -1,0 +1,13 @@
+{
+  "name": "浣客·切图命名",
+  "id": "huanke-slice-naming",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "ui": "dist/ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["https://rako.im"],
+    "reasoning": "登录 rako.im 账号（与网站同一套账号），并从 rako.im 检查、下载插件的新版本。设计稿不会上传。"
+  }
+}

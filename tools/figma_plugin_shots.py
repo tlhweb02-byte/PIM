@@ -149,6 +149,51 @@ window.postMessage({ pluginMessage: { type: 'selection', selection: { count: 1, 
 ]
 
 
+# 浣客·切图命名：注入虚构的登录状态（同表格转稿，先让 fetch 失败），再喂选区、命名预览、检查结果（图层名都是虚构的）
+SLICE_LOGIN = """
+window.fetch = () => Promise.reject(new Error('offline'));
+window.postMessage({ pluginMessage: { type: 'acct:state', account: { token: 'x', user: { id: 1, username: '设计师' } } } }, '*');
+window.postMessage({ pluginMessage: { type: 'selection', count: 1, root: { id: '1:1', name: '冬季上新', type: 'FRAME', w: 726, h: 1820 } } }, '*');
+"""
+SLICE_PLAN = {
+    "rootId": "1:1", "rootName": "冬季上新", "warnings": ["识别到 2 组 TAB 按钮，团队要求不能双 tab，只把第一组做成 tab_"],
+    "hidden": {"own": 3},
+    "tab": {"setName": "TAB按钮", "prop": "选择", "active": "yes", "inactive": "no",
+            "items": [{"id": "2:1", "label": "篮球"}, {"id": "2:2", "label": "跑步"}, {"id": "2:3", "label": "训练"}]},
+    "sliders": [{"scrollerId": "3:1", "label": "新品推荐"}],
+    "steps": [{"kind": "rename", "id": "1:1", "role": "base_", "name": "base_冬季上新", "from": "Frame 2087"},
+              {"kind": "rename", "id": "4:1", "role": "cut_", "name": "cut_冬季上新", "from": "Frame 2086"},
+              {"kind": "rename", "id": "4:2", "role": "cut_", "name": "cut_背景", "from": "Rectangle 12"},
+              {"kind": "rename", "id": "4:3", "role": "cut_", "name": "cut_人气榜单", "from": "Group 31"},
+              {"kind": "hotspot", "targetId": "5:1", "role": "hotspot_", "name": "hotspot_羊毛短靴", "from": "商品卡"},
+              {"kind": "hotspot", "targetId": "5:2", "role": "hotspot_", "name": "hotspot_通勤托特包", "from": "商品卡"},
+              {"kind": "hotspot", "targetId": "5:3", "role": "hotspot_", "name": "hotspot_查看全部", "from": "按钮"}],
+}
+SLICE_REPORT = {"errors": 3, "warns": 1, "size": {"w": 726, "h": 1820}, "issues": [
+    {"level": "error", "id": "6:1", "name": "cut_篮球-选中", "msg": "自定义名称含不允许的字符「-」，只能用中英文和数字"},
+    {"level": "error", "id": "6:2", "name": "hotspot_查看全部", "msg": "名字重复：团队要求不能重复"},
+    {"level": "error", "id": "6:3", "name": "Rectangle 8", "msg": "隐藏图层：团队要求不能有隐藏"},
+    {"level": "warn", "id": "6:4", "name": "cit_头图", "msg": "名称像是拼错的约定字段，可能想写 cut_"}]}
+SHOTS += [
+    ("slice-naming", "options", 640, SLICE_LOGIN),
+    ("slice-naming", "preview", 640, SLICE_LOGIN + f"""
+setTimeout(() => {{
+  window.postMessage({{ pluginMessage: {{ type: 'plan', plan: {json.dumps(SLICE_PLAN, ensure_ascii=False)} }} }}, '*');
+  // 只留命名预览（命名选项、选区先藏起来），不滚动页面（无头 Chromium 滚动后截图会留白）
+  ['target'].forEach((id) => {{ document.getElementById(id).style.display = 'none'; }});
+  document.querySelector('#pane-name > .card').style.display = 'none';
+  document.getElementById('preview-card').style.marginTop = '0';
+}}, 100);
+"""),
+    ("slice-naming", "check", 640, SLICE_LOGIN + f"""
+setTimeout(() => {{
+  const r = document.querySelector('input[name=mode][value=check]'); r.checked = true; r.dispatchEvent(new Event('change'));
+  window.postMessage({{ pluginMessage: {{ type: 'report', report: {json.dumps(SLICE_REPORT, ensure_ascii=False)}, rootName: 'base_冬季上新' }} }}, '*');
+}}, 100);
+"""),
+]
+
+
 def _chrome():
     for name in ("chromium", "chromium-browser", "google-chrome"):
         if shutil.which(name):

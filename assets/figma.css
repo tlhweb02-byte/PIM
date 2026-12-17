@@ -1,4 +1,4 @@
-/* Figma 插件介绍页（/figma、/figma-product、/figma-table），版式参考 pszhuli.com（用户要求），结构见 modules/figma_page.py。
+/* Figma 插件介绍页（/figma、/figma-product、/figma-table、/figma-slice），版式参考 pszhuli.com（用户要求），结构见 modules/figma_page.py。
    通用颜色用 motion.css 的变量；本页专用的颜色在下面两段里定义浅色、深色两套，不要在规则里写死颜色。
    注意：本文件（包括注释）不能出现尖括号标签，否则 st.html 会丢掉整段样式。 */
 :root {
@@ -352,6 +352,66 @@ html[data-theme="dark"] {
 .fg-note { margin: 3rem 0 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; }
 .fg-note a { color: var(--ink); }
 
+/* ---------- 浣客·切图命名（/figma-slice）的画布和示意 ---------- */
+/* 图层名里的约定字段上色（cut_、hotspot_ 等） */
+.fg-pre { font-weight: 700; color: var(--fg-hl-text); }
+.fg-tree-named li span:not(.fg-ms) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.76rem; }
+.fg-tree-named li .fg-ms { color: var(--fg-sel); }
+.fg-lv3 { padding-left: 3.7rem !important; }
+/* 栏窄时图层树跟着收缩，超长的名字省略，不撑出示意框 */
+.fg-vis-slice { gap: 0.7rem; padding: 2rem 1.2rem; }
+.fg-vis-slice .fg-tree { flex: 0 1 auto; min-width: 0; }
+.fg-vis-slice .fg-tree li { min-width: 0; }
+.fg-vis-slice .fg-tree li span:not(.fg-ms) { overflow: hidden; text-overflow: ellipsis; }
+.fg-vis-slice .fg-lv1 { padding-left: 1.5rem !important; } .fg-vis-slice .fg-lv2 { padding-left: 2.1rem !important; }
+.fg-vis-slice .fg-lv3 { padding-left: 2.7rem !important; }
+/* TAB 示意：栏窄时去掉中间的箭头，按钮示意缩到最小宽度，和结构树并排仍放得下 */
+.fg-vis-tabs { container-type: inline-size; }
+@container (max-width: 440px) { .fg-vis-tabs .fg-arrow { display: none; } }
+/* TAB：按钮条 + 面板 */
+.fg-tabdemo { flex: 1; min-width: 140px; max-width: 240px; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.8rem; border-radius: 12px;
+  background: var(--fg-board); border: 1px solid var(--line); }
+.fg-tabbar, .fg-sl-tabs { display: flex; gap: 0.35rem; }
+.fg-tabbar span, .fg-sl-tabs span { flex: 1; padding: 0.35rem 0; border-radius: 999px; text-align: center; font-size: 0.74rem; font-weight: 600;
+  background: var(--fg-tile); color: var(--muted); }
+.fg-tabbar span.on, .fg-sl-tabs span.on { background: var(--ink); color: var(--page); }
+.fg-tabpanel { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.fg-tabpanel i { aspect-ratio: 1; border-radius: 8px; background: linear-gradient(135deg, var(--fg-p3a), var(--fg-p3b)); }
+.fg-tabpanel i:first-child { grid-column: span 2; aspect-ratio: 2.2; background: linear-gradient(135deg, var(--fg-p1a), var(--fg-p1b)); }
+.fg-tabpanel i:last-child { background: linear-gradient(135deg, var(--fg-p2a), var(--fg-p2b)); }
+/* 规范检查结果 */
+.fg-report { flex: 1; max-width: 440px; padding: 0.9rem; border-radius: 12px; background: var(--fg-board); border: 1px solid var(--line);
+  box-shadow: var(--fg-shadow); font-size: 0.78rem; color: var(--ink); }
+.fg-rep-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; margin-bottom: 0.7rem; }
+.fg-rep-stats div { padding: 0.5rem; border-radius: 8px; background: var(--fg-tile); text-align: center; color: var(--muted); }
+.fg-rep-stats b { display: block; font-size: 1.15rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fg-rep-stats .fg-rep-bad b { color: var(--bad); }
+.fg-report ul { list-style: none; margin: 0 !important; padding: 0 !important; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.fg-report li { display: flex; gap: 0.5rem; margin: 0 !important; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--line); line-height: 1.45; }
+.fg-report li:last-child { border-bottom: none; }
+.fg-report li .fg-ms { flex: none; font-size: 1rem; margin-top: 0.05rem; }
+.fg-report li.fg-rep-bad .fg-ms { color: var(--bad); }
+.fg-report li.fg-rep-warn .fg-ms { color: var(--warn); }
+.fg-report code { display: block; padding: 0; background: none; color: var(--muted); font-size: 0.72rem; }
+/* 画布：选中的页面模块，标出命名后的切图、TAB、热区 */
+.fg-slices { position: relative; display: flex; flex-direction: column; gap: 0.6rem; width: min(100%, 360px); padding: 0.7rem;
+  background: var(--fg-board); outline: 2px solid var(--fg-sel); border-radius: 4px; }
+.fg-slices-tag { position: absolute; left: 0; top: -1.4rem; font-size: 0.7rem; color: var(--fg-sel); font-weight: 600; }
+.fg-slices em { position: absolute; z-index: 1; padding: 0.05rem 0.35rem; border-radius: 3px; background: var(--fg-sel); color: var(--fg-handle);
+  font-style: normal; font-size: 0.6rem; font-weight: 600; white-space: nowrap; }
+.fg-sl-head { position: relative; aspect-ratio: 2.6; border-radius: 6px; background: linear-gradient(135deg, var(--fg-p8a), var(--fg-p4b)); }
+.fg-sl-head em { left: 0.4rem; top: 0.4rem; }
+.fg-sl-tabs { position: relative; padding-top: 0.2rem; }
+.fg-sl-tabs em { right: 0; top: -0.7rem; }
+.fg-sl-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }
+.fg-sl-cards .fg-card { padding: 0.3rem; background: var(--fg-tile); }
+.fg-sl-cards .fg-card b { font-size: 0.66rem; }
+.fg-sl-cards .fg-card span { font-size: 0.7rem; }
+.fg-sl-cards .fg-card i, .fg-sl-more i { position: absolute; inset: -2px; border: 1.5px dashed var(--fg-sel); border-radius: 10px; background: var(--fg-hl-bg); opacity: 0.55; }
+.fg-sl-more { position: relative; align-self: center; padding: 0.3rem 1.2rem; border-radius: 999px; border: 1px solid var(--line); font-size: 0.72rem; color: var(--ink); }
+.fg-sl-more i { border-radius: 999px; }
+.fg-sl-more em { left: 100%; top: 50%; transform: translate(0.4rem, -50%); }
+
 /* ---------- 窄屏 ---------- */
 @media (max-width: 900px) {
   .fg-row, .fg-band, .fg-more { grid-template-columns: minmax(0, 1fr); }
@@ -372,7 +432,8 @@ html[data-theme="dark"] {
   .fg-flow, .fg-scenes { grid-template-columns: minmax(0, 1fr); }
   .fg-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fg-vis { min-height: 0; padding: 1.4rem 1rem; flex-wrap: wrap; }
-  .fg-vis-sheet .fg-arrow, .fg-vis-sheet .fg-wall-1, .fg-vis-tree .fg-arrow { display: none; }
+  .fg-vis-sheet .fg-arrow, .fg-vis-sheet .fg-wall-1, .fg-vis-tree .fg-arrow, .fg-vis-tabs .fg-arrow { display: none; }
+  .fg-vis-tabs .fg-tree, .fg-tabdemo { flex: 1 1 100%; max-width: none; }
   .fg-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fg-vis-tree .fg-tree, .fg-tree-ps { flex: 1 1 100%; max-width: none; }
   .fg-other-img { width: 90%; }

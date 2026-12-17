@@ -1,4 +1,4 @@
-"""Figma 插件介绍页的版式（/figma、/figma-product）：版式参考 pszhuli.com（用户要求），文案和代码都是自己写的。
+"""Figma 插件介绍页的版式（/figma、/figma-product、/figma-table、/figma-slice）：版式参考 pszhuli.com（用户要求），文案和代码都是自己写的。
 
 从上到下：首屏（大标题里的关键词套 Figma 选框、下载 + 安装步骤两个按钮）→ 渐变横幅（痛点）→ 左右交替的功能行 →
 深色窗口里的插件真实界面截图，下方页签切换（纯 CSS 单选框，不用脚本）→ 准备工作 → 适用场景 →
@@ -195,9 +195,64 @@ def _canvas_table():
             f'{_table_html(TABLE_HEAD, TABLE_ROWS, flag=(3, 1))}</div>')
 
 
+# 浣客·切图命名（slice-naming）的示意：命名前后的图层、TAB 结构、规范检查结果、选中的页面模块
+def _named(name):
+    """图层名里的约定字段（cut_、hotspot_ 等）单独上色"""
+    for pre in ("tab_header_", "tab_content_", "LongSlider_", "scroller_", "inactive_", "hotspot_", "content_",
+                "active_", "panel_", "base_", "cut_", "tab_"):
+        if name.startswith(pre):
+            return f'<b class="fg-pre">{_esc(pre)}</b>{_esc(name[len(pre):])}'
+    return _esc(name)
+
+
+def _slice_tree(title, rows, named=False):
+    items = "".join(f'<li class="fg-lv{d}">{_icon(i)}<span>{_named(n) if named else _esc(n)}</span></li>' for i, n, d in rows)
+    return f'<div class="fg-tree{" fg-tree-named" if named else ""}"><h5>{_esc(title)}</h5><ul>{items}</ul></div>'
+
+
+def _vis_rename():
+    before = [("crop_free", "Frame 2087", 0), ("crop_free", "Frame 2086", 1), ("image", "Rectangle 12", 2),
+              ("crop_free", "Group 31", 2), ("widgets", "商品卡", 2), ("widgets", "商品卡", 2), ("widgets", "查看全部", 2)]
+    after = [("crop_free", "base_冬季上新", 0), ("image", "cut_背景", 1), ("crop_free", "cut_冬季上新", 1),
+             ("ads_click", "hotspot_羊毛短靴", 1), ("ads_click", "hotspot_通勤托特包", 1), ("ads_click", "hotspot_查看全部", 1)]
+    return (f'<div class="fg-vis fg-vis-tree fg-vis-slice">{_slice_tree("原来的图层", before)}'
+            f'<div class="fg-arrow">{_icon("arrow_forward")}</div>{_slice_tree("命名后", after, named=True)}</div>')
+
+
+def _vis_tabs():
+    bar = '<div class="fg-tabbar" aria-hidden="true"><span class="on">篮球</span><span>跑步</span><span>训练</span></div>'
+    rows = [("tab", "tab_运动", 0), ("crop_free", "tab_header_", 1), ("check_box", "active_", 2), ("image", "cut_篮球选中", 3),
+            ("check_box_outline_blank", "inactive_", 2), ("image", "cut_篮球未选中", 3), ("crop_free", "tab_content_", 1),
+            ("view_carousel", "panel_篮球", 2), ("view_carousel", "panel_跑步", 2)]
+    return (f'<div class="fg-vis fg-vis-tabs fg-vis-slice"><div class="fg-tabdemo">{bar}<div class="fg-tabpanel"><i></i><i></i><i></i></div></div>'
+            f'<div class="fg-arrow">{_icon("arrow_forward")}</div>{_slice_tree("TAB 结构", rows, named=True)}</div>')
+
+
+def _vis_report():
+    issues = [("bad", "error", "cut_篮球-选中", "自定义名称含不允许的字符「-」，只能用中英文和数字"),
+              ("bad", "error", "hotspot_查看全部", "名字重复：一个 base_ 里不能有两个"),
+              ("bad", "error", "Rectangle 8", "隐藏图层：团队要求不能有隐藏"),
+              ("warn", "warning", "base_冬季上新", "宽度 750，规范要求 726（按倍率出图可忽略）")]
+    rows = "".join(f'<li class="fg-rep-{k}">{_icon(i)}<span><code>{_esc(n)}</code>{_esc(m)}</span></li>' for k, i, n, m in issues)
+    return ('<div class="fg-vis fg-vis-report"><div class="fg-report">'
+            '<div class="fg-rep-stats"><div class="fg-rep-bad"><b>3</b>错误</div><div class="fg-rep-warn"><b>1</b>提醒</div>'
+            '<div><b>750×1820</b>项目宽×高</div></div>'
+            f'<ul>{rows}</ul></div></div>')
+
+
+def _canvas_slices():
+    return ('<div class="fg-slices"><span class="fg-slices-tag">base_冬季上新</span>'
+            '<div class="fg-sl-head"><em>cut_冬季上新</em></div>'
+            '<div class="fg-sl-tabs"><span class="on">篮球</span><span>跑步</span><span>训练</span><em>tab_运动</em></div>'
+            '<div class="fg-sl-cards"><div class="fg-card fg-card-1"><div class="fg-card-img"></div><b>羊毛短靴</b><span>¥599</span><i></i></div>'
+            '<div class="fg-card fg-card-2"><div class="fg-card-img"></div><b>通勤托特包</b><span>¥359</span><i></i></div>'
+            '<div class="fg-card fg-card-3"><div class="fg-card-img"></div><b>保温随行杯</b><span>¥129</span><i></i></div></div>'
+            '<div class="fg-sl-more">查看全部<i></i><em>hotspot_查看全部</em></div></div>')
+
+
 VISUALS = {"text": _vis_text, "tree": _vis_tree, "files": _vis_files, "sheet": _vis_sheet, "wall": _vis_wall, "variant": _vis_variant,
-           "rules": _vis_rules, "table": _vis_table}
-CANVAS = {"artboards": _canvas_artboards, "cards": _canvas_cards, "table": _canvas_table}
+           "rules": _vis_rules, "table": _vis_table, "rename": _vis_rename, "tabs": _vis_tabs, "report": _vis_report}
+CANVAS = {"artboards": _canvas_artboards, "cards": _canvas_cards, "table": _canvas_table, "slices": _canvas_slices}
 
 
 # ---------- 各段 ----------
