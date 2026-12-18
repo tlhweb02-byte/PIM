@@ -175,6 +175,56 @@ function __rakoBuiltinApp(__html__) {
     function similar(a, b) {
       return Math.abs(a.width - b.width) <= 2 && Math.abs(a.height - b.height) <= 2;
     }
+    const PLACEHOLDER_RE = /^(标题)?(文案|文字|标题|按钮|标签|名称|选项|内容|tab|text|label|title|button)?(文案|标签|名称)?\d*$/i;
+    function tabLabels(texts, forceNumber) {
+      const seen = new Set(texts.map((s) => s.toLowerCase()));
+      if (forceNumber || seen.size !== texts.length || texts.some((s) => PLACEHOLDER_RE.test(s))) return texts.map((_, i) => "tab" + (i + 1));
+      return texts.slice();
+    }
+    function panelName(label) {
+      const m = /^tab(\d+)$/i.exec(label);
+      return "panel_" + (m ? m[1] : sanitize(label));
+    }
+    function contains(a, b, tol) {
+      return a.x <= b.x + tol && a.y <= b.y + tol && a.x + a.w >= b.x + b.w - tol && a.y + a.h >= b.y + b.h - tol;
+    }
+    function isBackground(n, container) {
+      const kids = visibleKids(container);
+      return kids.length > 1 && kids[0] === n && n.width >= container.width * 0.85 && n.height >= container.height * 0.85;
+    }
+    function findPanels(parent, list, count) {
+      if (!hasKids(parent) || parent.type === "INSTANCE" || count < 2) return null;
+      const horizontal = list.width >= list.height;
+      const frames = parent.children.filter((k) => k !== list && hasKids(k) && k.children.length && (horizontal ? k.width >= list.width * 0.8 : k.height >= list.height * 0.8));
+      for (const f of frames) {
+        let group = frames.filter((k) => similar(f, k));
+        if (group.length === count + 1 && isVisible(group[0]) && parent.children[0] === group[0]) group = group.slice(1);
+        if (group.length === count) return group;
+      }
+      return null;
+    }
+    function orderPanels(panels, texts) {
+      const byName = texts.map((s) => panels.filter((p) => s && sanitize(p.name).includes(s)));
+      if (byName.every((l) => l.length === 1) && new Set(byName.map((l) => l[0].id)).size === panels.length) return { panels: byName.map((l) => l[0]), sure: true };
+      const xs = panels.map((p) => Math.round(p.x));
+      if (new Set(xs).size === panels.length) return { panels: panels.slice().sort((a, b) => a.x - b.x), sure: true };
+      return { panels: panels.slice().sort((a, b) => Number(isVisible(b)) - Number(isVisible(a))), sure: false };
+    }
+    function findContent(wrapper, list) {
+      const all = visibleKids(wrapper);
+      const li = all.indexOf(list), lb = absBox(list);
+      const sibs = all.filter((k) => k !== list);
+      const area = (k) => k.width * k.height;
+      const framed = sibs.filter((k) => hasKids(k));
+      const pool = framed.length ? framed : sibs;
+      const front = pool.filter((k) => !(all.indexOf(k) < li && contains(absBox(k), lb, 2)));
+      const best = (l) => l.slice().sort((a, b) => Math.abs(area(a) - area(b)) <= area(a) * 0.05 ? all.indexOf(b) - all.indexOf(a) : area(b) - area(a))[0];
+      const f = best(front), any = best(pool);
+      if (!any) return null;
+      if (f && area(f) >= area(any) * 0.25) return f;
+      const back = pool.filter((k) => area(k) >= area(any) * 0.5);
+      return back[back.length - 1];
+    }
     async function detectTabList(container) {
       const kids = visibleKids(container);
       if (kids.length < 2 || !kids.every((k) => k.type === "INSTANCE")) return null;
@@ -210,12 +260,12 @@ function __rakoBuiltinApp(__html__) {
       }
       return null;
     }
-    function hiddenLayers(root) {
+    function hiddenLayers(root, keep) {
       const own = [], inInstance = [];
       const walk = (n, inInst) => {
         if (!hasKids(n)) return;
         for (const c of n.children) {
-          if (!isVisible(c)) {
+          if (!isVisible(c) && !(keep && keep.has(c.id))) {
             (inInst ? inInstance : own).push(c);
             continue;
           }
@@ -303,13 +353,15 @@ function __rakoBuiltinApp(__html__) {
         if (hidden || inSkip) continue;
         let target = t;
         const p = t.parent;
-        if (p && p !== node && p.type !== "PAGE" && p.width * p.height < area * 0.25 && p.width < node.width * 0.6) target = p;
+        if (p === node && node.height <= 80 && texts.length <= 2) target = node;
+        else if (p && p !== node && p.type !== "PAGE" && p.width * p.height < area * 0.25 && p.width < node.width * 0.6) target = p;
         out.push({ node: target, label: s });
       }
       return out;
     }
     async function buildPlan(root, opts) {
-      opts = Object.assign({ hotspots: true, fillPanels: true, keepNamed: true, liftWrapper: true, removeHidden: true, minCard: 40 }, opts || {});
+      opts = Object.assign({ hotspots: true, fillPanels: true, keepNamed: true, liftWrapper: true, removeHidden: true, numberTabs: false, minCard: 40 }, opts || {});
+      figma.skipInvisibleInstanceChildren = false;
       const warnings = [];
       const plan = { rootId: root.id, rootName: root.name, steps: [], warnings, tab: null };
       if (root.type !== "FRAME") warnings.push("\u9009\u4E2D\u7684\u4E0D\u662F Frame\uFF1Abase_ \u5FC5\u987B\u662F Frame\u3002");
@@ -319,52 +371,59 @@ function __rakoBuiltinApp(__html__) {
         id: root.id,
         role: "base_",
         from: root.name,
-        name: rootParsed && rootParsed.prefix === "base_" ? root.name : makeName("base_", sanitize(root.name.replace(/^(Frame|Group)\s*\d*$/i, "")) || firstText(root) || "\u9875\u9762")
+        // 已经有 base_ 但带括号等符号的，去掉符号（手册：自定义名称只能用中英文和数字）
+        name: rootParsed && rootParsed.prefix === "base_" ? rootParsed.custom ? makeName("base_", rootParsed.custom) : root.name : makeName("base_", sanitize(root.name.replace(/^(Frame|Group)\s*\d*$/i, "")) || firstText(root) || "\u9875\u9762")
       });
       const tabs = await findAllTabs(root);
       const tab = tabs[0] || null;
       if (tabs.length > 1) warnings.push(`\u8BC6\u522B\u5230 ${tabs.length} \u7EC4 TAB \u6309\u94AE\u3002\u56E2\u961F\u8981\u6C42\u300C\u4E0D\u80FD\u53CC tab\u300D\uFF1A\u53EA\u4F1A\u628A\u7B2C\u4E00\u7EC4\uFF08${tabs[0].items.length} \u4E2A\u6309\u94AE\uFF09\u505A\u6210 tab_\uFF0C\u5176\u4ED6\u8BF7\u5408\u5E76\u6216\u6539\u6210\u56FE\u7247\u3002`);
-      const hidden = hiddenLayers(root);
-      plan.hidden = { own: hidden.own.length, inInstance: hidden.inInstance.length };
-      if (hidden.own.length) {
-        warnings.push(opts.removeHidden ? `\u6709 ${hidden.own.length} \u4E2A\u9690\u85CF\u56FE\u5C42\uFF0C\u5E94\u7528\u65F6\u4F1A\u5220\u9664\uFF08\u56E2\u961F\u8981\u6C42\uFF1A\u4E0D\u80FD\u6709\u9690\u85CF\uFF09\u3002` : `\u6709 ${hidden.own.length} \u4E2A\u9690\u85CF\u56FE\u5C42\uFF0C\u56E2\u961F\u8981\u6C42\u300C\u4E0D\u80FD\u6709\u9690\u85CF\u300D\uFF0C\u5EFA\u8BAE\u52FE\u9009\u300C\u5220\u9664\u9690\u85CF\u56FE\u5C42\u300D\u3002`);
-      }
-      if (hidden.inInstance.length) warnings.push(`\u7EC4\u4EF6\u5B9E\u4F8B\u5185\u90E8\u6709 ${hidden.inInstance.length} \u4E2A\u9690\u85CF\u56FE\u5C42\uFF0C\u63D2\u4EF6\u5220\u4E0D\u4E86\uFF0C\u9700\u8981\u5728\u4E3B\u7EC4\u4EF6\u91CC\u5220\u6389\u6216\u5206\u79BB\u5B9E\u4F8B\u3002`);
-      const handled = /* @__PURE__ */ new Set();
       const contentJobs = [];
       if (tab) {
         const list = tab.list;
         const wrapper = list.parent;
-        const siblings = visibleKids(wrapper).filter((k) => k !== list);
-        let content = null;
-        if (siblings.length) {
-          content = siblings.slice().sort((a, b) => b.width * b.height - a.width * a.height)[0];
+        const texts = tab.items.map((it) => firstText(it));
+        const labels = tabLabels(texts, opts.numberTabs);
+        let panels = findPanels(wrapper, list, tab.items.length), content = null;
+        if (!panels) {
+          content = findContent(wrapper, list);
+          const inner = content && findPanels(content, list, tab.items.length);
+          if (inner && content.children.length === inner.length) panels = inner;
         }
-        const labels = dedupe(tab.items.map((it, i) => ({ name: "x_" + (firstText(it) || "TAB" + (i + 1)) }))).map((e) => e.name.slice(2));
+        const ordered = panels && orderPanels(panels, texts);
+        if (ordered) {
+          panels = ordered.panels;
+          const off = panels.filter((p) => !isVisible(p)).length;
+          if (off) warnings.push(`\u6709 ${off} \u4E2A TAB \u9762\u677F\u662F\u9690\u85CF\u7684\uFF0C\u5E94\u7528\u65F6\u4F1A\u663E\u793A\u51FA\u6765\u5E76\u6A2A\u5411\u5C55\u5F00\uFF08\u4E0D\u4F1A\u5F53\u9690\u85CF\u56FE\u5C42\u5220\u6389\uFF09\u3002`);
+          if (!ordered.sure) warnings.push("TAB \u9762\u677F\u53E0\u653E\u5728\u4E00\u8D77\uFF0C\u5206\u4E0D\u51FA\u5148\u540E\uFF0C\u6309\u56FE\u5C42\u987A\u5E8F\u5BF9\u5E94\u6309\u94AE\uFF0C\u8BF7\u6838\u5BF9 panel_ \u7684\u5185\u5BB9\u3002");
+        }
         plan.tab = {
           wrapperId: wrapper.id,
           wrapperIsRoot: wrapper === root,
           listId: list.id,
           contentId: content ? content.id : null,
+          panelIds: panels ? panels.map((p) => p.id) : null,
           prop: tab.prop,
           active: tab.active,
           inactive: tab.inactive,
           setName: tab.setName,
-          fillPanels: !!opts.fillPanels && !!content,
-          items: tab.items.map((it, i) => ({ id: it.id, label: labels[i], from: it.name }))
+          fillPanels: !!opts.fillPanels && !!content && !panels,
+          items: tab.items.map((it, i) => ({ id: it.id, label: labels[i], from: it.name, text: texts[i] }))
         };
-        if (!content) warnings.push("TAB \u65C1\u8FB9\u6CA1\u6709\u627E\u5230\u5185\u5BB9\u533A\uFF0Ctab_content_ \u9700\u8981\u624B\u52A8\u8865 panel_\u3002");
-        handled.add(wrapper.id);
-        if (content) contentJobs.push({ container: content, inPanel: true });
-        if (wrapper !== root) {
-          let w = wrapper;
-          while (w.parent && w.parent !== root) w = w.parent;
-          handled.add(w.id);
-          contentJobs.push({ container: root, skipIds: /* @__PURE__ */ new Set([w.id]) });
-        }
+        if (!content && !panels) warnings.push("TAB \u65C1\u8FB9\u6CA1\u6709\u627E\u5230\u5185\u5BB9\u533A\uFF0Ctab_content_ \u9700\u8981\u624B\u52A8\u8865 panel_\u3002");
+        if (panels) panels.forEach((p, i) => contentJobs.push({ container: p, inPanel: true, label: labels[i] }));
+        else if (content) contentJobs.push({ container: content, inPanel: true });
+        const skipInTab = [list].concat(content || [], panels || []);
+        contentJobs.push({ container: wrapper, skipIds: new Set(skipInTab.map((n) => n.id)) });
+        for (let w = wrapper; w !== root; w = w.parent) contentJobs.push({ container: w.parent, skipIds: /* @__PURE__ */ new Set([w.id]) });
       } else {
         contentJobs.push({ container: root });
       }
+      const hidden = hiddenLayers(root, new Set(plan.tab && plan.tab.panelIds || []));
+      plan.hidden = { own: hidden.own.length, inInstance: hidden.inInstance.length };
+      if (hidden.own.length) {
+        warnings.push(opts.removeHidden ? `\u6709 ${hidden.own.length} \u4E2A\u9690\u85CF\u56FE\u5C42\uFF0C\u5E94\u7528\u65F6\u4F1A\u5220\u9664\uFF08\u56E2\u961F\u8981\u6C42\uFF1A\u4E0D\u80FD\u6709\u9690\u85CF\uFF09\u3002` : `\u6709 ${hidden.own.length} \u4E2A\u9690\u85CF\u56FE\u5C42\uFF0C\u56E2\u961F\u8981\u6C42\u300C\u4E0D\u80FD\u6709\u9690\u85CF\u300D\uFF0C\u5EFA\u8BAE\u52FE\u9009\u300C\u5220\u9664\u9690\u85CF\u56FE\u5C42\u300D\u3002`);
+      }
+      if (hidden.inInstance.length) warnings.push(`\u7EC4\u4EF6\u5B9E\u4F8B\u5185\u90E8\u6709 ${hidden.inInstance.length} \u4E2A\u9690\u85CF\u56FE\u5C42\uFF0C\u63D2\u4EF6\u5220\u4E0D\u4E86\uFF0C\u9700\u8981\u5728\u4E3B\u7EC4\u4EF6\u91CC\u5220\u6389\u6216\u5206\u79BB\u5B9E\u4F8B\u3002`);
       const sliderExclude = new Set(tab ? [tab.list.id] : []);
       const sliders = findSliders(root, sliderExclude);
       plan.sliders = sliders.map((s, i) => {
@@ -391,17 +450,19 @@ function __rakoBuiltinApp(__html__) {
           }
           c = chain.length ? w : c;
         }
-        const targets = visibleKids(c).filter((k) => !skip.has(k.id) && !handled.has(k.id));
+        const targets = visibleKids(c).filter((k) => !skip.has(k.id));
         for (const t of targets) {
           if (sliderIds.has(t.id)) continue;
           const parsed = parseName(t.name);
           if (parsed && opts.keepNamed) continue;
-          cutEntries.push({ kind: "rename", id: t.id, role: "cut_", from: t.name, name: makeName("cut_", labelOf(t, "\u56FE\u7247")), container: c.id, panel: !!job.inPanel });
+          const bg = isBackground(t, c);
+          const pre = job.label || "";
+          cutEntries.push({ kind: "rename", id: t.id, role: "cut_", from: t.name, name: makeName("cut_", pre + (bg ? "\u80CC\u666F" : labelOf(t, "\u56FE\u7247"))), container: c.id, panel: !!job.inPanel });
           if (opts.hotspots) {
-            const cards = findCards(t, opts.minCard);
+            const cards = bg ? [] : findCards(t, opts.minCard);
             const cardIds = new Set(cards.map((x) => x.id));
-            cards.forEach((card, i) => hotEntries.push({ kind: "hotspot", targetId: card.id, containerId: c.id, role: "hotspot_", from: "\u5361\u7247 " + card.name, name: makeName("hotspot_", labelOf(card, "\u5361\u7247")), panel: !!job.inPanel }));
-            for (const a of findActions(t, cardIds)) hotEntries.push({ kind: "hotspot", targetId: a.node.id, containerId: c.id, role: "hotspot_", from: "\u6309\u94AE " + a.label, name: makeName("hotspot_", a.label), panel: !!job.inPanel });
+            cards.forEach((card, i) => hotEntries.push({ kind: "hotspot", targetId: card.id, containerId: c.id, role: "hotspot_", from: "\u5361\u7247 " + card.name, name: makeName("hotspot_", pre + labelOf(card, "\u5361\u7247")), panel: !!job.inPanel }));
+            for (const a of findActions(t, cardIds)) hotEntries.push({ kind: "hotspot", targetId: a.node.id, containerId: c.id, role: "hotspot_", from: "\u6309\u94AE " + a.label, name: makeName("hotspot_", pre + a.label), panel: !!job.inPanel });
           }
         }
       }
@@ -412,13 +473,16 @@ function __rakoBuiltinApp(__html__) {
         }
       }
       const tabNames = [];
-      if (plan.tab) plan.tab.items.forEach((it) => tabNames.push("cut_" + it.label + "\u9009\u4E2D", "cut_" + it.label + "\u672A\u9009\u4E2D", "panel_" + it.label));
+      if (plan.tab) plan.tab.items.forEach((it) => tabNames.push("cut_" + it.label + "\u9009\u4E2D", "cut_" + it.label + "\u672A\u9009\u4E2D", panelName(it.label)));
       const renamedIds = new Set(cutEntries.map((e) => e.id).concat(root.id));
       const kept = root.findAll((n) => !renamedIds.has(n.id) && !!parseName(n.name)).map((n) => n.name);
       dedupe(cutEntries.concat(hotEntries), tabNames.concat(kept));
       plan.steps.push(...cutEntries, ...hotEntries);
+      if (plan.tab) plan.tab.items.forEach((it) => {
+        delete it.text;
+      });
       if (plan.tab && plan.tab.fillPanels && plan.tab.items.length > 1) {
-        warnings.push(`\u5185\u5BB9\u533A\u53EA\u6709 1 \u4EFD\uFF0C\u4F1A\u590D\u5236\u6210 ${plan.tab.items.length} \u4E2A panel_\uFF0C\u540E\u9762\u51E0\u4E2A\u8BF7\u6362\u6210\u5404\u81EA TAB \u7684\u5185\u5BB9\u3002`);
+        warnings.push(`\u5185\u5BB9\u533A\u53EA\u6709 1 \u4EFD\uFF0C\u4F1A\u590D\u5236\u6210 ${plan.tab.items.length} \u4E2A panel_ \u5E76\u6A2A\u5411\u5C55\u5F00\uFF0C\u540E\u9762\u51E0\u4E2A\u8BF7\u6362\u6210\u5404\u81EA TAB \u7684\u5185\u5BB9\u3002`);
       }
       return plan;
     }
@@ -460,6 +524,44 @@ function __rakoBuiltinApp(__html__) {
       node.x = 0;
       node.y = 0;
       return f;
+    }
+    function unclip(node, root) {
+      for (let n = node; n; n = n.parent) {
+        if ("clipsContent" in n && n.clipsContent) n.clipsContent = false;
+        if (n === root) break;
+      }
+    }
+    function visibleTexts(n) {
+      return n.findAllWithCriteria({ types: ["TEXT"] }).filter((t) => {
+        for (let p = t; p && p !== n; p = p.parent) if (!isVisible(p)) return false;
+        return true;
+      });
+    }
+    async function syncTexts(n, texts) {
+      const nodes = visibleTexts(n);
+      if (nodes.length !== texts.length) return nodes.length === 0;
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i].characters === texts[i]) continue;
+        try {
+          const len = nodes[i].characters.length;
+          for (const f of len ? nodes[i].getRangeAllFontNames(0, len) : [nodes[i].fontName]) await figma.loadFontAsync(f);
+          nodes[i].characters = texts[i];
+        } catch (e) {
+          return false;
+        }
+      }
+      return true;
+    }
+    function spreadPanels(tc, panels) {
+      if (isAutoLayout(tc)) tc.layoutMode = "NONE";
+      let x = 0;
+      for (const p of panels) {
+        p.visible = true;
+        tc.appendChild(p);
+        p.x = x;
+        p.y = 0;
+        x += p.width + 40;
+      }
     }
     function addHotspot(container, target, name) {
       const b = absBox(target);
@@ -504,7 +606,7 @@ function __rakoBuiltinApp(__html__) {
     }
     async function applyPlan(plan) {
       const root = await get(plan.rootId);
-      const log = { renamed: 0, hotspots: 0, created: [], mutated: [] };
+      const log = { renamed: 0, hotspots: 0, created: [], mutated: [], warnings: [] };
       const hot = plan.steps.filter((s) => s.kind === "hotspot" && !s.skip);
       for (const s of hot) {
         const target = await figma.getNodeByIdAsync(s.targetId);
@@ -537,6 +639,7 @@ function __rakoBuiltinApp(__html__) {
         const ls = wrapInPlace(sc, makeName("longslider_", s.label));
         sc.name = "scroller_";
         ct.name = "content_";
+        unclip(sc, root);
         log.created.push(ls.id);
         log.mutated.push(sc.id, ct.id);
       }
@@ -547,6 +650,7 @@ function __rakoBuiltinApp(__html__) {
         if (t.wrapperIsRoot) {
           const nodes = [list];
           if (t.contentId) nodes.push(await get(t.contentId));
+          else if (t.panelIds) nodes.push(await get(t.panelIds[0]));
           const boxes = nodes.map(absBox);
           const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
           const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
@@ -572,43 +676,78 @@ function __rakoBuiltinApp(__html__) {
         activeList.x = -(list.width + 40);
         activeList.y = 0;
         header.clipsContent = false;
+        const missText = [];
         const inactiveKids = visibleKids(list);
         const activeKids = visibleKids(activeList);
         for (let i = 0; i < t.items.length; i++) {
           const label = sanitize(t.items[i].label) || "TAB" + (i + 1);
           const a = activeKids[i], n = inactiveKids[i];
+          const texts = n ? visibleTexts(n).map((x) => x.characters) : [];
+          let ok = true;
           if (n) {
             n.setProperties({ [t.prop]: t.inactive });
             n.name = "cut_" + label + "\u672A\u9009\u4E2D";
+            ok = await syncTexts(n, texts);
           }
           if (a) {
             a.setProperties({ [t.prop]: t.active });
             a.name = "cut_" + label + "\u9009\u4E2D";
+            ok = await syncTexts(a, texts) && ok;
           }
+          if (!ok) missText.push(label);
         }
+        if (missText.length) log.warnings.push(`${missText.join("\u3001")} \u7684\u9009\u4E2D / \u672A\u9009\u4E2D\u6587\u5B57\u6CA1\u80FD\u81EA\u52A8\u540C\u6B65\uFF0C\u8BF7\u6838\u5BF9\u6309\u94AE\u6587\u5B57\u3002`);
         log.created.push(header.id, activeList.id);
         log.mutated.push(list.id);
-        if (t.contentId) {
+        const labels = t.items.map((it, i) => sanitize(it.label) || "tab" + (i + 1));
+        let tc = null;
+        if (t.panelIds) {
+          const panels = [];
+          for (const id of t.panelIds) panels.push(await get(id));
+          if (t.contentId) {
+            tc = await get(t.contentId);
+            tc.name = "tab_content_";
+            log.mutated.push(tc.id);
+          } else {
+            tc = wrapInPlace(panels.find(isVisible) || panels[0], "tab_content_");
+            log.created.push(tc.id);
+          }
+          panels.forEach((p, i) => {
+            p.name = panelName(labels[i]);
+            log.mutated.push(p.id);
+          });
+          spreadPanels(tc, panels);
+        } else if (t.contentId) {
           const content = await get(t.contentId);
-          const tc = wrapInPlace(content, "tab_content_");
-          content.name = "panel_" + (sanitize(t.items[0].label) || "TAB1");
+          tc = wrapInPlace(content, "tab_content_");
+          content.name = panelName(labels[0]);
           log.created.push(tc.id);
           if (t.fillPanels) {
-            for (let i = 1; i < t.items.length; i++) {
-              const label = sanitize(t.items[i].label) || "TAB" + (i + 1);
+            const panels = [content];
+            for (let i = 1; i < labels.length; i++) {
               const c = content.clone();
-              tc.appendChild(c);
-              c.x = i * (content.width + 40);
-              c.y = 0;
-              c.name = "panel_" + label;
-              c.findAll((n) => !!parseName(n.name)).forEach((n) => {
+              c.name = panelName(labels[i]);
+              const inner = c.findAll((n) => {
                 const p = parseName(n.name);
-                n.name = CANON[p.prefix] + sanitize(label + p.custom);
+                return !!p && !!p.custom;
               });
+              const entries = inner.map((n) => {
+                const p = parseName(n.name);
+                return { node: n, name: CANON[p.prefix] + sanitize(labels[i] + p.custom) };
+              });
+              dedupe(entries, root.findAll((n) => !!parseName(n.name)).map((n) => n.name));
+              entries.forEach((e) => {
+                e.node.name = e.name;
+              });
+              panels.push(c);
+              tc.appendChild(c);
               log.created.push(c.id);
             }
+            spreadPanels(tc, panels);
           }
         }
+        unclip(header, root);
+        if (tc) unclip(tc, root);
       }
       return log;
     }
@@ -707,6 +846,19 @@ function __rakoBuiltinApp(__html__) {
         if (headers.length > 1) add("error", tab, "tab_ \u4E0B\u6709\u591A\u4E2A tab_header_");
         if (contents.length > 1) add("error", tab, "tab_ \u4E0B\u6709\u591A\u4E2A tab_content_");
         const h = headers[0], ct = contents[0];
+        if (ct) {
+          const ps = named(ct, "panel_");
+          const covered = ps.some((p, i) => ps.slice(i + 1).some((q) => {
+            const A = absBox(p), B = absBox(q);
+            return Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x) > A.w * 0.5 && Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y) > A.h * 0.5;
+          }));
+          if (covered) add("warn", ct, "panel_ \u53E0\u653E\u5728\u4E00\u8D77\u4E92\u76F8\u906E\u6321\uFF0C\u5EFA\u8BAE\u6A2A\u5411\u6392\u5F00");
+          for (const p of ps) {
+            const n0 = issues.length;
+            checkClipped(p, "TAB \u9762\u677F");
+            if (issues.length > n0) break;
+          }
+        }
         if (h) {
           const act = named(h, "active_"), ina = named(h, "inactive_");
           if (!act.length) add("error", h, "tab_header_ \u672A\u5305\u542B active_");
@@ -719,7 +871,18 @@ function __rakoBuiltinApp(__html__) {
               const panels = named(ct, "panel_").length;
               if (panels !== a) add("error", ct, `TAB \u6309\u94AE ${a} \u4E2A\uFF0Cpanel_ ${panels} \u4E2A\uFF0C\u6570\u91CF\u5BF9\u4E0D\u4E0A`);
             }
+            checkClipped(act[0], "\u9009\u4E2D\u72B6\u6001 active_ ");
           }
+        }
+      }
+      function checkClipped(n, what) {
+        const b = absBox(n);
+        for (let p = n.parent; p; p = p.parent) {
+          if (p.clipsContent && !contains(absBox(p), b, 1)) {
+            add("warn", p, `\u5F00\u7740\u300C\u88C1\u526A\u5185\u5BB9\u300D\uFF0C${what}\u6709\u4E00\u90E8\u5206\u770B\u4E0D\u89C1\uFF0C\u5EFA\u8BAE\u5173\u6389\u5C55\u5F00`);
+            return;
+          }
+          if (p === root) return;
         }
       }
       function checkSlider(ls) {
@@ -779,8 +942,8 @@ function __rakoBuiltinApp(__html__) {
         tabs: tabCount
       };
     }
-    async function removeHidden(root) {
-      const { own } = hiddenLayers(root);
+    async function removeHidden(root, keepIds) {
+      const { own } = hiddenLayers(root, new Set(keepIds || []));
       own.forEach((n) => n.remove());
       return own.length;
     }
@@ -823,7 +986,7 @@ function __rakoBuiltinApp(__html__) {
           const root = await figma.getNodeByIdAsync(plan.rootId);
           if (!root) return post2({ type: "error", message: "\u627E\u4E0D\u5230\u539F\u6765\u7684\u753B\u677F\uFF0C\u8BF7\u91CD\u65B0\u751F\u6210\u9884\u89C8\u3002" });
           let removed = 0;
-          if (msg.options && msg.options.removeHidden) removed = await Core.removeHidden(root);
+          if (msg.options && msg.options.removeHidden) removed = await Core.removeHidden(root, plan.tab && !plan.tab.skip && plan.tab.panelIds);
           const log = await Core.applyPlan(plan);
           const report = await Core.validate(root, msg.options);
           figma.currentPage.selection = [root];
@@ -885,7 +1048,7 @@ function __rakoBuiltinApp(__html__) {
       safe(storage.getAsync(PKG_KEY), void 0),
       safe(storage.getAsync(BOOT_KEY), void 0)
     ]);
-    let pkg = isPackage(stored) && compareVersions(stored.version, "1.1.0") > 0 ? stored : null;
+    let pkg = isPackage(stored) && compareVersions(stored.version, "1.2.0") > 0 ? stored : null;
     let fallback;
     if (pkg && bootRec && bootRec.version === pkg.version && bootRec.ok === false) {
       fallback = pkg.version;
@@ -897,8 +1060,8 @@ function __rakoBuiltinApp(__html__) {
     }
     const env = {
       loader: LOADER_VERSION,
-      builtin: "1.1.0",
-      running: "1.1.0",
+      builtin: "1.2.0",
+      running: "1.2.0",
       source: "builtin",
       cached: pkg ? pkg.version : null,
       manifest: "120856c9df0896abeba6ff105b96e2d7eff978848ce03c3a700272e93558e3e6",

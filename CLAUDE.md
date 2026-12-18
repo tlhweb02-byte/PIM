@@ -210,6 +210,7 @@
   - **`/figma-slice` 浣客·切图命名**（2026-12-17 用户要求发布到本站）：选中 Figma 页面模块，按切图教学手册整理成 base_ / cut_ / hotspot_ / tab_ / LongSlider_ 结构并命名、做规范检查，导出给 utools plus ai 解析后用于天猫装修。GitHub **私有**仓库 `tlhweb02-byte/FigmaSliceNaming`（页面上不放源码链接），`PLUGINS["slice-naming"]`，导航图标 `label`。
     - v1.1.0 起照搬妙笔排图的 rako.im 账号登录和热更新（见「Figma 插件账号接口」），插件仓库同样 `npm run build`（esbuild），`dist/` 随源码提交，版本号只在插件仓库 `package.json`；插件仓库 `npm test` 用假 figma 对象跑 `dist/code.js` 核对启动器、账号、热更新消息。
     - 同步要临时给只读令牌（私有仓库）：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py slice-naming`。
+    - v1.2.0（2026-12-17 用户要求，按用户调整稿和手动命名稿学习）：TAB 面板全部横向展开、外层不裁剪，已画好的面板（含隐藏的）直接用；TAB 文字是占位字或重复时用序号（`cut_tab1选中` / `panel_1`）。识别规则写在插件仓库 README。
     - 切图规范来自用户的《教学手册》（插件仓库里 `.gitignore` 排除，不要放进任何仓库）；介绍页只写通用规则，不抄手册原文。
     - 介绍页示意图是 `figma_page._vis_rename` / `_vis_tabs` / `_vis_report` / `_canvas_slices`，样式在 `figma.css`「浣客·切图命名」一段（只用变量）；截图脚本注入虚构的登录状态、命名预览和检查结果（`SLICE_*`），图层名都是虚构的。
     - 首页「Figma 插件」那一屏的说明文字没改（仍只写图层搬家、妙笔排图，与加表格转稿时一致）。

@@ -248,7 +248,7 @@
         <svg class="icon brand-ext" aria-hidden="true"><use href="#i-external"/></svg>
       </a>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.1.0</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.2.0</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -347,7 +347,7 @@
           <label class="check"><input type="checkbox" id="opt-hotspots" checked>
             <span><span class="check-title">卡片、按钮生成热区</span><span class="check-desc">重复的商品卡、「全部 / 查看 / 立即购买」等按钮上方加透明 hotspot_</span></span></label>
           <label class="check"><input type="checkbox" id="opt-fillPanels" checked>
-            <span><span class="check-title">TAB 面板数量不够时复制补齐</span><span class="check-desc">每个 TAB 需要一个 panel_，先复制第一个面板，之后替换内容</span></span></label>
+            <span><span class="check-title">TAB 面板数量不够时复制补齐</span><span class="check-desc">已经画好的面板（包括隐藏的）直接用；只有一份时复制补齐。所有面板横向展开</span></span></label>
           <label class="check"><input type="checkbox" id="opt-removeHidden" checked>
             <span><span class="check-title">删除隐藏图层</span><span class="check-desc">团队要求「不能有隐藏」；应用时删除 base_ 里所有隐藏图层（可撤销）</span></span></label>
           <details>
@@ -356,6 +356,8 @@
               <span><span class="check-title">保留已规范命名的图层</span><span class="check-desc">已经以约定字段开头的图层不改名</span></span></label>
             <label class="check"><input type="checkbox" id="opt-liftWrapper" checked>
               <span><span class="check-title">去掉多余的包装框</span><span class="check-desc">只有一个子框的外层框，把内容提到 base_ 下</span></span></label>
+            <label class="check"><input type="checkbox" id="opt-numberTabs">
+              <span><span class="check-title">TAB 一律用序号命名</span><span class="check-desc">cut_tab1选中、panel_1…；不勾选时按按钮文字命名，文字是占位字或重复才用序号</span></span></label>
           </details>
           <button class="btn btn-primary btn-block" id="btn-analyze" style="margin-top:8px">
             <span class="spinner"></span><svg class="icon btn-icon"><use href="#i-eye"/></svg>生成命名预览
@@ -445,11 +447,13 @@
     let plan = null;
     let root = null;
 
+    // 与主线程 panelName 一致：按序号命名时面板只写数字
+    const panelName = label => 'panel_' + label.replace(/^tab(\d+)$/i, '$1');
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     function options() {
       return {
         hotspots: $('opt-hotspots').checked, fillPanels: $('opt-fillPanels').checked, keepNamed: $('opt-keepNamed').checked,
-        liftWrapper: $('opt-liftWrapper').checked, removeHidden: $('opt-removeHidden').checked,
+        liftWrapper: $('opt-liftWrapper').checked, removeHidden: $('opt-removeHidden').checked, numberTabs: $('opt-numberTabs').checked,
         viewport: Number($('opt-viewport').value) || 726,
       };
     }
@@ -537,7 +541,7 @@
     function duplicateNames() {
       const names = [];
       plan.steps.filter(s => !s.skip && s.role !== 'base_').forEach(s => names.push(s.name));
-      if (plan.tab) plan.tab.items.forEach(it => names.push('cut_' + it.label + '选中', 'cut_' + it.label + '未选中', 'panel_' + it.label));
+      if (plan.tab) plan.tab.items.forEach(it => names.push('cut_' + it.label + '选中', 'cut_' + it.label + '未选中', panelName(it.label)));
       (plan.sliders || []).filter(s => !s.skip).forEach(s => names.push('LongSlider_' + s.label));
       const seen = new Map();
       names.forEach(n => { const k = n.toLowerCase(); seen.set(k, (seen.get(k) || 0) + 1); });
@@ -562,9 +566,9 @@
         chips.push(`TAB <b>${t.items.length}</b> 个`, `变体 <b>${esc(t.prop)}</b>：${esc(t.active)} / ${esc(t.inactive)}`);
         list.appendChild(group(`TAB（组件「${t.setName}」）· 按钮名同时用于 cut_ 和 panel_`));
         t.items.forEach((it, i) => {
-          // TAB 名称以 panel_ 形式编辑，生成 cut_xx选中 / cut_xx未选中 / panel_xx
-          const entry = { role: 'panel_', name: 'panel_' + it.label, focusId: it.id };
-          list.appendChild(itemRow(entry, () => { it.label = entry.name.replace(PREFIX_RE, ''); }, `第 ${i + 1} 个 · cut_…选中 / cut_…未选中`, true));
+          // TAB 名称以 cut_ 形式编辑，生成 cut_xx选中 / cut_xx未选中 / panel_xx
+          const entry = { role: 'cut_', name: 'cut_' + it.label, focusId: it.id };
+          list.appendChild(itemRow(entry, () => { it.label = entry.name.replace(PREFIX_RE, ''); }, `第 ${i + 1} 个 · …选中 / …未选中 / panel_`, true));
         });
       }
       const cuts = renames.filter(s => s.role === 'cut_');
@@ -637,9 +641,9 @@
         plan = null; $('preview-card').hidden = true;
         const l = msg.log;
         const extra = msg.removed ? `，删除隐藏图层 ${msg.removed} 个` : '';
-        status(msg.report.errors ? 'warn' : 'success',
+        status(msg.report.errors || (l.warnings || []).length ? 'warn' : 'success',
           `已改名 ${l.renamed} 个、新建热区 ${l.hotspots} 个${extra}。` +
-          (msg.report.errors ? `还有 ${msg.report.errors} 个规范错误，见下方。` : '规范检查通过，可撤销（Ctrl/⌘ + Z）。'));
+          (msg.report.errors ? `还有 ${msg.report.errors} 个规范错误，见下方。` : '规范检查通过，可撤销（Ctrl/⌘ + Z）。') + (l.warnings || []).map(w => '<br>' + esc(w)).join(''));
         renderReport(msg.report, '应用后自动检查');
       } else if (msg.type === 'report') {
         loading($('btn-validate'), false);
