@@ -254,6 +254,26 @@ class ExcelTitleTests(unittest.TestCase):
             with self.subTest(name=name, scene=scene):
                 self.assertEqual(get_material_type(name, title, scene), expected)
 
+    def test_jordan_chinese_links(self):
+        """带中文的网址编码后输出；file:/// 编码过的中文路径还原，补传时按真实文件名对上"""
+        from modules import mod_07_excel_jordan as jordan
+        from tools import scene_uploader
+        raw = 'https://img.test/JF1108-133-素材图 1.png?etag=1&v=2'
+        encoded = 'https://img.test/JF1108-133-%E7%B4%A0%E6%9D%90%E5%9B%BE%201.png?etag=1&v=2'
+        self.assertEqual(jordan._link(raw), encoded)
+        self.assertEqual(jordan._link(encoded), encoded)
+        self.assertEqual(jordan._link(raw), scene_uploader.encode_url(raw))  # 与小工具一致
+        sheet = pd.read_excel(io.BytesIO(_jordan_sheet(raw)), header=None)
+        sheet = sheet.replace('https://img.test/1.png', raw)
+        buf = io.BytesIO()
+        sheet.to_excel(buf, index=False, header=False)
+        result, exported = jordan.process_excel(io.BytesIO(buf.getvalue()))
+        self.assertEqual(result['产品图link'].tolist(), [encoded, encoded])  # 小卡产品图、大卡场景图
+        self.assertEqual(pd.read_excel(exported)['产品图link'].tolist(), [encoded, encoded])
+        result, _ = jordan.process_excel(io.BytesIO(_jordan_sheet('file:///C:/a/%E7%B4%A0%E6%9D%90%E5%9B%BE.png')))
+        self.assertEqual(jordan.pending_scenes(result), [('素材图.png', 'C:\\a\\素材图.png')])
+        self.assertEqual(jordan._link('file://docs/nike%E5%95%86%E5%93%81%E9%83%A8/b.jpg'), '\\\\docs\\nike商品部\\b.jpg')
+
     def test_jordan_scene_links(self):
         from modules import mod_07_excel_jordan as jordan
         self.assertTrue(jordan.is_local_path(r'\\docs\a\b.jpg'))

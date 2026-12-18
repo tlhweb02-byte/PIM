@@ -25,9 +25,10 @@ import ntpath
 import unicodedata
 import zipfile
 from pathlib import Path
+from urllib.parse import quote, unquote
 from openpyxl.styles import PatternFill
 
-MODULE_VERSION = "261216.5"
+MODULE_VERSION = "261218.1"
 CHINA_TIMEZONE = timezone(timedelta(hours=8))
 
 # 二次识别按具体品类优先排列；只凭明确品类词判断，不以材质/功能猜品类。
@@ -363,8 +364,15 @@ RED_SOURCES = (SCENE_MISSING, SCENE_LOCAL)
 
 
 def _link(text):
-    """Z 列链接：去掉「复制文件地址」带的引号"""
-    return _clean(text).strip().strip('"\'“”').strip()
+    """图片链接：去掉「复制文件地址」带的引号；带中文、空格的网址编码成 %XX，Figma 才能读（已编码的不重复编）；
+    file:/// 路径还原成真实的中文路径。和小工具 tools/scene_uploader.py 的 encode_url / local_file 一致"""
+    link = _clean(text).strip().strip('"\'“”').strip()
+    if re.match(r"^https?://", link, re.I):
+        return quote(link, safe="%/:?#[]@!$&'()*+,;=~|")
+    if link.lower().startswith("file:"):
+        path = unquote(re.sub(r"^file:/*", "", link, flags=re.I)).replace("/", "\\")
+        return path if re.match(r"^[A-Za-z]:", path) else "\\\\" + path
+    return link
 
 
 def is_local_path(link):
@@ -461,7 +469,7 @@ def process_excel(uploaded_file):
             "序号": _price(get(r, c_no)),
             "卡片": BIG_CARD if big else SMALL_CARD,
             "SKU": sku,
-            "产品图link": scene or get(r, c_img),
+            "产品图link": scene or _link(get(r, c_img)),
             "图片来源": source,
             "CN": title,
             "原中文名": name,
