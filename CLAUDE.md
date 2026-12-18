@@ -233,6 +233,7 @@
     - **一键安装运行环境**（2026-12-16 用户要求，走国内镜像）：`tools/scene_uploader_win/install_env.ps1`（**UTF-8 带 BOM**，Windows 自带的 PowerShell 5.1 不带 BOM 会读乱中文）+ `安装运行环境.bat`；`上传乔丹场景图.bat` 找不到能运行的 Python 3、或 `import PIL` 失败时自动调用它。没有 Python 时从 npmmirror 下载官方安装包（失败再用 python.org），**核对写死的 SHA-256 和 Authenticode 签名（Python Software Foundation）**后 `/quiet InstallAllUsers=0 PrependPath=1` 只装给当前用户、不要管理员；装前要用户输入 Y（`-Yes` 跳过，`-DownloadOnly` 只下载校验）。pip 写进用户配置 `global.index-url` 清华镜像（阿里云备用）再装 Pillow。脚本用 `$ErrorActionPreference = "Continue"` 靠退出码判断（Stop 会把 pip 写到 stderr 的提示当错误中断）。
       - 华为云镜像的 3.13.17 安装包和官方不一致（2026-12-16 实测大小、哈希都不同），所以没用；**升级 Python 版本时要同时改 `$PyVersion` 和 `$PySha256`**（从 python.org 官方文件算，再核对 npmmirror 的一致）。
       - 用户电脑上实测：镜像下载 + 校验通过、已有环境时只设 pip 镜像（原来没有镜像设置）、启动器能找到 Python。全新电脑（没有 Python）的安装还没实测过。
+    - **中文路径和网址**（2026-12-18 用户要求，工具 v1.1.0）：共享盘 / 本机路径带中文直接读，`file:///…%E7…` 先还原再读；`link`、`产品图link`、`图片url` 列里带中文或空格的**网址只编码**（`encode_url`，同浏览器 `new URL().href`，已编码的不重复编），不上传到 rako.im（原图已在线上，传了反而 7 天后失效）。
     - nginx：`location = /api/plugin/scene` 单独放宽到 `client_max_body_size 16m`（模板 `deploy/nginx-pim-api.conf`，线上 `/etc/nginx/snippets/pim-api.conf`，备份 `.bak-scenetool`），其余 /api/plugin/ 接口仍是 16k、pim-api 的 JSON 请求体仍是 4KB。
   - 注意：表格转稿插件目前只会切换**模板本身**的变体（「变体列」），不会切换卡片里嵌套的 `#科技卖点标签` 实例，这一项暂时要在 Figma 里手动换或改插件。
   - 页面、上传、访客体验（两个入口共用 1 次）、统计（都记「转化表格」）都在 `mod_07_excel.render_ui` 共用；两个入口各用一个上传框（`excel-upload-<入口>`），切换时不会拿旧文件按另一套规则转。

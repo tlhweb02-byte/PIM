@@ -93,6 +93,37 @@ class UploaderTests(unittest.TestCase):
     self.assertEqual(su.local_file("https://img.test/a.jpg"), "")
     self.assertEqual(su.local_file(""), "")
 
+  def test_chinese_paths_and_urls(self):
+    from urllib.parse import quote
+    folder = self.dir / "商品部 素材"
+    folder.mkdir()
+    img = folder / "JF1108-133-素材图.jpg"
+    img.write_bytes(self.scene.read_bytes())
+    raw = "https://img.test/prod/JF1108-133-素材图.png?etag=1&v=2"
+    done_url = "https://img.test/IR4675-010-%E7%B4%A0%E6%9D%90%E5%9B%BE.png?etag=1&v=2"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["SKU", "CN", "link", "产品图link", "图片url"])
+    ws.append(["TS1", "甲", str(img), raw, done_url])
+    ws.append(["TS2", "乙", raw, done_url, "#N/A"])
+    ws.append(["TS3", "丙", None, None, raw])
+    src = self.dir / "中文.xlsx"
+    wb.save(src)
+    calls = []
+    hosted = "https://rako.im/api/plugin/scene/" + "a" * 32 + ".jpg"
+    out, done, failed = su.process(src, lambda p: calls.append(p) or hosted, log=lambda *a: None)
+    ws = openpyxl.load_workbook(out).active
+    encoded = "https://img.test/prod/JF1108-133-%E7%B4%A0%E6%9D%90%E5%9B%BE.png?etag=1&v=2"
+    self.assertEqual((calls, done, failed), ([str(img)], 1, []))  # 网址只编码，不上传
+    self.assertEqual([c.value for c in ws[2]][2:], [hosted, encoded, done_url])  # 编码过的不重复编
+    self.assertEqual([c.value for c in ws[3]][2:], [encoded, done_url, "#N/A"])
+    self.assertEqual(ws["E4"].value, encoded)
+    # file:/// 里编码过的中文还原成真实文件名；普通路径里的 % 不动
+    self.assertEqual(su.local_file("file:///C:/a/" + quote("素材图.png")), "C:/a/素材图.png")
+    self.assertEqual(su.local_file("file://///docs/" + quote("nike商品部") + "/b.jpg"), "\\\\docs/nike商品部/b.jpg")
+    self.assertEqual(su.local_file("C:\\a\\100%25.jpg"), "C:\\a\\100%25.jpg")
+    self.assertEqual(su.encode_url("C:\\a\\素材图.jpg"), "")
+
   def test_no_header(self):
     wb = openpyxl.Workbook()
     wb.active.append(["模块", "名称"])

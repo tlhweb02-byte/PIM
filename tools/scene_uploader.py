@@ -4,6 +4,8 @@
 把表格拖到「上传乔丹场景图.bat」上（或双击后选择表格），本工具会：
 1. 用 rako.im 账号登录（第一次要输账号密码，之后 30 天免登录；只在本机存登录令牌，不存密码）；
 2. 读第一个工作表，从共享盘取出 Z 列的每张图，上传到 rako.im（暂存 7 天后自动删除）；
+   路径里有中文、或写成 file:///…%E7%B4%A0… 都可以，传上去的文件名是纯英文数字；
+   link / 产品图link / 图片url 列里带中文的网址只做编码（素材图 → %E7%B4%A0…），图已经在线上，不重复上传；
 3. 另存一份「原名-场景图已上传.xlsx」：Z 列换成图片网址，只留第一个工作表，去掉外部链接，
    公式换成当前值（WPS 单元格图片的 DISPIMG 公式保留），图片压缩，一般在 10MB 以内，可直接传到网站；
 4. 打开 https://rako.im/excel?brand=jordan，把新表格传上去转换即可。
@@ -21,12 +23,13 @@ import posixpath
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SITE = "https://rako.im"
 API = SITE + "/api/plugin"
 CONVERT_URL = SITE + "/excel?brand=jordan"
@@ -34,6 +37,7 @@ TOKEN_FILE = Path(os.environ.get("APPDATA") or Path.home()) / "rako" / "scene_up
 UPLOAD_LIMIT = 10 * 1024 * 1024  # 网站上传框的上限
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp")
 LINK_HEADER = "link"
+URL_HEADERS = (LINK_HEADER, "产品图link", "图片url")  # 这几列里带中文的网址要编码，Figma 才能读
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
 
@@ -144,11 +148,19 @@ def local_file(link):
   """共享盘、本机盘符、file:// 路径 → 本机能打开的路径；网址等返回空"""
   link = clean_link(link)
   if link.lower().startswith("file:"):
-    link = re.sub(r"^file:/*", "", link, flags=re.I)
+    link = urllib.parse.unquote(re.sub(r"^file:/*", "", link, flags=re.I))  # %E7%B4%A0 还原成中文文件名
     link = ("\\\\" + link) if not re.match(r"^[A-Za-z]:", link) else link
   if link.startswith(("\\\\", "//")) or re.match(r"^[A-Za-z]:[\\/]", link) or os.path.isabs(link):
     return link
   return ""
+
+
+def encode_url(link):
+  """网址里的中文、空格转成 %XX（等同浏览器 new URL().href），已经编码过的不重复编；不是网址返回空"""
+  link = clean_link(link)
+  if not re.match(r"^https?://", link, re.I):
+    return ""
+  return urllib.parse.quote(link, safe="%/:?#[]@!$&'()*+,;=~|")
 
 
 def _rels(xml):
@@ -180,8 +192,8 @@ def first_sheet(parts):
   return wb_path, html.unescape(name), rid, _resolve(wb_path, target), [html.unescape(n) for n, _ in sheets[1:]]
 
 
-def find_scene_cells(sheet_xml, ss):
-  """[(格子, 行号, SKU, 路径原文)]：表头行（同一行有 SKU 和 CN）下面、link 列里的路径"""
+def read_table(sheet_xml, ss):
+  """(表头行号, {表头: 列}, {行号: {列: 文字}})：表头行是同一行有 SKU 和 CN 的那行"""
   rows = {}
   for col, row, attrs, inner in CELL_RE.findall(sheet_xml):
     rows.setdefault(int(row), {})[col] = cell_text(attrs, inner, ss)
@@ -193,10 +205,16 @@ def find_scene_cells(sheet_xml, ss):
     if "SKU" in head and "CN" in head:
       if LINK_HEADER not in head:
         raise SystemExit("表头里没有「link」列（Z 列），不知道场景图在哪一列。")
-      link_col, sku_col = head[LINK_HEADER], head["SKU"]
-      return [(f"{link_col}{n}", n, rows[n].get(sku_col, ""), rows[n][link_col])
-              for n in sorted(rows) if n > r and rows[n].get(link_col, "").strip()]
+      return r, head, rows
   raise SystemExit("没找到乔丹运营表的表头：第一个工作表里要有一行同时有「SKU」和「CN」。")
+
+
+def column_cells(table, header):
+  """[(格子, 行号, SKU, 原文)]：表头下面某一列里有内容的格子；没有这一列返回空"""
+  r, head, rows = table
+  col = head.get(header)
+  return [(f"{col}{n}", n, rows[n].get(head["SKU"], ""), rows[n][col])
+          for n in sorted(rows) if col and n > r and rows[n].get(col, "").strip()]
 
 
 # ---------------------------------------------------------------- 写新表格
@@ -378,9 +396,18 @@ def process(xlsx_path, uploader, out_path=None, compress=True, log=print):
   ss = shared_strings(parts)
   _, sheet_name, _, sheet_path, others = first_sheet(parts)
   log(f"工作表：{sheet_name}" + (f"（另外 {len(others)} 个工作表不带：{'、'.join(others)}）" if others else ""))
-  cells = find_scene_cells(parts[sheet_path].decode("utf-8"), ss)
+  table = read_table(parts[sheet_path].decode("utf-8"), ss)
   replacements, done, failed, cache = {}, 0, [], {}
-  for ref, row, sku, raw in cells:
+  for header in URL_HEADERS:
+    changed = 0
+    for ref, _, _, raw in column_cells(table, header):
+      url = encode_url(raw)
+      if url and url != raw:
+        replacements[ref] = url
+        changed += 1
+    if changed:
+      log(f"  ✓ 「{header}」列 {changed} 个网址带中文或空格，已编码成 Figma 能读的写法")
+  for ref, row, sku, raw in column_cells(table, LINK_HEADER):
     path = local_file(raw)
     if not path:
       continue  # 已经是网址了
