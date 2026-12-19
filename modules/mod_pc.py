@@ -208,25 +208,50 @@ def ha_refresh():
     _ha_poller()["wake"].set()
 
 
-def wake_via_nas(nas, client_factory=None):
-    """SSH 登录 NAS 执行唤醒命令，返回 (是否成功, 说明)。不会抛异常。"""
+# NAS 在家里，经 Tailscale 跨境访问，晚高峰丢包可达六成，且会整段断开约 30 秒。
+# 唤醒命令还没发出时连接失败可放心重试；命令发出后出错则不重试（可能已执行）。
+NAS_ATTEMPTS = 5        # 最多尝试次数（含第一次），全部连不上时约 1 分钟
+NAS_RETRY_DELAY = 2     # 重试前等待秒数
+
+
+def _nas_retryable(e):
+    """密码错误等认证失败不重试（免得 NAS 封 IP）；认证阶段超时属于网络问题，可重试。"""
+    if paramiko is not None and isinstance(e, paramiko.AuthenticationException):
+        return "timeout" in str(e).lower()
+    return True
+
+
+def wake_via_nas(nas, client_factory=None, sleep=time.sleep):
+    """SSH 登录 NAS 执行唤醒命令，连不上时自动重试，返回 (是否成功, 说明)。不会抛异常。"""
     if client_factory is None:
         if paramiko is None:
             return False, "服务器未安装 paramiko"
         client_factory = paramiko.SSHClient
-    client = client_factory()
+    for attempt in range(1, NAS_ATTEMPTS + 1):
+        client = client_factory()
+        try:
+            if paramiko is not None:
+                client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            client.connect(nas["host"], port=nas["port"], username=nas["user"], password=nas["password"],
+                           timeout=10, banner_timeout=15, auth_timeout=15,
+                           look_for_keys=False, allow_agent=False)
+            break
+        except Exception as e:  # 网络、认证、超时等
+            client.close()
+            name = e.__class__.__name__
+            if not _nas_retryable(e):
+                return False, f"连接 NAS 失败：{name}"
+            if attempt == NAS_ATTEMPTS:
+                return False, f"连接 NAS 失败：{name}（已重试 {NAS_ATTEMPTS - 1} 次）"
+            print(f"[设备开关] NAS 第 {attempt} 次连接失败（{name}），稍后重试", flush=True)
+            sleep(NAS_RETRY_DELAY)
     try:
-        if paramiko is not None:
-            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        client.connect(nas["host"], port=nas["port"], username=nas["user"], password=nas["password"],
-                       timeout=10, banner_timeout=10, auth_timeout=10,
-                       look_for_keys=False, allow_agent=False)
         _, stdout, stderr = client.exec_command(nas["command"], timeout=20)
         out = stdout.read().decode("utf-8", "replace").strip()
         err = stderr.read().decode("utf-8", "replace").strip()
         code = stdout.channel.recv_exit_status()
-    except Exception as e:  # 网络、认证、超时等
-        return False, f"连接 NAS 失败：{e.__class__.__name__}"
+    except Exception as e:
+        return False, f"唤醒命令未收到回应（{e.__class__.__name__}），可能已送达，请稍后确认电脑状态"
     finally:
         client.close()
     lines = (out or err).splitlines()

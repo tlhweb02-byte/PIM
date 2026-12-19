@@ -134,10 +134,38 @@ class NasTests(unittest.TestCase):
     def test_wake_failures(self):
         nas = {**NAS, "port": 22}
         self.assertEqual(mod_pc.wake_via_nas(nas, client_factory=lambda: _FakeSSH(b"", code=2)), (False, "退出码 2"))
-        c = _FakeSSH(fail=TimeoutError())
-        ok, msg = mod_pc.wake_via_nas(nas, client_factory=lambda: c)
+        c, n, sleep = _FakeSSH(fail=TimeoutError()), [], mock.Mock()
+        ok, msg = mod_pc.wake_via_nas(nas, client_factory=lambda: n.append(1) or c, sleep=sleep)
         self.assertFalse(ok)
         self.assertIn("TimeoutError", msg)
+        self.assertEqual(len(n), mod_pc.NAS_ATTEMPTS)
+        self.assertTrue(c.closed)
+
+    def test_wake_retries_connect(self):
+        bad, good, sleep = _FakeSSH(fail=TimeoutError()), _FakeSSH(b"sent\n"), mock.Mock()
+        factory = mock.Mock(side_effect=[bad, bad, good])
+        self.assertEqual(mod_pc.wake_via_nas({**NAS, "port": 22}, client_factory=factory, sleep=sleep), (True, "sent"))
+        self.assertEqual(sleep.call_count, 2)
+        self.assertTrue(bad.closed and good.closed)
+
+    def test_wake_auth_errors(self):
+        """密码错误只试一次；认证阶段超时会重试。"""
+        err = mod_pc.paramiko.AuthenticationException
+        factory = mock.Mock(return_value=_FakeSSH(fail=err("Authentication failed.")))
+        self.assertFalse(mod_pc.wake_via_nas({**NAS, "port": 22}, client_factory=factory, sleep=mock.Mock())[0])
+        self.assertEqual(factory.call_count, 1)
+        factory = mock.Mock(side_effect=[_FakeSSH(fail=err("Authentication timeout.")), _FakeSSH()])
+        self.assertTrue(mod_pc.wake_via_nas({**NAS, "port": 22}, client_factory=factory, sleep=mock.Mock())[0])
+
+    def test_wake_not_resent_after_command(self):
+        """命令发出后出错不重发，提示可能已送达。"""
+        c = _FakeSSH()
+        c.exec_command = mock.Mock(side_effect=TimeoutError())
+        factory = mock.Mock(return_value=c)
+        ok, msg = mod_pc.wake_via_nas({**NAS, "port": 22}, client_factory=factory, sleep=mock.Mock())
+        self.assertFalse(ok)
+        self.assertIn("可能已送达", msg)
+        self.assertEqual(factory.call_count, 1)
         self.assertTrue(c.closed)
 
 
