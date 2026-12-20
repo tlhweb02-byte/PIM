@@ -44,6 +44,13 @@ class TestZg2(unittest.TestCase):
             m = re.search(rf'<source media="\(max-width:820px\)" srcset="zg2/img/{n}\.webp\?v=\w+" width="(\d+)"', self.html)
             self.assertGreaterEqual(int(m[1]), 1170)
 
+    def test_封面封底静止(self):  # 用户要求，2026-12-20
+        for i in ("cover", "end"):
+            sec = re.search(rf'<section class="sl [^"]*" id="{i}".*?</section>', self.html, re.S)[0]
+            self.assertNotIn("data-pin", sec)
+            self.assertNotRegex(sec, r'class="[^"]*\b(rv|up)\b')
+        self.assertNotRegex(self.css + self.js, r"\.m-(a|b|bg|y|h|l1|l2)\b|go-mark")
+
     def test_没有外部脚本和临时地址(self):
         text = self.html + self.css + self.js
         self.assertNotIn("figma.com", text)  # Figma 临时素材地址 7 天后失效

@@ -4,7 +4,7 @@
   const d = document, root = d.documentElement;
   const rmq = matchMedia('(prefers-reduced-motion: reduce)');
   const secs = [...d.querySelectorAll('.sl')].map(el => ({ el, last: {}, lazy: [...el.querySelectorAll('img[loading=lazy]')] }));
-  const reveal = new Set(d.querySelectorAll('.rv,.up,.go,.face,.tag,.jobs,.mark'));
+  const reveal = new Set(d.querySelectorAll('.rv,.up,.go,.face,.tag,.jobs'));
   const bar = d.querySelector('.bar i'), toc = d.querySelector('.toc'), veil = d.querySelector('.veil');
   const clamp = v => (v < 0 ? 0 : v > 1 ? 1 : v);
   let vh = 0, rm = false, narrow = false, queued = false, started = false, total = 1, lastY = -1;
@@ -57,7 +57,7 @@
       if (r.top < vh * .88 + (el.matches('.up') ? 60 : 0) || full.has(el.closest('.sl'))) {
         reveal.delete(el);
         if (r.bottom < 0) el.style.transition = 'none';      // 已经滚过去的直接显示
-        el.classList.add(el.matches('.mark') ? 'go-mark' : 'on');
+        el.classList.add('on');
         if (el.matches('.num')) count(el);
         else el.querySelectorAll('.num').forEach(count);
       }

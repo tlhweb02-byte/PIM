@@ -31,7 +31,7 @@ def sec(kind, sid, title, body, pin=0, style=''):
     a = f' data-pin style="--pin:{pin}svh;{style}"' if pin else (f' style="{style}"' if style else '')
     return f'<section class="sl k-{kind}" id="{sid}" data-t="{title}" aria-label="{title}"{a}><div class="pin">{body}</div></section>'
 
-# ---------- 封面 / 结尾 ----------
+# ---------- 封面 / 结尾：完全静止，没有动效（用户要求） ----------
 cover = open('mark_cover.svg', encoding='utf-8').read()
 raw = open('mark_end_raw.svg', encoding='utf-8').read()
 t = etree.fromstring('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="mark" viewBox="0 0 1476 424" role="img" aria-label="Thank You">' + raw + '</svg>')
@@ -43,7 +43,7 @@ for el, c in zip(g, ['m-bg', 'm-a', 'm-l1', 'm-y', 'm-b', 'm-h', 'm-l2']):
 for c in ('m-l1', 'm-l2'):
     [p.set('pathLength', '1') for e in g if e.get('class') == c for p in e]
 end = etree.tostring(t, encoding='unicode')
-S = [sec('cover', 'cover', '封面', f'<h1 class="stage">{cover}<span class="by rv" style="--d:1100ms">电商设计 - 张歌</span></h1>', 60)]
+S = [sec('cover', 'cover', '封面', f'<h1 class="stage">{cover}<span class="by">电商设计 - 张歌</span></h1>')]
 
 # ---------- 介绍 ----------
 o = lambda s: f'<em>{s}</em>'
@@ -147,7 +147,7 @@ def kv(sid, items, bg):
     return sec('kv', sid, 'UGG IP 活动 KV · ' + items[0][1].split('×')[1].strip() + ' 等', f'''<div class="stage">{head('IP 活动 KV 制作', 'Activity KV Production')}<div class="kvs">{''.join(f'<div class="kvc" style="--i:{i}"><div>{img(n, a + " 联名主视觉")}</div></div>' for i, (n, a) in enumerate(items))}</div></div>''', 0, f'background:{bg}')
 S += [kv('kv-1', [('kv-apple', 'UGG × Apple Watch'), ('kv-tempo', 'UGG × Tempo'), ('kv-lego', 'UGG × LEGO')], '#f8f8f8'),
       kv('kv-2', [('kv-starbucks', 'UGG × 星巴克'), ('kv-versace', 'UGG × VERSACE'), ('kv-bose', 'UGG × BOSE')], '#fcfcfc')]
-S.append(sec('end', 'end', '结尾', f'<div class="stage">{end}<div class="qr up" style="--d:900ms">{img("qr", "张歌的微信二维码")}</div></div>'))
+S.append(sec('end', 'end', '结尾', f'<div class="stage">{end}<div class="qr">{img("qr", "张歌的微信二维码")}</div></div>'))
 
 sections = '\n'.join(S)
 toc = ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in re.findall(r'id="([\w-]+)" data-t="([^"]+)"', sections))

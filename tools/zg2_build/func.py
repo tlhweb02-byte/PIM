@@ -1,12 +1,20 @@
 """交互核对：目录打开 / 跳转 / Esc、滚动联动、一屏停稳后没有隐藏内容。"""
 import asyncio, sys
 from playwright.async_api import async_playwright
+STILL = """async () => { await document.fonts.ready; const bad = [];
+  for (const id of ['cover', 'end']) { const s = document.getElementById(id), box = s.querySelector('.stage'), els = [...box.querySelectorAll('.mark, .mark g, .mark path, .by, .qr')].filter(e => !e.closest('defs, mask')), pos = [];
+    const t = s.getBoundingClientRect().top + scrollY;
+    for (const f of [-.5, -.2, 0, .3, .6]) { scrollTo(0, t + innerHeight * f); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const b = box.getBoundingClientRect(); pos.push(els.map(e => { const a = e.getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.width].map(v => v.toFixed(1)).join() + getComputedStyle(e).opacity; }).join('|')); }
+    if (els.length < 10) bad.push(id + ' 没查到元素'); if (new Set(pos).size > 1) bad.push(id + ' 有元素在动'); if (els.some(e => getComputedStyle(e).opacity !== '1')) bad.push(id + ' 有隐藏元素');
+    if (s.getAnimations({ subtree: true }).length) bad.push(id + ' 还有动画'); if (s.hasAttribute('data-pin')) bad.push(id + ' 还钉住'); }
+  scrollTo(0, 0); return bad; }"""
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/chromium')
         for name, kw in {'桌面': dict(viewport=dict(width=1440, height=780)), '手机': dict(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True)}.items():
             pg = await b.new_page(**kw); await pg.goto(sys.argv[1])
-            await pg.wait_for_selector('.by.on'); print(name, '封面署名出现 ✓')
+            r = await pg.evaluate(STILL); assert r == [], r; print(name, '封面、封底完全静止 ✓')
             top = await pg.evaluate('document.querySelector("#ua-618").getBoundingClientRect().top+scrollY')
             await pg.evaluate('y=>scrollTo(0,y)', top)
             await pg.click('#ua-618 .burger'); assert await pg.evaluate('document.querySelector(".toc").open')

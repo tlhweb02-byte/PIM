@@ -29,22 +29,9 @@ img,svg{display:block;max-width:none}em{color:var(--or)}
 .js .up{opacity:0;translate:0 0.9rem;transition:opacity .8s var(--ease) var(--d,0ms),translate 1.2s var(--ease) var(--d,0ms)}
 .js .rv.on,.js .up.on{opacity:1;translate:0;filter:none}
 
-/* ---------- 封面 / 结尾字标：底字从两侧推入，上下两行沿斜线方向滑进，斜线画出；滚走时沿斜线错开 ---------- */
+/* ---------- 封面 / 结尾字标：完全静止，不加入场和滚动动效（用户要求） ---------- */
 .mark{position:absolute;left:3.95rem;top:3.29rem;width:11.35rem;height:4.24rem;overflow:visible}
 .k-end .mark{left:2.27rem;top:2.17rem;width:14.76rem}
-.mark g[class],.mark path[class]{transform-box:view-box}
-.m-bg{transform:translateX(calc((var(--p) + var(--x)) * 160px))}
-.m-a{transform:translate(calc((var(--p) + var(--x)) * 150px),calc((var(--p) + var(--x)) * -150px))}
-.m-b{transform:translate(calc((var(--p) + var(--x)) * -150px),calc((var(--p) + var(--x)) * 150px))}
-.js .m-bg{opacity:0;translate:-120px 0;transition:opacity 1.4s var(--ease),translate 2.2s var(--ease)}
-.js .m-a{opacity:0;translate:130px -130px;transition:opacity .7s ease .25s,translate 1.5s var(--ease) .25s}
-.js .m-b{opacity:0;translate:-130px 130px;transition:opacity .7s ease .4s,translate 1.5s var(--ease) .4s}
-.js .m-y{opacity:0;translate:-60px 0;transition:opacity .8s ease .95s,translate 1.2s var(--ease) .95s}
-.js .m-h{opacity:0;translate:60px 0;transition:opacity .8s ease 1.05s,translate 1.2s var(--ease) 1.05s}
-.js :is(path.m-l1,path.m-l2,.m-l1 path,.m-l2 path){stroke-dasharray:1.01;stroke-dashoffset:1.01;transition:stroke-dashoffset 1.3s cubic-bezier(.65,0,.2,1) .55s}
-.js :is(path.m-l2,.m-l2 path){stroke-dashoffset:-1.01}
-.js .go-mark :is(.m-bg,.m-a,.m-b,.m-y,.m-h){opacity:1;translate:0}
-.js .go-mark :is(path.m-l1,path.m-l2,.m-l1 path,.m-l2 path){stroke-dashoffset:0}
 .by{position:absolute;right:0.6rem;top:10rem;font-size:0.3rem;line-height:0.45rem;white-space:nowrap}
 .qr{position:absolute;left:8.87rem;top:7.46rem;width:1.58rem}.qr img{width:100%;height:auto}
 
@@ -213,9 +200,9 @@ img,svg{display:block;max-width:none}em{color:var(--or)}
 
 /* 系统开了“减少动态效果”：不位移、不揭开、不钉住，只做 150ms 淡入；长图改成框内自己滑动看 */
 .rm .rv,.rm .up{translate:none!important;filter:none!important;transition:opacity .15s!important}
-.rm :is(.face,.face img,.tag,.mark *,.flow li>*,.flow li,.media img,.mods span,.bars span,.row>em,.jobs){translate:none!important;scale:none!important;clip-path:none!important;transition:none!important;animation:none!important;opacity:1!important;stroke-dashoffset:0!important}
+.rm :is(.face,.face img,.tag,.flow li>*,.flow li,.media img,.mods span,.bars span,.row>em,.jobs){translate:none!important;scale:none!important;clip-path:none!important;transition:none!important;animation:none!important;opacity:1!important}
 .rm :is(.flow li,.jobs)::before,.rm .flow li::after{translate:none!important;scale:none!important;transition:none!important;opacity:1!important}
 .rm .sl[data-pin]{height:auto}.rm .sl[data-pin]>.pin{position:relative}
-.rm :is(.m-bg,.m-a,.m-b,.hero img,.k-brand .stage,.ph,.col,.kvc,.kvc div,.k-versus figure,.scr){transform:none!important}
+.rm :is(.hero img,.k-brand .stage,.ph,.col,.kvc,.kvc div,.k-versus figure,.scr){transform:none!important}
 .rm .k-versus .win{overflow-y:auto}.rm .toc[open],.rm .veil{animation:none;transition:none}
 @media print{.js *{opacity:1!important;translate:none!important;clip-path:none!important;filter:none!important}.sl[data-pin]{height:auto}.sl[data-pin]>.pin{position:relative}.bar,.burger{display:none}}
