@@ -1,0 +1,3 @@
+本目录字体均为 SIL Open Font License 1.1 授权的开源字体子集（只含本页用字）：
+Noto Sans SC（即设计稿的思源黑体）、Noto Serif SC（Google / Adobe）、Montserrat（Julieta Ulanovsky，代替设计稿里的商业字体 Gotham）。
+许可证全文：https://openfontlicense.org/open-font-license-official-text/
