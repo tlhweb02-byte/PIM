@@ -14,7 +14,7 @@ class TestZg2(unittest.TestCase):
         self.js = (ZG / "zg2.js").read_text(encoding="utf-8")
 
     def test_资源都存在且版本号对得上(self):
-        refs = set(re.findall(r'(?:src|href)="zg2/([\w./-]+?)\?v=(\w+)"', self.html))
+        refs = set(re.findall(r'(?:src|srcset|href)="zg2/([\w./-]+?)\?v=(\w+)"', self.html))
         refs |= {("font/" + f, v) for f, v in re.findall(r"url\(font/([\w.-]+?)\?v=(\w+)\)", self.css)}
         self.assertGreater(len(refs), 80)
         for name, ver in sorted(refs):  # 浏览器缓存 7 天，改了文件没换版本号会看到旧的
@@ -38,6 +38,11 @@ class TestZg2(unittest.TestCase):
             self.assertNotIn("data-pin", h)
             self.assertLessEqual(len(re.findall(r"<img", h.split('class="scr"')[1].split('class="fr"')[0])) - 1, 2)  # 只带盖住一屏的切片
         self.assertRegex(self.css, r"\.ph \.win \.scr\{transform:none")
+
+    def test_手机封面大图单独出图(self):  # 用桌面横图按高度铺满会放大 2.3 倍发糊（用户反馈，2026-12-20）
+        for n in ("hero-ua-m", "hero-ugg-m"):
+            m = re.search(rf'<source media="\(max-width:820px\)" srcset="zg2/img/{n}\.webp\?v=\w+" width="(\d+)"', self.html)
+            self.assertGreaterEqual(int(m[1]), 1170)
 
     def test_没有外部脚本和临时地址(self):
         text = self.html + self.css + self.js

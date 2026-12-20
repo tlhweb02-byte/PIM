@@ -1,7 +1,7 @@
 """/zg2 素材处理：dl/（Figma 原图）→ site/img/*.webp + build.json（长图高度等），并把封面 / 结尾字标拼成内联 SVG。"""
 import json, os, re
 from concurrent.futures import ProcessPoolExecutor
-from PIL import Image
+from PIL import Image, ImageFilter
 Image.MAX_IMAGE_PIXELS = None
 OUT = 'site/img'
 
@@ -63,7 +63,24 @@ def hero(a):
     c = [int(c[i:i + 2], 16) for i in (0, 2, 4)]
     m = op(mask).getchannel('A').resize(msize, Image.LANCZOS).crop((284, 130, 284 + 1922, 130 + 1082)).point(lambda v: int(v * o))
     mul = Image.merge('RGB', [ch.point(lambda v, k=k: v * k // 255) for ch, k in zip(im.split(), c)])
-    return save(Image.composite(mul, im, m), name, 84) + (c, o)
+    return save(Image.composite(mul, im, m), name, 90) + (c, o)
+
+# ---------- 手机版首屏大图：原图 1:1 取 1170 宽（390 宽的 3 倍屏刚好不放大），上下延伸 ----------
+# (名, 原图, 取景左边, 上延伸, 下延伸, 上取色块, 下取色块)：取色块选没有人和鞋的天空 / 草地 / 毯子，拉开再模糊；
+# 不要用镜像，会映出倒着的脚和手指。取景避开 UA 原图右下角的水印（x ≥ 2160）
+HERO_M = [('hero-ua-m', 'd2bd9f40bde81ae0', 990, 700, 1000, (990, 10, 2160, 110), (250, 1060, 1040, 1240)),
+          ('hero-ugg-m', '2936225b05f3b0e5', 885, 600, 700, (885, 40, 2055, 120), (885, 1500, 2055, 1740))]
+def hero_m(a):
+    name, src, x, up, dn, top, bot = a
+    im = op(src).convert('RGB'); h = im.height; H = up + h + dn
+    ext = Image.new('RGB', (1170, H))
+    ext.paste(im.crop(top).resize((1170, up + 200), Image.BICUBIC), (0, 0))
+    ext.paste(im.crop(bot).resize((1170, H - up - 200), Image.BICUBIC), (0, up + 200))
+    ext = ext.filter(ImageFilter.GaussianBlur(60))
+    col = Image.new('L', (1, h), 255)                  # 照片上沿 130、下沿 170 像素淡入延伸部分，其余一点不动
+    for y in range(h): col.putpixel((0, y), min(255, y * 255 // 130, (h - 1 - y) * 255 // 170))
+    ext.paste(im.crop((x, 0, x + 1170, h)), (0, up), col.resize((1170, h)))
+    return save(ext, name, 88)
 
 # ---------- 小图：(名, 原图, 框宽高, 图宽高%, 左上%) 按设计稿取景，2 倍输出 ----------
 P = lambda b, w, h, l, t: (b[0] * w / 100, b[1] * h / 100, b[0] * l / 100, b[1] * t / 100)
@@ -133,9 +150,9 @@ if __name__ == '__main__':
         heroes = ex.map(hero, [
           ('hero-ua', 'd2bd9f40bde81ae0', (2385, 1247), (-99, -82), 'f86d00a98581f334', '8289831d07c39133', (2162, 1323)),
           ('hero-ugg', '2936225b05f3b0e5', (3122, 1759), (-132, -170), '7bdb56479f1fd17f', '6f717e8187f20c91', (2162, 1324))])
-        crops = ex.map(crop, CROPS); plains = ex.map(plain, PLAIN)
+        hm = ex.map(hero_m, HERO_M); crops = ex.map(crop, CROPS); plains = ex.map(plain, PLAIN)
         data = {'pages': dict(pages), 'img': {}}
-        for r in list(heroes) + list(crops) + list(plains): data['img'][r[0]] = r[1:3]; print(r)
+        for r in list(heroes) + list(hm) + list(crops) + list(plains): data['img'][r[0]] = r[1:3]; print(r)
     c, e = logos()
     open('mark_cover.svg', 'w').write(c); open('mark_end_raw.svg', 'w').write(e)
     json.dump(data, open('build.json', 'w'), indent=1)

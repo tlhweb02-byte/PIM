@@ -123,7 +123,7 @@ img,svg{display:block;max-width:none}em{color:var(--or)}
 .k-brand .stage{transform:translateY(calc(var(--p)*-40u));opacity:calc(1 - var(--x)*1.4)}
 .bd{position:absolute;left:148u;top:calc(var(--top)*1u);white-space:nowrap}
 .lg img{width:auto;height:84u}#ugg .lg img{height:66u}
-.bd h2{margin-top:68u;font-size:64u;line-height:95u}#ugg .bd h2{margin-top:69u}
+.bd h2 span{display:inline-block;white-space:nowrap}.bd h2{margin-top:68u;font-size:64u;line-height:95u}#ugg .bd h2{margin-top:69u}
 .sub{display:flex;margin-top:10u;font-size:30u;font-weight:500;line-height:45u}.sub span+span{margin-left:20u;padding-left:20u;background:linear-gradient(#fff,#fff) 0 40%/2px 29u no-repeat}
 .kpi{display:grid;grid-template-columns:143u 122u 185u 1fr;width:640u;margin-top:60u;padding:13u 0 17u;border:solid rgba(255,255,255,.6);border-width:2px 0;font-size:20u}
 .kpi dt{line-height:30u}.kpi dd{margin-top:4u;font-size:22u;font-weight:500;line-height:33u;font-variant-numeric:tabular-nums}
@@ -195,7 +195,9 @@ img,svg{display:block;max-width:none}em{color:var(--or)}
 .media figcaption{font-size:22u}.copy{padding-left:20u}.copy.dk b{font-size:34u}.copy p{font-size:25u}.copy.dk p{font-size:23u}.mods span{font-size:25u}
 .row{display:flex;flex-wrap:wrap;justify-content:space-between;height:auto;margin-bottom:34u;line-height:56u}.row>b{width:auto;font-size:29u}.bars{order:3;width:100%;line-height:72u}.new .bars{width:57%;margin-right:43%}.row>em{margin:0;font-size:29u}.bars span{font-size:22u;white-space:nowrap}.new .bars span{font-size:20u}
 .note{font-size:24u}.slogan{margin-top:48u;font-size:32u;line-height:52u}
-.hero img{object-position:80% 50%}.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,0) 45%,rgba(0,0,0,.45) 70%)}
+/* 主图按宽度铺满、不按高度放大（按高度铺会放大 2.3 倍发糊，用户反馈）。图里照片上沿在 --up、主体中线在 --mid（都按 1170 宽计），让主体中线落在屏高 47% 处；--min 保证矮屏上主体不碰标题 */
+.hero img{position:absolute;left:0;top:calc(max(47svh - var(--mid)*100vw/1170,var(--min)*1vw) - var(--up)*100vw/1170);height:auto;object-fit:fill;transform:none}#ua{--min:39;--up:700;--mid:700;--sh:4,32,52}#ugg{--min:15;--up:600;--mid:745;--sh:66,38,12}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(var(--sh),.62),rgba(var(--sh),.42) 24%,rgba(var(--sh),0) 42%,rgba(var(--sh),0) 52%,rgba(var(--sh),.72) 72%,rgba(var(--sh),.86))}
 .k-brand .stage{height:100svh}.bd{left:40u;right:40u;top:90u;bottom:calc(56u + env(safe-area-inset-bottom));display:flex;flex-direction:column;white-space:normal}
 .bd h2,#ugg .bd h2{margin-top:26u;font-size:48u;line-height:66u;text-wrap:balance}.sub{margin-top:0}.kpi{width:100%;margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:14u 0;padding:20u 0}.kpi,.kpi dt{font-size:25u}.kpi dt{line-height:36u}.kpi dd{font-size:32u;line-height:44u;margin:0}.fans{margin-top:24u}.fn{font-size:22u;margin-top:4u}
 .k-redo .stage{padding:90u 40u}.k-redo h2,.k-redo .lead,.two,.sp,.specs{position:static;width:auto}.k-redo .lead{margin-top:14u;line-height:44u}.two{grid-template-columns:1fr;gap:24u;margin-top:36u}.two article{height:auto;padding:28u 32u}.two ul{margin-top:12u;font-size:28u;line-height:52u}

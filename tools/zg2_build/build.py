@@ -104,11 +104,14 @@ S.append(sec('ai', 'ai', 'AI 辅助设计工作流', f'''<div class="wrap">
 <p class="note rv">示意 &nbsp;/&nbsp; 同类京东首页换品任务，按实际整体用时估算。各环节分段仅示意，不代表独立计时。</p>
 <p class="slogan rv">AI 提速，我来把关。产品、价格与品牌信息，逐项核对后再上线。</p></div>'''))
 
-# ---------- 品牌封面 ----------
+# ---------- 品牌封面：手机单独出图，1:1 不放大 ----------
+def src_m(n):
+    w, h = B['img'][n]
+    return f'<source media="(max-width:820px)" srcset="zg2/img/{n}.webp?v={H(f"{SITE}/img/{n}.webp")}" width="{w}" height="{h}">'
 def brand(sid, title, logo, hero, name, sub, nums, fans, dy):
     th = ''.join(f'<div class="rv" style="--d:{420 + i * 70}ms"><dt>{a}</dt><dd class="num">{b}</dd></div>' for i, (a, b) in enumerate(nums))
-    return sec('brand', sid, title, f'''<div class="hero">{img(hero, name + '主视觉')}</div><div class="stage"><div class="bd" style="--top:{dy}">
-<div class="lg rv">{img(logo, name.split('京东')[0].strip() + ' 标志')}</div><h2 class="rv" style="--d:120ms">{name}</h2><p class="sub rv" style="--d:200ms"><span>{sub[0]}</span><span>{sub[1]}</span></p>
+    return sec('brand', sid, title, f'''<div class="hero"><picture>{src_m(hero + '-m')}{img(hero, name + '主视觉')}</picture></div><div class="stage"><div class="bd" style="--top:{dy}">
+<div class="lg rv">{img(logo, name.split('京东')[0].strip() + ' 标志')}</div><h2 class="rv" style="--d:120ms">{name.replace('京东', '<span>京东')}</span></h2><p class="sub rv" style="--d:200ms"><span>{sub[0]}</span><span>{sub[1]}</span></p>
 <dl class="kpi">{th}</dl><p class="fans rv num" style="--d:760ms">全网粉丝数：{fans}</p><p class="fn rv" style="--d:820ms">*全网粉丝数指：天猫+京东平台店铺关注粉丝量</p></div></div>''', 50)
 S.append(brand('ua', 'Under Armour 京东自营旗舰店', 'ua-logo', 'hero-ua', 'Under Armour 京东自营旗舰店', ('页面改版', '活动首页'),
                [('全年 GMV', '2 亿 +'), ('全年 UV', '800 万 +'), ('618 大促 GMV', '4500 万 +'), ('双 11 狂欢 GMV', '3500 万 +')], '891.8 W+', 231))
