@@ -123,7 +123,7 @@ S.append(sec('redo', 'redo', '日销页面改版', f'''<div class="stage"><h2 cl
 S.append(sec('versus', 'versus', '改版前后对照', f'''<div class="stage"><figure class="l"><figcaption>改版前</figcaption><div class="win">{scr('ua-old', 718, 11545)}</div></figure>
 <figure class="r"><figcaption>改版后</figcaption><div class="win">{scr('ua-new', 720, 14308)}</div></figure></div>''', 620))
 
-# ---------- 店铺首页 ----------
+# ---------- 店铺首页：样机固定显示首屏（用户要求），只带盖住一屏的切片 ----------
 def home(sid, t, en, page, bg, w=373, x=0):
     cols = ''
     for i in range(1, 6):
@@ -131,8 +131,8 @@ def home(sid, t, en, page, bg, w=373, x=0):
         from PIL import Image
         cols += f'<div class="col" style="--i:{i - 1}">{img(f, pre=Image.open(f"{SITE}/img/{f}.webp").size)}</div>'
     ttl = html.unescape(re.sub('<[^>]+>', '', t)).replace(' ', '')
-    return sec('home', sid, ('UA ' if sid.startswith('ua') else 'UGG ') + ttl, f'''<div class="stage">{head(t, en)}<div class="ph"><div class="win" style="--xo:{x}">{scr(page, w)}</div>{img('frame', cls='fr')}</div>
-<div class="cols" tabindex="0" role="group" aria-label="{ttl}分段展示">{cols}</div></div>''', 170, f'background:{bg}')
+    return sec('home', sid, ('UA ' if sid.startswith('ua') else 'UGG ') + ttl, f'''<div class="stage">{head(t, en)}<div class="ph"><div class="win" style="--xo:{x}">{scr(page, w, 829)}</div>{img('frame', cls='fr')}</div>
+<div class="cols" tabindex="0" role="group" aria-label="{ttl}分段展示">{cols}</div></div>''', 0, f'background:{bg}')
 A, D = 'Activity Homepage Creation', 'Daily Sales Homepage Creation'
 S += [home('ua-618', '618 活动首页制作', A, 'ua-618', '#fcfcfc', 371), home('ua-ip', 'IP 活动首页制作', A, 'ua-ip', '#f8f8f8', 371), home('ua-day', '日销首页制作', D, 'ua-new', '#fcfcfc')]
 S.append(brand('ugg', 'UGG 京东官方旗舰店', 'ugg-logo', 'hero-ugg', 'UGG 京东官方旗舰店', ('首页', '活动 KV'),

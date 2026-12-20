@@ -1,10 +1,9 @@
 /* 张歌 · 电商设计作品集 2026（/zg2）的动效脚本，没有第三方库。
-   每屏写 --e（进入 0→1）、--p（钉住期间 0→1）、--x（离开 0→1），手机上的店铺首页另写 --m（手机外框穿过屏幕的进度），
-   样式用 calc 换算。位置只在布局变化时量一次，滚动时不读布局。 */
+   每屏写 --e（进入 0→1）、--p（钉住期间 0→1）、--x（离开 0→1），样式用 calc 换算。位置只在布局变化时量一次，滚动时不读布局。 */
 (() => {
   const d = document, root = d.documentElement;
   const rmq = matchMedia('(prefers-reduced-motion: reduce)');
-  const secs = [...d.querySelectorAll('.sl')].map(el => ({ el, last: {}, ph: el.querySelector('.ph'), lazy: [...el.querySelectorAll('img[loading=lazy]')] }));
+  const secs = [...d.querySelectorAll('.sl')].map(el => ({ el, last: {}, lazy: [...el.querySelectorAll('img[loading=lazy]')] }));
   const reveal = new Set(d.querySelectorAll('.rv,.up,.go,.face,.tag,.jobs,.mark'));
   const bar = d.querySelector('.bar i'), toc = d.querySelector('.toc'), veil = d.querySelector('.veil');
   const clamp = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -19,7 +18,6 @@
     for (const s of secs) {
       const r = s.el.getBoundingClientRect();
       s.t = r.top + y; s.h = r.height;
-      if (s.ph) { const q = s.ph.getBoundingClientRect(); s.pt = q.top + y; s.phh = q.height; }
     }
     total = root.scrollHeight - vh;
     lastY = -1; frame();
@@ -47,14 +45,13 @@
       put(s, '--e', clamp((y + vh - t) / Math.min(vh, h)));
       put(s, '--p', s.el.hasAttribute('data-pin') && span > 40 ? clamp((y - t) / span) : 0);
       put(s, '--x', clamp((y - t - span) / vh));
-      if (s.ph && narrow) put(s, '--m', clamp((y + vh - s.pt) / (vh + s.phh)));
     }
     if (started) sweep();
   }
   // 进场：元素顶边进入屏幕下方 12% 以内就播放；一屏放得下的版块停稳后整屏都播（否则贴着屏幕底边的内容一直不出现）。
   // 每次滚动都核对还没播的，快速拖动、跳转也不会漏
   function sweep() {
-    const full = new Set(secs.filter(s => (s.el.hasAttribute('data-pin') && !(narrow && s.ph) || s.h <= vh * 1.02) && s.t <= scrollY + vh * .3).map(s => s.el));
+    const full = new Set(secs.filter(s => (s.el.hasAttribute('data-pin') || s.h <= vh * 1.02) && s.t <= scrollY + vh * .3).map(s => s.el));
     for (const el of reveal) {
       const r = el.getBoundingClientRect();
       if (r.top < vh * .88 + (el.matches('.up') ? 60 : 0) || full.has(el.closest('.sl'))) {

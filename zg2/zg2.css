@@ -146,15 +146,14 @@ img,svg{display:block;max-width:none}em{color:var(--or)}
 .scr{width:calc(var(--sw)*var(--k)/100);will-change:transform;transform:translateY(calc(var(--q,0)*(var(--wh) - var(--sh))*var(--k)/100))}
 .scr img{width:100%;height:auto}.k-versus{--q:min(1,max(0,calc((var(--p) - .03)/.94)))}
 
-/* ---------- 店铺首页：手机升起，钉住时屏幕里的整页跟着滚；右侧五栏分层升起 ---------- */
+/* ---------- 店铺首页：手机升起，屏幕固定显示首屏（用户要求，不跟随滚动）；右侧五栏分层升起 ---------- */
 .hd{position:absolute;z-index:2;left:0.72rem;top:0.42rem;right:0.71rem;color:#000}.hd h2{font-size:0.32rem;line-height:0.47rem}.hd p{margin-top:0.02rem;font-size:0.2rem;line-height:0.3rem}
 .burger{position:absolute;right:-0.08rem;top:0.04rem;width:0.44rem;height:0.44rem;padding:0 0.08rem;background:none;border:0;cursor:pointer;color:#222}.burger::after{content:"";position:absolute;inset:-12px}
 .burger i{display:block;height:max(1px,0.025rem);margin-bottom:0.075rem;background:currentColor;transition:scale .4s var(--ease);transform-origin:right}.burger i:last-child{margin:0}.burger:hover i:nth-child(2){scale:.6 1}
 .k-ai .burger{right:-0.08rem;top:-0.06rem}
-.k-home{--q:min(1,max(0,calc((var(--p) - .06)/.86)))}
 .ph{--k:1em;position:absolute;left:1.125rem;top:1.65rem;width:3.99em;height:8.48em;font-size:1rem;transform:translateY(calc((1 - var(--e))*2.6em))}
-.ph .win{--wh:828;position:absolute;left:.13em;top:.09em;width:3.707em;height:8.263em;border-radius:.43em;overflow:hidden;background:#eee}
-.ph .win .scr{margin-left:calc(var(--xo,0)*.01em)}
+.ph .win{position:absolute;left:.13em;top:.09em;width:3.707em;height:8.263em;border-radius:.43em;overflow:hidden;background:#eee}
+.ph .win .scr{transform:none;will-change:auto;margin-left:calc(var(--xo,0)*.01em)}
 .ph .fr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .cols{position:absolute;left:6.265rem;top:1.7rem;display:flex;gap:0.4rem}
 .col{width:2.04rem;height:8.4rem;background:#eee;box-shadow:0 0 8px rgba(0,0,0,.2);overflow:hidden;transform:translateY(calc((1 - var(--e))*(2.2rem + var(--i)*1.3rem)))}
@@ -203,9 +202,8 @@ img,svg{display:block;max-width:none}em{color:var(--or)}
 .sp{margin-top:0.6rem}.specs{flex-wrap:wrap;gap:0.16rem;margin-top:0.24rem}.specs div{width:calc(50% - 0.08rem)}
 .k-versus .stage{height:100svh}.k-versus figure{top:0.24rem;width:3.47rem}.k-versus .l{left:0.2rem}.k-versus .r{left:3.83rem}.k-versus figcaption{font-size:0.26rem}
 .k-versus .win{height:calc(100svh - 1.3rem);margin-top:0.12rem}.k-versus .scr{--k:.4826rem;--wh:var(--mwh,1300)}
-.k-home[data-pin]{height:auto}.k-home[data-pin]>.pin{position:relative;height:auto}
 .hd{position:relative;left:0;right:0;top:0;margin:0 0.4rem;padding-top:0.8rem}.hd h2{font-size:0.4rem;line-height:0.58rem}.hd p{font-size:0.24rem;line-height:0.36rem}.hd .burger{top:0.78rem}
-.ph{position:relative;left:0;top:0;margin:0.44rem auto 0;font-size:1.32rem;transform:none}.k-home{--q:min(1,max(0,calc((var(--m,0) - .3)/.62)))}
+.ph{position:relative;left:0;top:0;margin:0.44rem auto 0;font-size:1.32rem;transform:none}
 .cols{position:static;margin:0.48rem 0 0;padding:0.1rem 0.4rem 0.9rem;gap:0.24rem;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0.4rem;scrollbar-width:none}.cols::-webkit-scrollbar{display:none}
 .col{flex:none;width:2.64rem;height:10.8rem;scroll-snap-align:start;transform:translateX(calc((1 - var(--e))*var(--i)*0.8rem))}
 .kvs{position:static;display:block;padding:0.44rem 0.4rem 0.6rem}.kvc{width:100%;height:10.22rem;margin-bottom:0.32rem;transform:none}.kvc div{transform:none}
@@ -217,5 +215,5 @@ img,svg{display:block;max-width:none}em{color:var(--or)}
 .rm :is(.flow li,.jobs)::before,.rm .flow li::after{translate:none!important;scale:none!important;transition:none!important;opacity:1!important}
 .rm .sl[data-pin]{height:auto}.rm .sl[data-pin]>.pin{position:relative}
 .rm :is(.m-bg,.m-a,.m-b,.hero img,.k-brand .stage,.ph,.col,.kvc,.kvc div,.k-versus figure,.scr){transform:none!important}
-.rm .win{overflow-y:auto}.rm .toc[open],.rm .veil{animation:none;transition:none}
+.rm .k-versus .win{overflow-y:auto}.rm .toc[open],.rm .veil{animation:none;transition:none}
 @media print{.js *{opacity:1!important;translate:none!important;clip-path:none!important;filter:none!important}.sl[data-pin]{height:auto}.sl[data-pin]>.pin{position:relative}.bar,.burger{display:none}}
