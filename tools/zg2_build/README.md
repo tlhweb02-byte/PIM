@@ -6,4 +6,5 @@
 2. `assets.py`：长图拼接切片、右侧分栏、首屏大图、小图取景 → `site/img/`，字标 SVG 拼装 → `mark_*.svg`，尺寸写 `build.json`。
 3. `build.py`：文案、版式数据 + `src/zg2.css`、`src/zg2.js` → `site/`（index.html、字体子集、`?v=` 内容哈希）。
 4. 把 `site/` 放到 `www/zg2`、`site/index.html` 放到 `www/index.html`，起静态服务后用 `shots.py <网址> <输出目录>` 截图、`func.py <网址>` 核对目录和滚动。
+   `ahead.py <网址>` 核对后两屏图片会提前加载。
 5. `site/` 内容同步到 `/opt/pim/zg2/`，跑 `test_zg2`。

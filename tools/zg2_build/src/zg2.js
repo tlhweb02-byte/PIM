@@ -4,7 +4,7 @@
 (() => {
   const d = document, root = d.documentElement;
   const rmq = matchMedia('(prefers-reduced-motion: reduce)');
-  const secs = [...d.querySelectorAll('.sl')].map(el => ({ el, last: {}, ph: el.querySelector('.ph'), lazy: [...el.querySelectorAll('.scr img')] }));
+  const secs = [...d.querySelectorAll('.sl')].map(el => ({ el, last: {}, ph: el.querySelector('.ph'), lazy: [...el.querySelectorAll('img[loading=lazy]')] }));
   const reveal = new Set(d.querySelectorAll('.rv,.up,.go,.face,.tag,.jobs,.mark'));
   const bar = d.querySelector('.bar i'), toc = d.querySelector('.toc'), veil = d.querySelector('.veil');
   const clamp = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -34,11 +34,14 @@
     if (y === lastY) return;
     lastY = y;
     bar.style.transform = `scaleX(${total > 0 ? clamp(y / total) : 0})`;
-    for (const s of secs) {
+    let cur = 0;
+    secs.forEach((s, i) => { if (s.t <= y + vh * .5) cur = i; });
+    for (const [i, s] of secs.entries()) {
       const { t, h } = s;
       const near = y + vh > t - vh * 1.5 && y < t + h + vh;
-      // 长图切片被窗口裁掉，浏览器的懒加载会等它露出来才下载，滚动时会闪白：快到这一屏时一次取完
-      if (near && s.lazy) { s.lazy.forEach(i => { i.loading = 'eager'; }); s.lazy = null; }
+      // 国内到香港线路慢，等滚到了再下载会看到空手机框：看当前屏时就把后两屏的图取好。
+      // 长图切片被窗口裁掉，浏览器自带的懒加载也会等它露出来才下载，所以整屏一起取
+      if ((near || (i >= cur && i <= cur + 2)) && s.lazy) { s.lazy.forEach(i => { i.loading = 'eager'; }); s.lazy = null; }
       if (rm) { put(s, '--e', 1); put(s, '--p', 0); put(s, '--x', 0); continue; }
       const span = Math.max(0, h - vh);
       put(s, '--e', clamp((y + vh - t) / Math.min(vh, h)));
