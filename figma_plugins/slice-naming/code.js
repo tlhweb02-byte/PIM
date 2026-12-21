@@ -672,12 +672,15 @@ function __rakoBuiltinApp(__html__) {
           log.mutated.push(tabFrame.id);
         }
         const header = wrapInPlace(list, "tab_header_");
-        list.name = "inactive_";
+        list.name = "\u539F\u7A3F\u9884\u89C8";
+        const inactiveList = list.clone();
         const activeList = list.clone();
         header.insertChild(0, activeList);
+        header.insertChild(1, inactiveList);
         activeList.name = "active_";
+        inactiveList.name = "inactive_";
         const missText = [];
-        const inactiveKids = visibleKids(list);
+        const inactiveKids = visibleKids(inactiveList);
         const activeKids = visibleKids(activeList);
         for (let i = 0; i < t.items.length; i++) {
           const label = sanitize(t.items[i].label) || "TAB" + (i + 1);
@@ -696,11 +699,12 @@ function __rakoBuiltinApp(__html__) {
           }
           if (!ok) missText.push(label);
         }
-        activeList.x = -(activeList.width + 40);
-        activeList.y = 0;
+        inactiveList.x = -(inactiveList.width + 40);
+        activeList.x = inactiveList.x - activeList.width - 40;
+        inactiveList.y = activeList.y = 0;
         header.clipsContent = !t.expand;
         if (missText.length) log.warnings.push(`${missText.join("\u3001")} \u7684\u9009\u4E2D / \u672A\u9009\u4E2D\u6587\u5B57\u6CA1\u80FD\u81EA\u52A8\u540C\u6B65\uFF0C\u8BF7\u6838\u5BF9\u6309\u94AE\u6587\u5B57\u3002`);
-        log.created.push(header.id, activeList.id);
+        log.created.push(header.id, activeList.id, inactiveList.id);
         log.mutated.push(list.id);
         const labels = t.items.map((it, i) => sanitize(it.label) || "tab" + (i + 1));
         let tc = null;
@@ -885,9 +889,11 @@ function __rakoBuiltinApp(__html__) {
               if (panels === 1 && a > 1) add("warn", ct, `TAB \u6309\u94AE ${a} \u4E2A\uFF0C\u8FD9\u4E2A\u753B\u677F\u53EA\u653E\u4E86\u5F53\u524D TAB \u7684 1 \u4E2A panel_\uFF08\u5176\u4ED6 TAB \u5728\u522B\u7684\u753B\u677F\u91CC\uFF09`);
               else if (panels !== a) add("error", ct, `TAB \u6309\u94AE ${a} \u4E2A\uFF0Cpanel_ ${panels} \u4E2A\uFF0C\u6570\u91CF\u5BF9\u4E0D\u4E0A`);
             }
-            const folded = h.clipsContent && act[0].x + act[0].width <= 0 && ina[0].x === 0;
-            if (!folded) checkClipped(act[0], "\u9009\u4E2D\u72B6\u6001 active_ ");
-            else checkClipped(ina[0], "\u672A\u9009\u4E2D\u72B6\u6001 inactive_ ");
+            const preview = visibleKids(h).find((c) => c.name === "\u539F\u7A3F\u9884\u89C8");
+            const folded = h.clipsContent && act[0].x + act[0].width <= 0;
+            if (folded && preview && ina[0].x + ina[0].width <= 0) checkClipped(preview, "\u539F\u7A3F\u9884\u89C8");
+            else if (folded && ina[0].x === 0) checkClipped(ina[0], "\u672A\u9009\u4E2D\u72B6\u6001 inactive_ ");
+            else checkClipped(act[0], "\u9009\u4E2D\u72B6\u6001 active_ ");
           }
         }
       }
@@ -1117,7 +1123,7 @@ function __rakoBuiltinApp(__html__) {
       safe(storage.getAsync(PKG_KEY), void 0),
       safe(storage.getAsync(BOOT_KEY), void 0)
     ]);
-    let pkg = isPackage(stored) && compareVersions(stored.version, "1.3.1") > 0 ? stored : null;
+    let pkg = isPackage(stored) && compareVersions(stored.version, "1.3.2") > 0 ? stored : null;
     let fallback;
     if (pkg && bootRec && bootRec.version === pkg.version && bootRec.ok === false) {
       fallback = pkg.version;
@@ -1129,8 +1135,8 @@ function __rakoBuiltinApp(__html__) {
     }
     const env = {
       loader: LOADER_VERSION,
-      builtin: "1.3.1",
-      running: "1.3.1",
+      builtin: "1.3.2",
+      running: "1.3.2",
       source: "builtin",
       cached: pkg ? pkg.version : null,
       manifest: "120856c9df0896abeba6ff105b96e2d7eff978848ce03c3a700272e93558e3e6",
