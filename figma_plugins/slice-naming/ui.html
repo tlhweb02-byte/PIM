@@ -248,7 +248,7 @@
         <svg class="icon brand-ext" aria-hidden="true"><use href="#i-external"/></svg>
       </a>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.2.0</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.3.0</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -346,8 +346,10 @@
           <div class="card-head"><h2 class="card-title"><span class="step">1</span>命名选项</h2></div>
           <label class="check"><input type="checkbox" id="opt-hotspots" checked>
             <span><span class="check-title">卡片、按钮生成热区</span><span class="check-desc">重复的商品卡、「全部 / 查看 / 立即购买」等按钮上方加透明 hotspot_</span></span></label>
-          <label class="check"><input type="checkbox" id="opt-fillPanels" checked>
-            <span><span class="check-title">TAB 面板数量不够时复制补齐</span><span class="check-desc">已经画好的面板（包括隐藏的）直接用；只有一份时复制补齐。所有面板横向展开</span></span></label>
+          <label class="check"><input type="checkbox" id="opt-expandTabs">
+            <span><span class="check-title">展开 TAB</span><span class="check-desc">选中态挪到左边画面外、其他 TAB 面板横向排开。不勾选时只保留画板里原来的内容，不多出东西（每个画板画一个 TAB 时用）</span></span></label>
+          <label class="check" id="row-fillPanels"><input type="checkbox" id="opt-fillPanels" checked>
+            <span><span class="check-title">TAB 面板数量不够时复制补齐</span><span class="check-desc">展开 TAB 时：只有一份内容就复制补齐</span></span></label>
           <label class="check"><input type="checkbox" id="opt-removeHidden" checked>
             <span><span class="check-title">删除隐藏图层</span><span class="check-desc">团队要求「不能有隐藏」；应用时删除 base_ 里所有隐藏图层（可撤销）</span></span></label>
           <details>
@@ -446,13 +448,17 @@
     const PREFIX_RE = /^(tab_header_|tab_content_|longslider_|scroller_|inactive_|hotspot_|content_|active_|panel_|base_|cut_|tab_)/i;
     let plan = null;
     let root = null;
+    let batch = null;      // 选中的分区 / 多个画板
+    let plans = null;      // 批量预览
+    const syncFill = () => { $('row-fillPanels').hidden = !$('opt-expandTabs').checked; };
+    $('opt-expandTabs').onchange = syncFill; syncFill();
 
     // 与主线程 panelName 一致：按序号命名时面板只写数字
     const panelName = label => 'panel_' + label.replace(/^tab(\d+)$/i, '$1');
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     function options() {
       return {
-        hotspots: $('opt-hotspots').checked, fillPanels: $('opt-fillPanels').checked, keepNamed: $('opt-keepNamed').checked,
+        hotspots: $('opt-hotspots').checked, expandTabs: $('opt-expandTabs').checked, fillPanels: $('opt-fillPanels').checked, keepNamed: $('opt-keepNamed').checked,
         liftWrapper: $('opt-liftWrapper').checked, removeHidden: $('opt-removeHidden').checked, numberTabs: $('opt-numberTabs').checked,
         viewport: Number($('opt-viewport').value) || 726,
       };
@@ -495,12 +501,20 @@
 
     // ---------- 预览 ----------
     $('btn-analyze').onclick = () => {
-      if (!root) return status('info', '先在画布上选中一个页面模块（画板 Frame）。');
+      if (!root && !batch) return status('info', '先在画布上选中一个页面模块（画板 Frame），或选中一个分区批量处理。');
       loading($('btn-analyze'), true); status(null); $('report-card').hidden = true;
       post({ type: 'analyze', options: options() });
     };
-    $('btn-cancel').onclick = () => { plan = null; $('preview-card').hidden = true; };
+    $('btn-cancel').onclick = () => { plan = null; plans = null; $('preview-card').hidden = true; };
     $('btn-apply').onclick = () => {
+      if (plans) {
+        const todo = plans.filter(p => !p.skip);
+        if (!todo.length) return status('info', '没有勾选任何画板。');
+        const bad = todo.filter(p => nameError(p.steps[0].name, 'base_'));
+        if (bad.length) return status('error', `有 ${bad.length} 个画板名称不符合规范，请先改好（红框标出）。`);
+        loading($('btn-apply'), true); status(null);
+        return post({ type: 'applyBatch', plans: todo, options: options() });
+      }
       if (!plan) return;
       const bad = plan.steps.filter(s => !s.skip && nameError(s.name, s.role));
       if (bad.length) return status('error', `有 ${bad.length} 个名称不符合规范，请先改好（红框标出）。`);
@@ -592,9 +606,45 @@
       $('preview-card').hidden = false;
     }
 
+    // 批量预览：每个画板一行，可改 base_ 名、取消勾选；里面的切图 / 热区按默认命名
+    function renderBatch() {
+      const list = $('plan-list');
+      list.innerHTML = '';
+      let cuts = 0, hots = 0, tabs = 0;
+      const warns = [];
+      list.appendChild(group(`批量 · ${plans.length} 个画板（里面的切图、热区按默认命名）`));
+      plans.forEach(p => {
+        const base = p.steps[0];
+        base.focusId = p.rootId;
+        const c = p.steps.filter(s => s.kind === 'rename' && s.role === 'cut_').length;
+        const h = p.steps.filter(s => s.kind === 'hotspot').length;
+        cuts += c; hots += h; if (p.tab) tabs++;
+        const desc = [p.rootName, p.tab ? `TAB ${p.tab.items.length}（当前：${p.tab.items[p.tab.activeIndex || 0].label}）` : '', `切图 ${c}`, `热区 ${h}`].filter(Boolean).join(' · ');
+        const entry = { role: 'base_', name: base.name, focusId: p.rootId, skip: p.skip };
+        list.appendChild(itemRow(entry, () => { base.name = entry.name; p.skip = entry.skip; }, desc));
+        (p.warnings || []).forEach(w => warns.push(p.rootName + '：' + w));
+      });
+      $('chips').innerHTML = [`画板 <b>${plans.length}</b>`, `TAB <b>${tabs}</b>`, `切图 <b>${cuts}</b>`, `热区 <b>${hots}</b>`].map(c => `<span class="chip">${c}</span>`).join('');
+      $('preview-meta').textContent = batch && batch.name ? batch.name : '';
+      $('plan-warnings').hidden = !warns.length;
+      $('plan-warnings-list').innerHTML = warns.map(x => `<li>${esc(x)}</li>`).join('');
+      $('preview-card').hidden = false;
+    }
+    // 批量检查结果合并成一份，每条前面带画板名
+    function mergeReports(results) {
+      const issues = [];
+      let errors = 0, warns = 0;
+      for (const r of results) {
+        if (r.error) { issues.push({ level: 'error', id: null, name: r.name, msg: r.error }); errors++; continue; }
+        errors += r.report.errors; warns += r.report.warns;
+        r.report.issues.forEach(i => issues.push(Object.assign({}, i, { name: r.name + ' › ' + i.name })));
+      }
+      return { issues, errors, warns, size: { w: 0, h: 0 } };
+    }
+
     // ---------- 检查 ----------
     $('btn-validate').onclick = () => {
-      if (!root) return status('info', '先在画布上选中 base_ 画板。');
+      if (!root && !batch) return status('info', '先在画布上选中 base_ 画板，或选中一个分区。');
       loading($('btn-validate'), true); status(null);
       post({ type: 'validate', options: options() });
     };
@@ -627,15 +677,37 @@
       if (!msg) return;
       if (msg.type === 'selection') {
         root = msg.root;
+        batch = msg.batch;
         const t = $('target');
-        t.classList.toggle('empty', !root);
-        $('target-name').textContent = root ? root.name : (msg.count > 1 ? '只能选一个画板' : '在画布上选中一个页面模块（画板）');
-        $('target-size').textContent = root ? `${root.w}×${root.h}` : '';
+        t.classList.toggle('empty', !root && !batch);
+        $('target-name').textContent = root ? root.name : batch ? `批量：${batch.name || '已选画板'}` : (msg.count > 1 ? '选中的不是画板' : '在画布上选中一个页面模块（画板），或选中分区批量处理');
+        $('target-size').textContent = root ? `${root.w}×${root.h}` : batch ? `${batch.count} 个画板` : '';
         if (plan && (!root || root.id !== plan.rootId)) { plan = null; $('preview-card').hidden = true; }
+        if (plans && (!batch || batch.ids.join() !== plans.map(p => p.rootId).join())) { plans = null; $('preview-card').hidden = true; }
       } else if (msg.type === 'plan') {
         loading($('btn-analyze'), false);
-        plan = msg.plan;
+        plan = msg.plan; plans = null;
         renderPlan();
+      } else if (msg.type === 'batch') {
+        loading($('btn-analyze'), false);
+        plans = msg.plans; plan = null;
+        renderBatch();
+      } else if (msg.type === 'batchApplied') {
+        loading($('btn-apply'), false);
+        plans = null; $('preview-card').hidden = true;
+        const rs = msg.results;
+        const sum = k => rs.reduce((a, r) => a + (r.log ? r.log[k] : 0), 0);
+        const removed = rs.reduce((a, r) => a + (r.removed || 0), 0);
+        const rep = mergeReports(rs);
+        const failed = rs.filter(r => r.error).length;
+        const extra = rs.flatMap(r => (r.log && r.log.warnings || []).map(w => r.name + '：' + w));
+        status(rep.errors || extra.length ? 'warn' : 'success',
+          `已处理 ${rs.length - failed} 个画板：改名 ${sum('renamed')} 个、新建热区 ${sum('hotspots')} 个${removed ? `，删除隐藏图层 ${removed} 个` : ''}。` +
+          (rep.errors ? `还有 ${rep.errors} 个规范错误，见下方。` : '规范检查通过，可撤销（Ctrl/⌘ + Z）。') + extra.map(w => '<br>' + esc(w)).join(''));
+        renderReport(rep, '批量应用后自动检查');
+      } else if (msg.type === 'batchReport') {
+        loading($('btn-validate'), false);
+        renderReport(mergeReports(msg.results), `${msg.results.length} 个画板`);
       } else if (msg.type === 'applied') {
         loading($('btn-apply'), false);
         plan = null; $('preview-card').hidden = true;

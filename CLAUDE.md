@@ -212,6 +212,7 @@
     - v1.1.0 起照搬妙笔排图的 rako.im 账号登录和热更新（见「Figma 插件账号接口」），插件仓库同样 `npm run build`（esbuild），`dist/` 随源码提交，版本号只在插件仓库 `package.json`；插件仓库 `npm test` 用假 figma 对象跑 `dist/code.js` 核对启动器、账号、热更新消息。
     - 同步要临时给只读令牌（私有仓库）：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py slice-naming`。
     - v1.2.0（2026-12-17 用户要求，按用户调整稿和手动命名稿学习）：TAB 面板全部横向展开、外层不裁剪，已画好的面板（含隐藏的）直接用；TAB 文字是占位字或重复时用序号（`cut_tab1选中` / `panel_1`）。识别规则写在插件仓库 README。
+    - v1.3.0（2026-12-21 用户要求，按「天猫 NAV」分区的稿子：每个画板画一个 TAB 的状态）：选中分区（Section）或多个画板批量预览、批量应用；默认**不展开 TAB**（不复制面板、active_ 与 inactive_ 重叠放原位、不改裁剪），面板按当前选中的 TAB 命名；「展开 TAB」选项（默认关）勾上才是 v1.2.0 的横向展开。介绍页文案和三张截图已同步改。截图是在 Windows 本机用 Chrome 拍的：Windows 上无头 Chrome 窗口最窄约 500px，要把页面固定 420px 宽、开宽窗口再裁回 840 像素，否则右边被裁掉。
     - 切图规范来自用户的《教学手册》（插件仓库里 `.gitignore` 排除，不要放进任何仓库）；介绍页只写通用规则，不抄手册原文。
     - 介绍页示意图是 `figma_page._vis_rename` / `_vis_tabs` / `_vis_report` / `_canvas_slices`，样式在 `figma.css`「浣客·切图命名」一段（只用变量）；截图脚本注入虚构的登录状态、命名预览和检查结果（`SLICE_*`），图层名都是虚构的。
     - 首页「Figma 插件」那一屏的说明文字没改（仍只写图层搬家、妙笔排图，与加表格转稿时一致）。

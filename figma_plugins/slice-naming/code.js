@@ -360,7 +360,7 @@ function __rakoBuiltinApp(__html__) {
       return out;
     }
     async function buildPlan(root, opts) {
-      opts = Object.assign({ hotspots: true, fillPanels: true, keepNamed: true, liftWrapper: true, removeHidden: true, numberTabs: false, minCard: 40 }, opts || {});
+      opts = Object.assign({ hotspots: true, expandTabs: false, fillPanels: true, keepNamed: true, liftWrapper: true, removeHidden: true, numberTabs: false, minCard: 40 }, opts || {});
       figma.skipInvisibleInstanceChildren = false;
       const warnings = [];
       const plan = { rootId: root.id, rootName: root.name, steps: [], warnings, tab: null };
@@ -393,10 +393,13 @@ function __rakoBuiltinApp(__html__) {
         if (ordered) {
           panels = ordered.panels;
           const off = panels.filter((p) => !isVisible(p)).length;
-          if (off) warnings.push(`\u6709 ${off} \u4E2A TAB \u9762\u677F\u662F\u9690\u85CF\u7684\uFF0C\u5E94\u7528\u65F6\u4F1A\u663E\u793A\u51FA\u6765\u5E76\u6A2A\u5411\u5C55\u5F00\uFF08\u4E0D\u4F1A\u5F53\u9690\u85CF\u56FE\u5C42\u5220\u6389\uFF09\u3002`);
+          if (off) warnings.push(opts.expandTabs ? `\u6709 ${off} \u4E2A TAB \u9762\u677F\u662F\u9690\u85CF\u7684\uFF0C\u5E94\u7528\u65F6\u4F1A\u663E\u793A\u51FA\u6765\u5E76\u6A2A\u5411\u5C55\u5F00\uFF08\u4E0D\u4F1A\u5F53\u9690\u85CF\u56FE\u5C42\u5220\u6389\uFF09\u3002` : `\u6709 ${off} \u4E2A TAB \u9762\u677F\u662F\u9690\u85CF\u7684\uFF0C\u5E94\u7528\u65F6\u4F1A\u663E\u793A\u51FA\u6765\uFF08\u539F\u4F4D\u4E0D\u52A8\uFF0C\u4E0D\u4F1A\u5F53\u9690\u85CF\u56FE\u5C42\u5220\u6389\uFF09\u3002`);
           if (!ordered.sure) warnings.push("TAB \u9762\u677F\u53E0\u653E\u5728\u4E00\u8D77\uFF0C\u5206\u4E0D\u51FA\u5148\u540E\uFF0C\u6309\u56FE\u5C42\u987A\u5E8F\u5BF9\u5E94\u6309\u94AE\uFF0C\u8BF7\u6838\u5BF9 panel_ \u7684\u5185\u5BB9\u3002");
         }
+        const activeIndex = Math.max(0, tab.items.findIndex((it) => it.componentProperties[tab.prop] && it.componentProperties[tab.prop].value === tab.active));
         plan.tab = {
+          expand: !!opts.expandTabs,
+          activeIndex,
           wrapperId: wrapper.id,
           wrapperIsRoot: wrapper === root,
           listId: list.id,
@@ -406,7 +409,7 @@ function __rakoBuiltinApp(__html__) {
           active: tab.active,
           inactive: tab.inactive,
           setName: tab.setName,
-          fillPanels: !!opts.fillPanels && !!content && !panels,
+          fillPanels: !!opts.expandTabs && !!opts.fillPanels && !!content && !panels,
           items: tab.items.map((it, i) => ({ id: it.id, label: labels[i], from: it.name, text: texts[i] }))
         };
         if (!content && !panels) warnings.push("TAB \u65C1\u8FB9\u6CA1\u6709\u627E\u5230\u5185\u5BB9\u533A\uFF0Ctab_content_ \u9700\u8981\u624B\u52A8\u8865 panel_\u3002");
@@ -673,9 +676,9 @@ function __rakoBuiltinApp(__html__) {
         const activeList = list.clone();
         header.insertChild(0, activeList);
         activeList.name = "active_";
-        activeList.x = -(list.width + 40);
+        activeList.x = t.expand ? -(list.width + 40) : 0;
         activeList.y = 0;
-        header.clipsContent = false;
+        if (t.expand) header.clipsContent = false;
         const missText = [];
         const inactiveKids = visibleKids(list);
         const activeKids = visibleKids(activeList);
@@ -716,11 +719,19 @@ function __rakoBuiltinApp(__html__) {
             p.name = panelName(labels[i]);
             log.mutated.push(p.id);
           });
-          spreadPanels(tc, panels);
+          if (t.expand) spreadPanels(tc, panels);
+          else panels.forEach((p) => {
+            p.visible = true;
+            if (p.parent !== tc) {
+              const o = origin(p);
+              tc.appendChild(p);
+              placeAt(p, tc, o.x, o.y);
+            }
+          });
         } else if (t.contentId) {
           const content = await get(t.contentId);
           tc = wrapInPlace(content, "tab_content_");
-          content.name = panelName(labels[0]);
+          content.name = panelName(labels[t.fillPanels ? 0 : t.activeIndex || 0]);
           log.created.push(tc.id);
           if (t.fillPanels) {
             const panels = [content];
@@ -746,8 +757,10 @@ function __rakoBuiltinApp(__html__) {
             spreadPanels(tc, panels);
           }
         }
-        unclip(header, root);
-        if (tc) unclip(tc, root);
+        if (t.expand) {
+          unclip(header, root);
+          if (tc) unclip(tc, root);
+        }
       }
       return log;
     }
@@ -756,7 +769,7 @@ function __rakoBuiltinApp(__html__) {
       const issues = [];
       const add = (level, node, msg) => issues.push({ level, id: node ? node.id : null, name: node ? node.name : "", msg });
       const stats = { named: 0 };
-      const page = root.parent && root.parent.type === "PAGE" ? root.parent : null;
+      const page = root.parent && (root.parent.type === "PAGE" || root.parent.type === "SECTION") ? root.parent : null;
       const rp = parseName(root.name);
       if (!rp || rp.prefix !== "base_") add("error", root, "\u6839\u8282\u70B9\u6CA1\u6709 base_ \u524D\u7F00");
       if (root.type !== "FRAME") add("error", root, "base_ \u5FC5\u987B\u662F Frame\uFF08\u73B0\u5728\u662F " + root.type + "\uFF09");
@@ -766,7 +779,7 @@ function __rakoBuiltinApp(__html__) {
           const p = parseName(c.name);
           return p && p.prefix === "base_";
         });
-        if (bases.length > 1) add("warn", root, `\u5F53\u524D\u9875\u9762\u6709 ${bases.length} \u4E2A base_\uFF0C\u5BFC\u5165\u65F6\u4E00\u4E2A\u9879\u76EE\u53EA\u5141\u8BB8\u4E00\u4E2A base_\uFF0C\u8BF7\u5206\u522B\u590D\u5236\u5404\u81EA\u7684\u94FE\u63A5`);
+        if (bases.length > 1 && page.type === "PAGE") add("warn", root, `\u5F53\u524D\u9875\u9762\u6709 ${bases.length} \u4E2A base_\uFF0C\u5BFC\u5165\u65F6\u4E00\u4E2A\u9879\u76EE\u53EA\u5141\u8BB8\u4E00\u4E2A base_\uFF0C\u8BF7\u5206\u522B\u590D\u5236\u5404\u81EA\u7684\u94FE\u63A5`);
       }
       if (!root.visible) add("error", root, "base_ \u662F\u9690\u85CF\u72B6\u6001");
       const names = /* @__PURE__ */ new Map();
@@ -869,7 +882,8 @@ function __rakoBuiltinApp(__html__) {
             if (!a) add("error", act[0], "active_ \u91CC\u6CA1\u6709 cut_");
             if (ct) {
               const panels = named(ct, "panel_").length;
-              if (panels !== a) add("error", ct, `TAB \u6309\u94AE ${a} \u4E2A\uFF0Cpanel_ ${panels} \u4E2A\uFF0C\u6570\u91CF\u5BF9\u4E0D\u4E0A`);
+              if (panels === 1 && a > 1) add("warn", ct, `TAB \u6309\u94AE ${a} \u4E2A\uFF0C\u8FD9\u4E2A\u753B\u677F\u53EA\u653E\u4E86\u5F53\u524D TAB \u7684 1 \u4E2A panel_\uFF08\u5176\u4ED6 TAB \u5728\u522B\u7684\u753B\u677F\u91CC\uFF09`);
+              else if (panels !== a) add("error", ct, `TAB \u6309\u94AE ${a} \u4E2A\uFF0Cpanel_ ${panels} \u4E2A\uFF0C\u6570\u91CF\u5BF9\u4E0D\u4E0A`);
             }
             checkClipped(act[0], "\u9009\u4E2D\u72B6\u6001 active_ ");
           }
@@ -950,22 +964,41 @@ function __rakoBuiltinApp(__html__) {
     return { buildPlan, applyPlan, validate, removeHidden, parseName, sanitize, makeName, CANON };
   })();
   if (typeof figma !== "undefined" && figma.ui && typeof __html__ !== "undefined") {
+    let topOf2 = function(n) {
+      while (n.parent && n.parent.type !== "PAGE" && n.parent.type !== "SECTION") n = n.parent;
+      return n;
+    }, currentRoots2 = function() {
+      const sel = figma.currentPage.selection;
+      if (sel.length === 1 && sel[0].type === "SECTION") {
+        return { section: sel[0], roots: sel[0].children.filter((c) => c.type === "FRAME" && c.visible) };
+      }
+      const roots = [];
+      for (const n of sel) {
+        if (n.type === "SECTION") {
+          n.children.filter((c) => c.type === "FRAME" && c.visible).forEach((c) => roots.includes(c) || roots.push(c));
+          continue;
+        }
+        const t = topOf2(n);
+        if (t.type !== "SECTION" && !roots.includes(t)) roots.push(t);
+      }
+      return { section: null, roots };
+    };
+    topOf = topOf2, currentRoots = currentRoots2;
     figma.showUI(__html__, { width: 380, height: 640, themeColors: true });
     const post2 = (msg) => figma.ui.postMessage(msg);
     async function currentRoot() {
-      const sel = figma.currentPage.selection;
-      if (sel.length !== 1) return null;
-      let n = sel[0];
-      while (n.parent && n.parent.type !== "PAGE" && n.parent.type !== "SECTION") n = n.parent;
-      return n;
+      const { roots } = currentRoots2();
+      return roots.length === 1 ? roots[0] : null;
     }
     async function sendSelection() {
       const sel = figma.currentPage.selection;
-      const root = await currentRoot();
+      const { section, roots } = currentRoots2();
+      const root = roots.length === 1 ? roots[0] : null;
       post2({
         type: "selection",
         count: sel.length,
-        root: root ? { id: root.id, name: root.name, type: root.type, w: Math.round(root.width), h: Math.round(root.height) } : null
+        root: root ? { id: root.id, name: root.name, type: root.type, w: Math.round(root.width), h: Math.round(root.height) } : null,
+        batch: roots.length > 1 ? { name: section ? section.name : "", count: roots.length, ids: roots.map((r) => r.id) } : null
       });
     }
     figma.on("selectionchange", () => {
@@ -976,8 +1009,14 @@ function __rakoBuiltinApp(__html__) {
       try {
         if (msg.type === "ready") return sendSelection();
         if (msg.type === "analyze") {
-          const root = await currentRoot();
-          if (!root) return post2({ type: "error", message: "\u8BF7\u5148\u9009\u4E2D\u4E00\u4E2A\u9875\u9762\u6A21\u5757\uFF08\u753B\u677F Frame\uFF09\u3002" });
+          const { roots } = currentRoots2();
+          if (roots.length > 1) {
+            const plans = [];
+            for (const r of roots) plans.push(await Core.buildPlan(r, msg.options));
+            return post2({ type: "batch", plans });
+          }
+          const root = roots[0];
+          if (!root) return post2({ type: "error", message: "\u8BF7\u5148\u9009\u4E2D\u4E00\u4E2A\u9875\u9762\u6A21\u5757\uFF08\u753B\u677F Frame\uFF09\uFF0C\u6216\u9009\u4E2D\u4E00\u4E2A\u5206\u533A\u6279\u91CF\u5904\u7406\u3002" });
           const plan = await Core.buildPlan(root, msg.options);
           return post2({ type: "plan", plan });
         }
@@ -992,8 +1031,34 @@ function __rakoBuiltinApp(__html__) {
           figma.currentPage.selection = [root];
           return post2({ type: "applied", log, removed, report });
         }
+        if (msg.type === "applyBatch") {
+          const results = [];
+          for (const plan of msg.plans) {
+            const root = await figma.getNodeByIdAsync(plan.rootId);
+            if (!root) {
+              results.push({ name: plan.rootName, error: "\u627E\u4E0D\u5230\u753B\u677F" });
+              continue;
+            }
+            try {
+              let removed = 0;
+              if (msg.options && msg.options.removeHidden) removed = await Core.removeHidden(root, plan.tab && !plan.tab.skip && plan.tab.panelIds);
+              const log = await Core.applyPlan(plan);
+              const report = await Core.validate(root, msg.options);
+              results.push({ name: root.name, log, removed, report });
+            } catch (e) {
+              results.push({ name: plan.rootName, error: e && e.message || String(e) });
+            }
+          }
+          return post2({ type: "batchApplied", results });
+        }
         if (msg.type === "validate") {
-          const root = await currentRoot();
+          const { roots } = currentRoots2();
+          if (roots.length > 1) {
+            const results = [];
+            for (const r of roots) results.push({ name: r.name, report: await Core.validate(r, msg.options) });
+            return post2({ type: "batchReport", results });
+          }
+          const root = roots[0];
           if (!root) return post2({ type: "error", message: "\u8BF7\u5148\u9009\u4E2D base_ \u753B\u677F\u3002" });
           const report = await Core.validate(root, msg.options);
           return post2({ type: "report", report, rootName: root.name });
@@ -1014,6 +1079,8 @@ function __rakoBuiltinApp(__html__) {
       }
     };
   }
+  var topOf;
+  var currentRoots;
 })();
 
 }
@@ -1048,7 +1115,7 @@ function __rakoBuiltinApp(__html__) {
       safe(storage.getAsync(PKG_KEY), void 0),
       safe(storage.getAsync(BOOT_KEY), void 0)
     ]);
-    let pkg = isPackage(stored) && compareVersions(stored.version, "1.2.0") > 0 ? stored : null;
+    let pkg = isPackage(stored) && compareVersions(stored.version, "1.3.0") > 0 ? stored : null;
     let fallback;
     if (pkg && bootRec && bootRec.version === pkg.version && bootRec.ok === false) {
       fallback = pkg.version;
@@ -1060,8 +1127,8 @@ function __rakoBuiltinApp(__html__) {
     }
     const env = {
       loader: LOADER_VERSION,
-      builtin: "1.2.0",
-      running: "1.2.0",
+      builtin: "1.3.0",
+      running: "1.3.0",
       source: "builtin",
       cached: pkg ? pkg.version : null,
       manifest: "120856c9df0896abeba6ff105b96e2d7eff978848ce03c3a700272e93558e3e6",
