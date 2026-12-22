@@ -796,6 +796,7 @@ function __rakoBuiltinApp(__html__) {
         list.name = "\u539F\u7A3F\u9884\u89C8";
         log.mutated.push(list.id);
         let header = null;
+        const previewKids = visibleKids(list);
         if (!t.shared) {
           header = wrapInPlace(list, "tab_header_");
           const { activeList, inactiveList, missText } = await addTabStates(header, list, t);
@@ -806,6 +807,13 @@ function __rakoBuiltinApp(__html__) {
           if (missText.length) log.warnings.push(missTextWarning(missText));
           log.created.push(header.id, activeList.id, inactiveList.id);
         }
+        t.items.forEach((it, i) => {
+          const n = previewKids[i];
+          if (!n) return;
+          const on = n.componentProperties[t.prop] && n.componentProperties[t.prop].value === t.active;
+          n.name = (sanitize(it.label) || "TAB" + (i + 1)) + (on ? "\u9009\u4E2D" : "\u672A\u9009\u4E2D");
+          log.mutated.push(n.id);
+        });
         const labels = t.items.map((it, i) => sanitize(it.label) || "tab" + (i + 1));
         let tc = null;
         if (t.panelIds) {
@@ -1216,7 +1224,7 @@ function __rakoBuiltinApp(__html__) {
       safe(storage.getAsync(PKG_KEY), void 0),
       safe(storage.getAsync(BOOT_KEY), void 0)
     ]);
-    let pkg = isPackage(stored) && compareVersions(stored.version, "1.4.0") > 0 ? stored : null;
+    let pkg = isPackage(stored) && compareVersions(stored.version, "1.4.1") > 0 ? stored : null;
     let fallback;
     if (pkg && bootRec && bootRec.version === pkg.version && bootRec.ok === false) {
       fallback = pkg.version;
@@ -1228,8 +1236,8 @@ function __rakoBuiltinApp(__html__) {
     }
     const env = {
       loader: LOADER_VERSION,
-      builtin: "1.4.0",
-      running: "1.4.0",
+      builtin: "1.4.1",
+      running: "1.4.1",
       source: "builtin",
       cached: pkg ? pkg.version : null,
       manifest: "120856c9df0896abeba6ff105b96e2d7eff978848ce03c3a700272e93558e3e6",
