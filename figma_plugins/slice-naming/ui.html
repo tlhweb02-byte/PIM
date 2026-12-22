@@ -248,7 +248,7 @@
         <svg class="icon brand-ext" aria-hidden="true"><use href="#i-external"/></svg>
       </a>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.3.2</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.4.0</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -347,7 +347,7 @@
           <label class="check"><input type="checkbox" id="opt-hotspots" checked>
             <span><span class="check-title">卡片、按钮生成热区</span><span class="check-desc">重复的商品卡、「全部 / 查看 / 立即购买」等按钮上方加透明 hotspot_</span></span></label>
           <label class="check"><input type="checkbox" id="opt-expandTabs">
-            <span><span class="check-title">展开 TAB</span><span class="check-desc">画板保留原来的选中状态。勾选后在左侧显示选中和未选中两套切图，面板横向排开。</span></span></label>
+            <span><span class="check-title">展开 TAB</span><span class="check-desc">画板保留原来的选中状态。批量时相同的 TAB 按钮只生成一份，放在画板外。勾选后每个画板各自生成完整 TAB，面板横向排开。</span></span></label>
           <label class="check" id="row-fillPanels"><input type="checkbox" id="opt-fillPanels" checked>
             <span><span class="check-title">TAB 面板数量不够时复制补齐</span><span class="check-desc">展开 TAB 时：只有一份内容就复制补齐</span></span></label>
           <label class="check"><input type="checkbox" id="opt-removeHidden" checked>
@@ -624,6 +624,8 @@
         list.appendChild(itemRow(entry, () => { base.name = entry.name; p.skip = entry.skip; }, desc));
         (p.warnings || []).forEach(w => warns.push(p.rootName + '：' + w));
       });
+      const shared = plans.filter(p => p.tab && p.tab.shared).length;
+      if (shared) list.appendChild(group(`其中 ${shared} 个画板的 TAB 按钮相同：选中 / 未选中只生成一份，放在画板外面`));
       $('chips').innerHTML = [`画板 <b>${plans.length}</b>`, `TAB <b>${tabs}</b>`, `切图 <b>${cuts}</b>`, `热区 <b>${hots}</b>`].map(c => `<span class="chip">${c}</span>`).join('');
       $('preview-meta').textContent = batch && batch.name ? batch.name : '';
       $('plan-warnings').hidden = !warns.length;
@@ -700,10 +702,13 @@
         const removed = rs.reduce((a, r) => a + (r.removed || 0), 0);
         const rep = mergeReports(rs);
         const failed = rs.filter(r => r.error).length;
-        const extra = rs.flatMap(r => (r.log && r.log.warnings || []).map(w => r.name + '：' + w));
+        const heads = msg.headers || [];
+        const extra = rs.flatMap(r => (r.log && r.log.warnings || []).map(w => r.name + '：' + w)).concat(heads.flatMap(h => h.warnings));
         status(rep.errors || extra.length ? 'warn' : 'success',
           `已处理 ${rs.length - failed} 个画板：改名 ${sum('renamed')} 个、新建热区 ${sum('hotspots')} 个${removed ? `，删除隐藏图层 ${removed} 个` : ''}。` +
-          (rep.errors ? `还有 ${rep.errors} 个规范错误，见下方。` : '规范检查通过，可撤销（Ctrl/⌘ + Z）。') + extra.map(w => '<br>' + esc(w)).join(''));
+          heads.map(h => `${h.boards} 个画板共用的 TAB 按钮已单独放在画板外（${h.labels.length} 个选中 + ${h.labels.length} 个未选中）<button class="link-btn" data-focus="${esc(h.id)}" title="在画布上定位"><svg class="icon"><use href="#i-locate"/></svg></button>。`).join('') +
+          (rep.errors ? `还有 ${rep.errors} 个规范错误，见下方。` : '规范检查没有错误，可撤销（Ctrl/⌘ + Z）。') + extra.map(w => '<br>' + esc(w)).join(''));
+        document.querySelectorAll('#status-text [data-focus]').forEach(b => { b.onclick = () => post({ type: 'focus', id: b.dataset.focus }); });
         renderReport(rep, '批量应用后自动检查');
       } else if (msg.type === 'batchReport') {
         loading($('btn-validate'), false);

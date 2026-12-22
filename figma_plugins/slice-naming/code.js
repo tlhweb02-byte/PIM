@@ -399,6 +399,8 @@ function __rakoBuiltinApp(__html__) {
         const activeIndex = Math.max(0, tab.items.findIndex((it) => it.componentProperties[tab.prop] && it.componentProperties[tab.prop].value === tab.active));
         plan.tab = {
           expand: !!opts.expandTabs,
+          // 批量时用来判断几个画板的按钮是不是同一套（同一分区、同一组件、文字和顺序都相同）
+          key: JSON.stringify([root.parent ? root.parent.id : "", tab.setName, tab.prop, tab.active, tab.inactive, list.width >= list.height, texts, labels]),
           activeIndex,
           wrapperId: wrapper.id,
           wrapperIsRoot: wrapper === root,
@@ -607,6 +609,126 @@ function __rakoBuiltinApp(__html__) {
       }
       return created;
     }
+    const missTextWarning = (labels) => `${labels.join("\u3001")} \u7684\u9009\u4E2D / \u672A\u9009\u4E2D\u6587\u5B57\u6CA1\u80FD\u81EA\u52A8\u540C\u6B65\uFF0C\u8BF7\u6838\u5BF9\u6309\u94AE\u6587\u5B57\u3002`;
+    async function addTabStates(header, list, t) {
+      const inactiveList = list.clone();
+      const activeList = list.clone();
+      header.insertChild(0, activeList);
+      header.insertChild(1, inactiveList);
+      activeList.name = "active_";
+      inactiveList.name = "inactive_";
+      const missText = [];
+      const inactiveKids = visibleKids(inactiveList);
+      const activeKids = visibleKids(activeList);
+      for (let i = 0; i < t.items.length; i++) {
+        const label = sanitize(t.items[i].label) || "TAB" + (i + 1);
+        const a = activeKids[i], n = inactiveKids[i];
+        const texts = n ? visibleTexts(n).map((x) => x.characters) : [];
+        let ok = true;
+        if (n) {
+          n.setProperties({ [t.prop]: t.inactive });
+          n.name = "cut_" + label + "\u672A\u9009\u4E2D";
+          ok = await syncTexts(n, texts);
+        }
+        if (a) {
+          a.setProperties({ [t.prop]: t.active });
+          a.name = "cut_" + label + "\u9009\u4E2D";
+          ok = await syncTexts(a, texts) && ok;
+        }
+        if (!ok) missText.push(label);
+      }
+      return { activeList, inactiveList, missText };
+    }
+    function shareTabs(plans) {
+      const groups = /* @__PURE__ */ new Map();
+      for (const p of plans) {
+        const t = p.tab;
+        if (!t) continue;
+        t.shared = false;
+        if (t.skip || t.expand) continue;
+        groups.set(t.key, (groups.get(t.key) || []).concat(p));
+      }
+      const shared = [...groups.values()].filter((g) => g.length > 1);
+      shared.forEach((g) => g.forEach((p) => {
+        p.tab.shared = true;
+      }));
+      return shared;
+    }
+    function placeBeside(node, roots) {
+      const parent = node.parent, gap = 80;
+      const others = parent.children.filter((c) => c !== node && isVisible(c) && c.type !== "SLICE");
+      const isSection = parent.type === "SECTION";
+      const free = (x, y) => (!isSection || x + node.width <= parent.width && y + node.height + gap <= parent.height) && others.every((c) => x >= c.x + c.width || x + node.width <= c.x || y >= c.y + c.height || y + node.height <= c.y);
+      const spot = roots.find((r) => free(r.x, r.y + r.height + gap));
+      if (spot) {
+        node.x = spot.x;
+        node.y = spot.y + spot.height + gap;
+        return;
+      }
+      node.x = Math.max(...others.map((c) => c.x + c.width)) + gap;
+      node.y = roots[0].y;
+      if (isSection) parent.resizeWithoutConstraints(Math.max(parent.width, node.x + node.width + gap), Math.max(parent.height, node.y + node.height + gap));
+    }
+    async function extractTabHeader(plan, roots) {
+      const t = plan.tab, list = await get(t.listId), parent = roots[0].parent;
+      const header = newFrame("tab_header_", list.width, list.height);
+      parent.appendChild(header);
+      header.fills = [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }];
+      const { activeList, inactiveList, missText } = await addTabStates(header, list, t);
+      const horizontal = list.width >= list.height;
+      activeList.x = activeList.y = 0;
+      inactiveList.x = horizontal ? 0 : activeList.width + 40;
+      inactiveList.y = horizontal ? activeList.height + 40 : 0;
+      header.resize(Math.max(activeList.width, inactiveList.x + inactiveList.width), Math.max(activeList.height, inactiveList.y + inactiveList.height));
+      const same = (names) => names.map((n) => n.name).join("|");
+      const old = parent.children.find((c) => c !== header && c.name === "tab_header_" && hasKids(c) && c.children.some((k) => k.name === "active_" && same(k.children) === same(activeList.children)));
+      if (old) {
+        header.x = old.x;
+        header.y = old.y;
+        old.remove();
+      } else placeBeside(header, roots);
+      return { id: header.id, labels: t.items.map((it) => it.label), boards: roots.length, warnings: missText.length ? [missTextWarning(missText)] : [] };
+    }
+    async function applyBatch(plans, opts) {
+      const groups = shareTabs(plans);
+      const results = [], done = /* @__PURE__ */ new Map(), headers = [];
+      for (const plan of plans) {
+        const root = await figma.getNodeByIdAsync(plan.rootId);
+        if (!root) {
+          results.push({ name: plan.rootName, error: "\u627E\u4E0D\u5230\u753B\u677F" });
+          continue;
+        }
+        try {
+          let removed = 0;
+          if (opts && opts.removeHidden) removed = await removeHidden(root, plan.tab && !plan.tab.skip && plan.tab.panelIds);
+          const log = await applyPlan(plan);
+          done.set(plan, root);
+          results.push({ name: root.name, log, removed, root });
+        } catch (e) {
+          results.push({ name: plan.rootName, error: e && e.message || String(e) });
+        }
+      }
+      for (const g of groups) {
+        const ok = g.filter((p) => done.has(p));
+        if (!ok.length) continue;
+        try {
+          headers.push(await extractTabHeader(ok[0], ok.map((p) => done.get(p))));
+        } catch (e) {
+          results.push({ name: "tab_header_", error: "TAB \u6309\u94AE\u6CA1\u80FD\u5355\u72EC\u751F\u6210\uFF1A" + (e && e.message || String(e)) });
+        }
+      }
+      for (const r of results) {
+        if (!r.root) continue;
+        const root = r.root;
+        delete r.root;
+        try {
+          r.report = await validate(root, opts);
+        } catch (e) {
+          r.error = e && e.message || String(e);
+        }
+      }
+      return { results, headers };
+    }
     async function applyPlan(plan) {
       const root = await get(plan.rootId);
       const log = { renamed: 0, hotspots: 0, created: [], mutated: [], warnings: [] };
@@ -671,41 +793,19 @@ function __rakoBuiltinApp(__html__) {
           tabFrame.name = "tab_";
           log.mutated.push(tabFrame.id);
         }
-        const header = wrapInPlace(list, "tab_header_");
         list.name = "\u539F\u7A3F\u9884\u89C8";
-        const inactiveList = list.clone();
-        const activeList = list.clone();
-        header.insertChild(0, activeList);
-        header.insertChild(1, inactiveList);
-        activeList.name = "active_";
-        inactiveList.name = "inactive_";
-        const missText = [];
-        const inactiveKids = visibleKids(inactiveList);
-        const activeKids = visibleKids(activeList);
-        for (let i = 0; i < t.items.length; i++) {
-          const label = sanitize(t.items[i].label) || "TAB" + (i + 1);
-          const a = activeKids[i], n = inactiveKids[i];
-          const texts = n ? visibleTexts(n).map((x) => x.characters) : [];
-          let ok = true;
-          if (n) {
-            n.setProperties({ [t.prop]: t.inactive });
-            n.name = "cut_" + label + "\u672A\u9009\u4E2D";
-            ok = await syncTexts(n, texts);
-          }
-          if (a) {
-            a.setProperties({ [t.prop]: t.active });
-            a.name = "cut_" + label + "\u9009\u4E2D";
-            ok = await syncTexts(a, texts) && ok;
-          }
-          if (!ok) missText.push(label);
-        }
-        inactiveList.x = -(inactiveList.width + 40);
-        activeList.x = inactiveList.x - activeList.width - 40;
-        inactiveList.y = activeList.y = 0;
-        header.clipsContent = !t.expand;
-        if (missText.length) log.warnings.push(`${missText.join("\u3001")} \u7684\u9009\u4E2D / \u672A\u9009\u4E2D\u6587\u5B57\u6CA1\u80FD\u81EA\u52A8\u540C\u6B65\uFF0C\u8BF7\u6838\u5BF9\u6309\u94AE\u6587\u5B57\u3002`);
-        log.created.push(header.id, activeList.id, inactiveList.id);
         log.mutated.push(list.id);
+        let header = null;
+        if (!t.shared) {
+          header = wrapInPlace(list, "tab_header_");
+          const { activeList, inactiveList, missText } = await addTabStates(header, list, t);
+          inactiveList.x = -(inactiveList.width + 40);
+          activeList.x = inactiveList.x - activeList.width - 40;
+          inactiveList.y = activeList.y = 0;
+          header.clipsContent = !t.expand;
+          if (missText.length) log.warnings.push(missTextWarning(missText));
+          log.created.push(header.id, activeList.id, inactiveList.id);
+        }
         const labels = t.items.map((it, i) => sanitize(it.label) || "tab" + (i + 1));
         let tc = null;
         if (t.panelIds) {
@@ -762,7 +862,7 @@ function __rakoBuiltinApp(__html__) {
           }
         }
         if (t.expand) {
-          unclip(header, root);
+          if (header) unclip(header, root);
           if (tc) unclip(tc, root);
         }
       }
@@ -858,7 +958,15 @@ function __rakoBuiltinApp(__html__) {
       function checkTab(tab) {
         const headers = named(tab, "tab_header_");
         const contents = named(tab, "tab_content_");
-        if (!headers.length) add("error", tab, "tab_ \u4E0B\u7F3A\u5C11 tab_header_");
+        if (!headers.length) {
+          const panels = contents[0] ? named(contents[0], "panel_").map((p) => p.name) : [];
+          const outside = root.parent && hasKids(root.parent) && root.parent.children.some((c) => c.name === "tab_header_" && named(c, "inactive_").length && named(c, "active_").some((a) => {
+            const ns = a.children.map((k) => panelName(k.name.replace(/^cut_|选中$/g, "")));
+            return panels.length > 0 && panels.every((p) => ns.includes(p));
+          }));
+          if (outside) add("warn", tab, "TAB \u6309\u94AE\u5171\u7528\u753B\u677F\u5916\u7684 tab_header_\uFF1B\u6574\u5957\u5BFC\u5165\u65F6\uFF0C\u628A\u5B83\u548C\u5404\u753B\u677F\u7684 panel_ \u5408\u5230\u540C\u4E00\u4E2A tab_ \u91CC");
+          else add("error", tab, "tab_ \u4E0B\u7F3A\u5C11 tab_header_");
+        }
         if (!contents.length) add("error", tab, "tab_ \u4E0B\u7F3A\u5C11 tab_content_");
         if (headers.length > 1) add("error", tab, "tab_ \u4E0B\u6709\u591A\u4E2A tab_header_");
         if (contents.length > 1) add("error", tab, "tab_ \u4E0B\u6709\u591A\u4E2A tab_content_");
@@ -969,7 +1077,7 @@ function __rakoBuiltinApp(__html__) {
       own.forEach((n) => n.remove());
       return own.length;
     }
-    return { buildPlan, applyPlan, validate, removeHidden, parseName, sanitize, makeName, CANON };
+    return { buildPlan, applyPlan, shareTabs, applyBatch, validate, removeHidden, parseName, sanitize, makeName, CANON };
   })();
   if (typeof figma !== "undefined" && figma.ui && typeof __html__ !== "undefined") {
     let topOf2 = function(n) {
@@ -1021,6 +1129,7 @@ function __rakoBuiltinApp(__html__) {
           if (roots.length > 1) {
             const plans = [];
             for (const r of roots) plans.push(await Core.buildPlan(r, msg.options));
+            Core.shareTabs(plans);
             return post2({ type: "batch", plans });
           }
           const root = roots[0];
@@ -1040,24 +1149,8 @@ function __rakoBuiltinApp(__html__) {
           return post2({ type: "applied", log, removed, report });
         }
         if (msg.type === "applyBatch") {
-          const results = [];
-          for (const plan of msg.plans) {
-            const root = await figma.getNodeByIdAsync(plan.rootId);
-            if (!root) {
-              results.push({ name: plan.rootName, error: "\u627E\u4E0D\u5230\u753B\u677F" });
-              continue;
-            }
-            try {
-              let removed = 0;
-              if (msg.options && msg.options.removeHidden) removed = await Core.removeHidden(root, plan.tab && !plan.tab.skip && plan.tab.panelIds);
-              const log = await Core.applyPlan(plan);
-              const report = await Core.validate(root, msg.options);
-              results.push({ name: root.name, log, removed, report });
-            } catch (e) {
-              results.push({ name: plan.rootName, error: e && e.message || String(e) });
-            }
-          }
-          return post2({ type: "batchApplied", results });
+          const { results, headers } = await Core.applyBatch(msg.plans, msg.options);
+          return post2({ type: "batchApplied", results, headers });
         }
         if (msg.type === "validate") {
           const { roots } = currentRoots2();
@@ -1123,7 +1216,7 @@ function __rakoBuiltinApp(__html__) {
       safe(storage.getAsync(PKG_KEY), void 0),
       safe(storage.getAsync(BOOT_KEY), void 0)
     ]);
-    let pkg = isPackage(stored) && compareVersions(stored.version, "1.3.2") > 0 ? stored : null;
+    let pkg = isPackage(stored) && compareVersions(stored.version, "1.4.0") > 0 ? stored : null;
     let fallback;
     if (pkg && bootRec && bootRec.version === pkg.version && bootRec.ok === false) {
       fallback = pkg.version;
@@ -1135,8 +1228,8 @@ function __rakoBuiltinApp(__html__) {
     }
     const env = {
       loader: LOADER_VERSION,
-      builtin: "1.3.2",
-      running: "1.3.2",
+      builtin: "1.4.0",
+      running: "1.4.0",
       source: "builtin",
       cached: pkg ? pkg.version : null,
       manifest: "120856c9df0896abeba6ff105b96e2d7eff978848ce03c3a700272e93558e3e6",
