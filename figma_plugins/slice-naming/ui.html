@@ -248,7 +248,7 @@
         <svg class="icon brand-ext" aria-hidden="true"><use href="#i-external"/></svg>
       </a>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.4.2</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.5.0</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -331,6 +331,7 @@
     <main>
       <fieldset class="seg" role="tablist" aria-label="功能">
         <label><input type="radio" name="mode" value="name" checked><span><svg class="icon"><use href="#i-wand"/></svg>自动命名</span></label>
+        <label><input type="radio" name="mode" value="flat"><span><svg class="icon"><use href="#i-frame"/></svg>转画板</span></label>
         <label><input type="radio" name="mode" value="check"><span><svg class="icon"><use href="#i-shield"/></svg>规范检查</span></label>
       </fieldset>
 
@@ -346,10 +347,10 @@
           <div class="card-head"><h2 class="card-title"><span class="step">1</span>命名选项</h2></div>
           <label class="check"><input type="checkbox" id="opt-hotspots" checked>
             <span><span class="check-title">卡片、按钮生成热区</span><span class="check-desc">重复的商品卡、「全部 / 查看 / 立即购买」等按钮上方加透明 hotspot_</span></span></label>
-          <label class="check"><input type="checkbox" id="opt-expandTabs">
-            <span><span class="check-title">展开 TAB</span><span class="check-desc">画板保留原来的选中状态。批量时按钮相同的分类页合并成一套：只留第一个画板，其他页只留内容。勾选后不合并，每个画板各自生成完整 TAB，面板横向排开。</span></span></label>
-          <label class="check" id="row-fillPanels"><input type="checkbox" id="opt-fillPanels" checked>
-            <span><span class="check-title">TAB 面板数量不够时复制补齐</span><span class="check-desc">展开 TAB 时：只有一份内容就复制补齐</span></span></label>
+          <label class="check"><input type="checkbox" id="opt-flatten" checked>
+            <span><span class="check-title">自动布局转普通画板</span><span class="check-desc">图层位置和大小不变，命名后的结构里不再有自动布局；组件实例不动</span></span></label>
+          <label class="check"><input type="checkbox" id="opt-fillPanels">
+            <span><span class="check-title">TAB 面板数量不够时复制补齐</span><span class="check-desc">只画了一个 TAB 的内容时，复制成和按钮一样多的 panel_；批量时按钮相同的分类页会自动合并，不用勾选</span></span></label>
           <label class="check"><input type="checkbox" id="opt-removeHidden" checked>
             <span><span class="check-title">删除隐藏图层</span><span class="check-desc">团队要求「不能有隐藏」；应用时删除 base_ 里所有隐藏图层（可撤销）</span></span></label>
           <details>
@@ -382,6 +383,15 @@
             <button class="btn btn-secondary" id="btn-cancel">取消</button>
             <button class="btn btn-primary" id="btn-apply"><span class="spinner"></span><svg class="icon btn-icon"><use href="#i-tag"/></svg>应用命名</button>
           </div>
+        </div>
+      </section>
+
+      <!-- ========== 自动布局转画板 ========== -->
+      <section id="pane-flat" hidden>
+        <div class="card">
+          <div class="card-head"><h2 class="card-title"><span class="step">1</span>自动布局转普通画板</h2></div>
+          <p class="hint" style="margin-bottom:8px">把选中画板里所有的自动布局关掉，变成普通画板，图层的位置、大小和上下层次不变，也不改名字。选中分区可以批量转换。组件实例里的自动布局不动。</p>
+          <button class="btn btn-primary btn-block" id="btn-flatten"><span class="spinner"></span><svg class="icon btn-icon"><use href="#i-frame"/></svg>转成普通画板</button>
         </div>
       </section>
 
@@ -419,6 +429,7 @@
         <ol class="rules">
           <li><code>base_</code> 根节点，必须是 Frame，一个项目只能一个</li>
           <li><code>cut_</code> 图片切图；<code>hotspot_</code> 热区，图层要高于背景</li>
+          <li><code>cut_bg</code> 背景，TAB 按钮和内容以外的图层都收在里面</li>
           <li><code>tab_</code> › <code>tab_header_</code>（<code>active_</code> / <code>inactive_</code>）+ <code>tab_content_</code> › <code>panel_</code></li>
           <li><code>LongSlider_</code> › <code>scroller_</code> › <code>content_</code>（只支持左右滑动）</li>
           <li>前缀大小写不限、必须打头；自定义名称只用中英文数字，≤ 20 字，不能有空格和下划线</li>
@@ -450,15 +461,13 @@
     let root = null;
     let batch = null;      // 选中的分区 / 多个画板
     let plans = null;      // 批量预览
-    const syncFill = () => { $('row-fillPanels').hidden = !$('opt-expandTabs').checked; };
-    $('opt-expandTabs').onchange = syncFill; syncFill();
 
     // 与主线程 panelName 一致：按序号命名时面板只写数字
     const panelName = label => 'panel_' + label.replace(/^tab(\d+)$/i, '$1');
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     function options() {
       return {
-        hotspots: $('opt-hotspots').checked, expandTabs: $('opt-expandTabs').checked, fillPanels: $('opt-fillPanels').checked, keepNamed: $('opt-keepNamed').checked,
+        hotspots: $('opt-hotspots').checked, flatten: $('opt-flatten').checked, fillPanels: $('opt-fillPanels').checked, keepNamed: $('opt-keepNamed').checked,
         liftWrapper: $('opt-liftWrapper').checked, removeHidden: $('opt-removeHidden').checked, numberTabs: $('opt-numberTabs').checked,
         viewport: Number($('opt-viewport').value) || 726,
       };
@@ -494,10 +503,18 @@
     document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
       const m = document.querySelector('input[name=mode]:checked').value;
       $('pane-name').hidden = m !== 'name';
+      $('pane-flat').hidden = m !== 'flat';
       $('pane-check').hidden = m !== 'check';
       $('report-card').hidden = true;
       status(null);
     }));
+
+    // ---------- 自动布局转画板 ----------
+    $('btn-flatten').onclick = () => {
+      if (!root && !batch) return status('info', '先在画布上选中一个画板，或选中一个分区批量转换。');
+      loading($('btn-flatten'), true); status(null);
+      post({ type: 'flatten' });
+    };
 
     // ---------- 预览 ----------
     $('btn-analyze').onclick = () => {
@@ -553,7 +570,7 @@
     }
     // 团队要求「不能重复」：预览里所有要用的名字（含 TAB 生成的 cut_/panel_）不能重名
     function duplicateNames() {
-      const names = [];
+      const names = plan.tab || plan.addBg ? ['cut_bg'] : [];
       plan.steps.filter(s => !s.skip && s.role !== 'base_').forEach(s => names.push(s.name));
       if (plan.tab) plan.tab.items.forEach(it => names.push('cut_' + it.label + '选中', 'cut_' + it.label + '未选中', panelName(it.label)));
       (plan.sliders || []).filter(s => !s.skip).forEach(s => names.push('LongSlider_' + s.label));
@@ -585,6 +602,8 @@
           list.appendChild(itemRow(entry, () => { it.label = entry.name.replace(PREFIX_RE, ''); }, `第 ${i + 1} 个 · …选中 / …未选中 / panel_`, true));
         });
       }
+      const bgText = plan.tab ? `背景 cut_bg · 合并按钮和内容以外的 ${plan.tab.bgCount} 个图层` : plan.addBg ? '背景 cut_bg · 用画板底色生成' : '';
+      if (bgText) list.appendChild(group(bgText));
       const cuts = renames.filter(s => s.role === 'cut_');
       if (cuts.length) { list.appendChild(group(`切图 cut_ · ${cuts.length}`)); cuts.forEach(s => list.appendChild(itemRow(s, null, s.from))); }
       if (hots.length) { list.appendChild(group(`热区 hotspot_ · ${hots.length}`)); hots.forEach(s => list.appendChild(itemRow(s, null, s.from))); }
@@ -625,7 +644,7 @@
         (p.warnings || []).forEach(w => warns.push(p.rootName + '：' + w));
       });
       const shared = plans.filter(p => p.tab && p.tab.shared).length;
-      if (shared) list.appendChild(group(`其中 ${shared} 个分类页会合并：保留「${plans.filter(p => p.tab && p.tab.keep).map(p => p.rootName).join('、')}」画板，其他画板只留 tab_content_，画板框和重复的头图会删除`));
+      if (shared) list.appendChild(group(`其中 ${shared} 个分类页会合并到「${plans.filter(p => p.tab && p.tab.keep).map(p => p.rootName).join('、')}」一个 base_ 里：各页内容变成 panel_ 横向排开，其他画板框和重复的头图会删除`));
       $('chips').innerHTML = [`画板 <b>${plans.length}</b>`, `TAB <b>${tabs}</b>`, `切图 <b>${cuts}</b>`, `热区 <b>${hots}</b>`].map(c => `<span class="chip">${c}</span>`).join('');
       $('preview-meta').textContent = batch && batch.name ? batch.name : '';
       $('plan-warnings').hidden = !warns.length;
@@ -702,11 +721,11 @@
         const removed = rs.reduce((a, r) => a + (r.removed || 0), 0);
         const rep = mergeReports(rs);
         const failed = rs.filter(r => r.error).length;
-        const heads = msg.headers || [];
-        const extra = rs.flatMap(r => (r.log && r.log.warnings || []).map(w => r.name + '：' + w)).concat(heads.flatMap(h => h.warnings));
+        const merged = msg.merged || [];
+        const extra = rs.flatMap(r => (r.log && r.log.warnings || []).map(w => r.name + '：' + w));
         status(rep.errors || extra.length ? 'warn' : 'success',
           `已处理 ${rs.length - failed} 个画板：改名 ${sum('renamed')} 个、新建热区 ${sum('hotspots')} 个${removed ? `，删除隐藏图层 ${removed} 个` : ''}。` +
-          heads.map(h => `${h.boards} 个分类页已合并到「${esc(h.name)}」，选中按钮 active_ 在画板外<button class="link-btn" data-focus="${esc(h.id)}" title="在画布上定位"><svg class="icon"><use href="#i-locate"/></svg></button>。`).join('') +
+          merged.map(h => `${h.boards} 个分类页已合并到「${esc(h.name)}」<button class="link-btn" data-focus="${esc(h.id)}" title="在画布上定位"><svg class="icon"><use href="#i-locate"/></svg></button>。`).join('') +
           (rep.errors ? `还有 ${rep.errors} 个规范错误，见下方。` : '规范检查没有错误，可撤销（Ctrl/⌘ + Z）。') + extra.map(w => '<br>' + esc(w)).join(''));
         document.querySelectorAll('#status-text [data-focus]').forEach(b => { b.onclick = () => post({ type: 'focus', id: b.dataset.focus }); });
         renderReport(rep, '批量应用后自动检查');
@@ -722,11 +741,15 @@
           `已改名 ${l.renamed} 个、新建热区 ${l.hotspots} 个${extra}。` +
           (msg.report.errors ? `还有 ${msg.report.errors} 个规范错误，见下方。` : '规范检查通过，可撤销（Ctrl/⌘ + Z）。') + (l.warnings || []).map(w => '<br>' + esc(w)).join(''));
         renderReport(msg.report, '应用后自动检查');
+      } else if (msg.type === 'flattened') {
+        loading($('btn-flatten'), false);
+        const inst = msg.instances ? `组件和组件实例里的 ${msg.instances} 个自动布局没有动。` : '';
+        status(msg.frames ? 'success' : 'info', (msg.frames ? `已把 ${msg.boards} 个画板里的 ${msg.frames} 个自动布局转成普通画板，可撤销（Ctrl/⌘ + Z）。` : '没有需要转换的自动布局。') + inst);
       } else if (msg.type === 'report') {
         loading($('btn-validate'), false);
         renderReport(msg.report, msg.rootName);
       } else if (msg.type === 'error') {
-        ['btn-analyze', 'btn-apply', 'btn-validate'].forEach(id => loading($(id), false));
+        ['btn-analyze', 'btn-apply', 'btn-validate', 'btn-flatten'].forEach(id => loading($(id), false));
         status('error', esc(msg.message));
       }
     };

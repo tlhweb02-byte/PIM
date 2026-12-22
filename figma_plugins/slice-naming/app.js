@@ -170,6 +170,10 @@
     function visibleKids(n) {
       return hasKids(n) ? n.children.filter(isVisible) : [];
     }
+    function isBgName(name) {
+      const p = parseName(name);
+      return !!p && p.prefix === "cut_" && /^(bg|background|背景图?)$/i.test(p.custom);
+    }
     function similar(a, b) {
       return Math.abs(a.width - b.width) <= 2 && Math.abs(a.height - b.height) <= 2;
     }
@@ -357,11 +361,25 @@
       }
       return out;
     }
+    function pathIds(root, nodes) {
+      const ids = /* @__PURE__ */ new Set();
+      for (const n of nodes) for (let p = n.parent; p && p !== root; p = p.parent) ids.add(p.id);
+      return ids;
+    }
+    function outsideItems(root, stops) {
+      const path = pathIds(root, stops), skip = new Set(stops.map((n) => n.id)), out = [];
+      const walk = (n) => visibleKids(n).forEach((c) => {
+        if (path.has(c.id)) walk(c);
+        else if (!skip.has(c.id)) out.push(c);
+      });
+      walk(root);
+      return out;
+    }
     async function buildPlan(root, opts) {
-      opts = Object.assign({ hotspots: true, expandTabs: false, fillPanels: true, keepNamed: true, liftWrapper: true, removeHidden: true, numberTabs: false, minCard: 40 }, opts || {});
+      opts = Object.assign({ hotspots: true, flatten: true, fillPanels: false, keepNamed: true, liftWrapper: true, removeHidden: true, numberTabs: false, minCard: 40 }, opts || {});
       figma.skipInvisibleInstanceChildren = false;
       const warnings = [];
-      const plan = { rootId: root.id, rootName: root.name, steps: [], warnings, tab: null };
+      const plan = { rootId: root.id, rootName: root.name, steps: [], warnings, tab: null, flatten: !!opts.flatten };
       if (root.type !== "FRAME") warnings.push("\u9009\u4E2D\u7684\u4E0D\u662F Frame\uFF1Abase_ \u5FC5\u987B\u662F Frame\u3002");
       const rootParsed = parseName(root.name);
       plan.steps.push({
@@ -393,12 +411,11 @@
         if (ordered) {
           panels = ordered.panels;
           const off = panels.filter((p) => !isVisible(p)).length;
-          if (off) warnings.push(opts.expandTabs ? `\u6709 ${off} \u4E2A TAB \u9762\u677F\u662F\u9690\u85CF\u7684\uFF0C\u5E94\u7528\u65F6\u4F1A\u663E\u793A\u51FA\u6765\u5E76\u6A2A\u5411\u5C55\u5F00\uFF08\u4E0D\u4F1A\u5F53\u9690\u85CF\u56FE\u5C42\u5220\u6389\uFF09\u3002` : `\u6709 ${off} \u4E2A TAB \u9762\u677F\u662F\u9690\u85CF\u7684\uFF0C\u5E94\u7528\u65F6\u4F1A\u663E\u793A\u51FA\u6765\uFF08\u539F\u4F4D\u4E0D\u52A8\uFF0C\u4E0D\u4F1A\u5F53\u9690\u85CF\u56FE\u5C42\u5220\u6389\uFF09\u3002`);
+          if (off) warnings.push(`\u6709 ${off} \u4E2A TAB \u9762\u677F\u662F\u9690\u85CF\u7684\uFF0C\u5E94\u7528\u65F6\u4F1A\u663E\u793A\u51FA\u6765\u5E76\u6A2A\u5411\u6392\u5F00\uFF08\u4E0D\u4F1A\u5F53\u9690\u85CF\u56FE\u5C42\u5220\u6389\uFF09\u3002`);
           if (!ordered.sure) warnings.push("TAB \u9762\u677F\u53E0\u653E\u5728\u4E00\u8D77\uFF0C\u5206\u4E0D\u51FA\u5148\u540E\uFF0C\u6309\u56FE\u5C42\u987A\u5E8F\u5BF9\u5E94\u6309\u94AE\uFF0C\u8BF7\u6838\u5BF9 panel_ \u7684\u5185\u5BB9\u3002");
         }
         const activeIndex = Math.max(0, tab.items.findIndex((it) => it.componentProperties[tab.prop] && it.componentProperties[tab.prop].value === tab.active));
         plan.tab = {
-          expand: !!opts.expandTabs,
           // 批量时用来判断几个画板的按钮是不是同一套（同一分区、同一组件、文字和顺序都相同）
           key: JSON.stringify([root.parent ? root.parent.id : "", tab.setName, tab.prop, tab.active, tab.inactive, list.width >= list.height, texts, labels]),
           rest: content ? await restSignature(root, list, content) : "",
@@ -412,15 +429,19 @@
           active: tab.active,
           inactive: tab.inactive,
           setName: tab.setName,
-          fillPanels: !!opts.expandTabs && !!opts.fillPanels && !!content && !panels,
+          fillPanels: !!opts.fillPanels && !!content && !panels,
+          prefix: labels[activeIndex],
+          // 内容里的图层名带着它，复制面板时换成各自的 TAB 名
           items: tab.items.map((it, i) => ({ id: it.id, label: labels[i], from: it.name, text: texts[i] }))
         };
         if (!content && !panels) warnings.push("TAB \u65C1\u8FB9\u6CA1\u6709\u627E\u5230\u5185\u5BB9\u533A\uFF0Ctab_content_ \u9700\u8981\u624B\u52A8\u8865 panel_\u3002");
-        if (panels) panels.forEach((p, i) => contentJobs.push({ container: p, inPanel: true, label: labels[i] }));
-        else if (content) contentJobs.push({ container: content, inPanel: true });
-        const skipInTab = [list].concat(content || [], panels || []);
-        contentJobs.push({ container: wrapper, skipIds: new Set(skipInTab.map((n) => n.id)) });
-        for (let w = wrapper; w !== root; w = w.parent) contentJobs.push({ container: w.parent, skipIds: /* @__PURE__ */ new Set([w.id]) });
+        const job = (n, i) => contentJobs.push(!hasKids(n) || n.type === "INSTANCE" ? { container: n.parent, only: n, inPanel: true, label: labels[i], panel: i } : { container: n, inPanel: true, label: labels[i], panel: i });
+        if (panels) panels.forEach(job);
+        else if (content) job(content, activeIndex);
+        const stops = [list].concat(content || [], panels || []);
+        const outside = outsideItems(root, stops);
+        plan.tab.bgCount = outside.length;
+        for (const n of outside) contentJobs.push({ container: n.parent, only: n, hotOnly: true });
       } else if (!tabDone) {
         contentJobs.push({ container: root });
       }
@@ -441,8 +462,7 @@
       const hotEntries = [];
       for (const job of contentJobs) {
         let c = job.container;
-        const skip = job.skipIds || /* @__PURE__ */ new Set();
-        if (!job.inPanel && c === root && !tab) {
+        if (!job.inPanel && !job.only && c === root) {
           let w = c, chain = [];
           while (true) {
             const ks = visibleKids(w);
@@ -456,29 +476,31 @@
           }
           c = chain.length ? w : c;
         }
-        const targets = visibleKids(c).filter((k) => !skip.has(k.id));
+        const targets = job.only ? [job.only] : visibleKids(c);
         for (const t of targets) {
           if (sliderIds.has(t.id)) continue;
           const parsed = parseName(t.name);
           if (parsed && opts.keepNamed) continue;
           const bg = isBackground(t, c);
           const pre = job.label || "";
-          cutEntries.push({ kind: "rename", id: t.id, role: "cut_", from: t.name, name: makeName("cut_", pre + (bg ? "\u80CC\u666F" : labelOf(t, "\u56FE\u7247"))), container: c.id, panel: !!job.inPanel });
+          if (!job.hotOnly) cutEntries.push({ kind: "rename", id: t.id, role: "cut_", from: t.name, name: makeName("cut_", pre + (bg ? "bg" : labelOf(t, "\u56FE\u7247"))), container: c.id });
           if (opts.hotspots) {
             const cards = bg ? [] : findCards(t, opts.minCard);
             const cardIds = new Set(cards.map((x) => x.id));
-            cards.forEach((card, i) => hotEntries.push({ kind: "hotspot", targetId: card.id, containerId: c.id, role: "hotspot_", from: "\u5361\u7247 " + card.name, name: makeName("hotspot_", pre + labelOf(card, "\u5361\u7247")), panel: !!job.inPanel }));
-            for (const a of findActions(t, cardIds)) hotEntries.push({ kind: "hotspot", targetId: a.node.id, containerId: c.id, role: "hotspot_", from: "\u6309\u94AE " + a.label, name: makeName("hotspot_", pre + a.label), panel: !!job.inPanel });
+            const holder = job.hotOnly ? root.id : c.id;
+            cards.forEach((card) => hotEntries.push({ kind: "hotspot", targetId: card.id, containerId: holder, role: "hotspot_", from: "\u5361\u7247 " + card.name, name: makeName("hotspot_", pre + labelOf(card, "\u5361\u7247")), panel: job.panel }));
+            for (const a of findActions(t, cardIds)) hotEntries.push({ kind: "hotspot", targetId: a.node.id, containerId: holder, role: "hotspot_", from: "\u6309\u94AE " + a.label, name: makeName("hotspot_", pre + a.label), panel: job.panel });
           }
         }
       }
+      plan.addBg = !tab && !tabDone && root.type === "FRAME" && hasPaint(root) && !cutEntries.some((e) => isBgName(e.name)) && !root.findAll((n) => isBgName(n.name)).length;
       for (const s of sliders) {
         for (const k of visibleKids(s.content)) {
           if (parseName(k.name) && opts.keepNamed) continue;
           cutEntries.push({ kind: "rename", id: k.id, role: "cut_", from: k.name, name: makeName("cut_", labelOf(k, "\u56FE\u7247")), container: s.content.id });
         }
       }
-      const tabNames = [];
+      const tabNames = plan.tab || plan.addBg ? ["cut_bg"] : [];
       if (plan.tab) plan.tab.items.forEach((it) => tabNames.push("cut_" + it.label + "\u9009\u4E2D", "cut_" + it.label + "\u672A\u9009\u4E2D", panelName(it.label)));
       const renamedIds = new Set(cutEntries.map((e) => e.id).concat(root.id));
       const kept = root.findAll((n) => !renamedIds.has(n.id) && !!parseName(n.name)).map((n) => n.name);
@@ -488,7 +510,7 @@
         delete it.text;
       });
       if (plan.tab && plan.tab.fillPanels && plan.tab.items.length > 1) {
-        warnings.push(`\u5185\u5BB9\u533A\u53EA\u6709 1 \u4EFD\uFF0C\u4F1A\u590D\u5236\u6210 ${plan.tab.items.length} \u4E2A panel_ \u5E76\u6A2A\u5411\u5C55\u5F00\uFF0C\u540E\u9762\u51E0\u4E2A\u8BF7\u6362\u6210\u5404\u81EA TAB \u7684\u5185\u5BB9\u3002`);
+        warnings.push(`\u5185\u5BB9\u533A\u53EA\u6709 1 \u4EFD\uFF0C\u4F1A\u590D\u5236\u6210 ${plan.tab.items.length} \u4E2A panel_ \u5E76\u6A2A\u5411\u6392\u5F00\uFF0C\u590D\u5236\u51FA\u6765\u7684\u8BF7\u6362\u6210\u5404\u81EA TAB \u7684\u5185\u5BB9\u3002`);
       }
       return plan;
     }
@@ -499,6 +521,7 @@
     }
     function placeAt(node, parent, absX, absY) {
       if (isAutoLayout(parent)) node.layoutPositioning = "ABSOLUTE";
+      while (parent.type === "GROUP") parent = parent.parent;
       const o = origin(parent);
       node.x = absX - o.x;
       node.y = absY - o.y;
@@ -558,16 +581,65 @@
       }
       return true;
     }
-    function spreadPanels(tc, panels) {
-      if (isAutoLayout(tc)) tc.layoutMode = "NONE";
-      let x = 0;
-      for (const p of panels) {
-        p.visible = true;
-        tc.appendChild(p);
-        p.x = x;
-        p.y = 0;
-        x += p.width + 40;
+    function flattenOne(f, keepOrder) {
+      if (!isAutoLayout(f)) return false;
+      const kids = f.children.slice(), w = f.width, h = f.height, reversed = f.itemReverseZIndex;
+      const boxes = kids.map((k) => ({ x: k.x, y: k.y, w: k.width, h: k.height }));
+      f.layoutMode = "NONE";
+      if (f.width !== w || f.height !== h) f.resizeWithoutConstraints(w, h);
+      if (reversed && !keepOrder) kids.slice().reverse().forEach((k) => f.appendChild(k));
+      kids.forEach((k, i) => {
+        const b = boxes[i];
+        if (k.type !== "TEXT" && "resizeWithoutConstraints" in k && (Math.abs(k.width - b.w) > 0.01 || Math.abs(k.height - b.h) > 0.01)) k.resizeWithoutConstraints(b.w, b.h);
+        if (Math.abs(k.x - b.x) > 1e-3) k.x = b.x;
+        if (Math.abs(k.y - b.y) > 1e-3) k.y = b.y;
+      });
+      return true;
+    }
+    function flatten(root, keepOrderIds) {
+      const res = { frames: 0, instances: 0 };
+      const walk = (n) => {
+        if (n.type === "INSTANCE" || n.type === "COMPONENT" || n.type === "COMPONENT_SET") {
+          if (isAutoLayout(n)) res.instances++;
+          return;
+        }
+        if (n.type === "FRAME" && flattenOne(n, keepOrderIds && keepOrderIds.has(n.id))) res.frames++;
+        if (hasKids(n)) n.children.slice().forEach(walk);
+      };
+      walk(root);
+      return res;
+    }
+    function copyCorners(from, to) {
+      for (const k of ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"]) if (from[k]) to[k] = from[k];
+    }
+    function paintCopy(n, name) {
+      const r = figma.createRectangle();
+      r.name = name;
+      r.resize(Math.max(1, n.width), Math.max(1, n.height));
+      r.fills = "fills" in n && Array.isArray(n.fills) ? n.fills : [];
+      if ("strokes" in n && n.strokes.length) {
+        r.strokes = n.strokes;
+        if (typeof n.strokeWeight === "number") r.strokeWeight = n.strokeWeight;
+        if (n.strokeAlign) r.strokeAlign = n.strokeAlign;
       }
+      if ("effects" in n && n.effects.length) r.effects = n.effects;
+      if (typeof n.opacity === "number") r.opacity = n.opacity;
+      copyCorners(n, r);
+      return r;
+    }
+    function paintShows(n) {
+      if (!hasPaint(n)) return false;
+      const solid = (x) => {
+        const f = "fills" in x && Array.isArray(x.fills) ? x.fills.filter((p2) => p2.visible !== false) : [];
+        return f.length === 1 && f[0].type === "SOLID" && (f[0].opacity === void 0 || f[0].opacity === 1) ? f[0].color : null;
+      };
+      const has = (x, k) => k in x && Array.isArray(x[k]) && x[k].some((p2) => p2.visible !== false);
+      const c = solid(n);
+      if (!c || has(n, "strokes") || has(n, "effects")) return true;
+      let p = n.parent;
+      while (p && p.type !== "PAGE" && p.type !== "SECTION" && !hasPaint(p)) p = p.parent;
+      const u = p && p.type !== "PAGE" && p.type !== "SECTION" ? solid(p) : null;
+      return !u || ["r", "g", "b"].some((k) => Math.abs(u[k] - c[k]) > 2e-3);
     }
     function addHotspot(container, target, name) {
       const b = absBox(target);
@@ -605,7 +677,8 @@
         }
         root.insertChild(0, w);
         placeAt(w, root, b.x, b.y);
-        w.name = "cut_\u80CC\u666F" + (bg++ ? bg : "");
+        bg++;
+        w.name = "cut_bg" + (bg > 1 || root.findAll((n) => n !== w && n.name === "cut_bg").length ? bg + 1 : "");
         created.push(w.id);
       }
       return created;
@@ -636,13 +709,6 @@
       }
       return missText;
     }
-    async function addTabStates(header, list, t) {
-      const inactiveList = list.clone();
-      const activeList = list.clone();
-      header.insertChild(0, activeList);
-      header.insertChild(1, inactiveList);
-      return { activeList, inactiveList, missText: await setTabStates(activeList, inactiveList, t) };
-    }
     async function restSignature(root, list, content) {
       const path = /* @__PURE__ */ new Set();
       for (const n of [list, content]) for (let p = n; p; p = p.parent) {
@@ -668,7 +734,7 @@
         if (!t) continue;
         t.shared = t.keep = false;
         t.unshared = "";
-        if (t.skip || t.expand || t.panelIds || !t.contentId) continue;
+        if (t.skip || t.panelIds || !t.contentId) continue;
         groups.set(t.key, (groups.get(t.key) || []).concat(p));
       }
       const shared = [];
@@ -696,59 +762,228 @@
       }
       return shared;
     }
-    async function mergeTabs(members, opts) {
-      const gap = 80;
-      const main = members[0], t = main.plan.tab, root = main.item.root, parent = root.parent;
-      const list = await get(t.listId), mainContent = await get(main.item.log.contentId);
-      const topIn = (n) => root.y + origin(n).y - origin(root).y;
+    const PANEL_GAP = 40;
+    async function buildTab(members) {
+      const main = members[0], root = main.root, t = main.plan.tab, log = main.log;
+      const labels = t.items.map((it, i) => sanitize(it.label) || "tab" + (i + 1));
+      const list = await get(t.listId);
+      const W = root.width, H0 = root.height;
+      const pages = [];
+      let mainPath = null;
+      for (const m of members) {
+        const mt = m.plan.tab, l = await get(mt.listId), nodes = [];
+        for (const id of mt.panelIds || (mt.contentId ? [mt.contentId] : [])) nodes.push(await get(id));
+        const path = pathIds(m.root, [l].concat(nodes));
+        flattenOne(m.root);
+        for (const id of path) {
+          const n = await get(id);
+          if (n.type === "FRAME") flattenOne(n);
+        }
+        if (m === main) mainPath = path;
+        const shown = nodes.find(isVisible) || nodes[0];
+        const o = origin(m.root);
+        nodes.forEach((n, i) => {
+          const a = origin(shown);
+          pages.push({ m, node: n, index: mt.panelIds ? i : mt.activeIndex, at: { x: a.x - o.x, y: a.y - o.y } });
+        });
+      }
+      pages.sort((a, b) => a.index - b.index);
+      const H = Math.max(...members.map((m) => m.root.height));
+      const grow = H - H0;
+      const contentEnd = Math.max(0, ...pages.filter((p) => p.m === main).map((p) => p.at.y + p.node.height));
+      const tabFrame = newFrame("tab_", W, H), tc = newFrame("tab_content_", W, H);
+      root.appendChild(tabFrame);
+      placeAt(tabFrame, root, origin(root).x, origin(root).y);
+      tabFrame.appendChild(tc);
+      tc.x = tc.y = 0;
+      log.created.push(tabFrame.id, tc.id);
+      const panels = [];
+      for (const pg of pages) {
+        const n = pg.node, label = labels[pg.index];
+        const p = newFrame(panelName(label), W, Math.max(pg.m.root.height, pg.at.y + n.height));
+        p.clipsContent = true;
+        tc.appendChild(p);
+        p.x = p.y = 0;
+        n.visible = true;
+        const o = origin(n);
+        const put = (k) => {
+          const q = origin(k);
+          p.appendChild(k);
+          k.x = pg.at.x + q.x - o.x;
+          k.y = pg.at.y + q.y - o.y;
+        };
+        const hot = [];
+        for (const h of pg.m.log.hot) if (h.panel === pg.index) {
+          const r = await figma.getNodeByIdAsync(h.id);
+          if (r) hot.push(r);
+        }
+        if (!hasKids(n) || n.type === "INSTANCE") put(n);
+        else {
+          if (n.type === "FRAME") flattenOne(n);
+          if (paintShows(n)) {
+            const r = paintCopy(n, makeName("cut_", label + "bg"));
+            p.appendChild(r);
+            r.x = pg.at.x;
+            r.y = pg.at.y;
+            log.created.push(r.id);
+          }
+          const box = absBox(n);
+          if (n.clipsContent && visibleKids(n).some((k) => !contains(box, absBox(k), 1))) {
+            n.name = "\u5185\u5BB9";
+            put(n);
+          } else {
+            n.children.slice().forEach(put);
+            if (!n.removed) n.remove();
+          }
+        }
+        hot.forEach(put);
+        panels[pg.index] = p;
+        log.created.push(p.id);
+      }
+      if (t.fillPanels && members.length === 1 && pages.length === 1) {
+        const src = panels[pages[0].index], old = t.prefix;
+        labels.forEach((label, i) => {
+          if (panels[i]) return;
+          const c = src.clone();
+          c.name = panelName(label);
+          tc.appendChild(c);
+          namedLayers(c).forEach((n) => {
+            const p = parseName(n.name);
+            if (p.custom) n.name = makeName(p.prefix, label + (p.custom.startsWith(old) ? p.custom.slice(old.length) : p.custom));
+          });
+          panels[i] = c;
+          log.created.push(c.id);
+        });
+      }
+      let x = 0;
+      for (const p of panels.filter(Boolean)) {
+        tc.appendChild(p);
+        p.x = x;
+        p.y = 0;
+        x += p.width + PANEL_GAP;
+      }
+      const lo = origin(list), bar = paintShows(list) ? paintCopy(list, "TAB\u5E95\u6761") : null;
+      const header = newFrame("tab_header_", list.width, list.height);
+      tabFrame.appendChild(header);
+      placeAt(header, tabFrame, lo.x, lo.y);
+      if (hasPaint(list)) {
+        list.fills = [];
+        if ("strokes" in list) list.strokes = [];
+        if ("effects" in list) list.effects = [];
+      }
       const activeList = list.clone();
-      parent.appendChild(activeList);
+      header.appendChild(activeList);
+      header.appendChild(list);
+      if ("layoutPositioning" in list && list.layoutPositioning === "ABSOLUTE") list.layoutPositioning = activeList.layoutPositioning = "AUTO";
+      list.x = list.y = activeList.y = 0;
+      activeList.x = W + PANEL_GAP;
       const missText = await setTabStates(activeList, list, t);
-      const contents = [];
-      for (const m of members.slice(1)) {
-        const board = m.item.root, tc = await get(m.item.log.contentId), panel = tc.children[0];
-        const report = await validate(board, opts);
-        parent.appendChild(tc);
-        tc.name = "tab_content_" + panel.name.slice("panel_".length);
-        if (!hasPaint(panel) && Array.isArray(board.fills)) tc.fills = board.fills;
-        const keep = new Set([tc.id].concat(tc.findAll(() => true).map((n) => n.id)));
-        report.issues = report.issues.filter((i) => keep.has(i.id));
-        report.errors = report.issues.filter((i) => i.level === "error").length;
-        report.warns = report.issues.filter((i) => i.level === "warn").length;
-        m.item.report = report;
-        board.remove();
-        contents.push(tc);
+      if (missText.length) log.warnings.push(missTextWarning(missText));
+      log.created.push(header.id, activeList.id);
+      log.mutated.push(list.id);
+      const top = origin(root);
+      if (grow > 0) {
+        const rest = root.children.filter((c) => c !== tabFrame);
+        const stretch = (n) => {
+          if (mainPath.has(n.id)) {
+            visibleKids(n).forEach(stretch);
+            if (n.type === "FRAME") n.resizeWithoutConstraints(n.width, n.height + grow);
+            return;
+          }
+          const y = origin(n).y - top.y;
+          if (y >= contentEnd - 1 && y > 0) n.y += grow;
+          else if (["FRAME", "RECTANGLE"].includes(n.type) && n.height >= H0 * 0.5 && y + n.height >= H0 - 2) n.resizeWithoutConstraints(n.width, n.height + grow);
+        };
+        rest.forEach(stretch);
+        root.resizeWithoutConstraints(W, H);
       }
-      const moving = new Set([activeList.id].concat(contents.map((n) => n.id)));
-      const box = (n) => ({ x: n.x, y: n.y, w: n.width, h: n.height });
-      const blocks = parent.children.filter((c) => !moving.has(c.id) && isVisible(c) && c.type !== "SLICE" && (c === root || !contains(box(c), box(root), 1)));
-      const hit = (n, x2, y2) => blocks.find((c) => x2 < c.x + c.width && x2 + n.width > c.x && y2 < c.y + c.height && y2 + n.height > c.y);
-      const slide = (n, x2, y2) => {
-        for (let c = hit(n, x2, y2); c; c = hit(n, x2, y2)) x2 = c.x + c.width + gap;
-        return x2;
+      const bg = newFrame("cut_bg", W, H);
+      bg.clipsContent = true;
+      if (Array.isArray(root.fills)) bg.fills = root.fills;
+      copyCorners(root, bg);
+      root.insertChild(0, bg);
+      placeAt(bg, root, top.x, top.y);
+      log.created.push(bg.id);
+      const outside = [];
+      const move = (n, to) => {
+        const o = origin(n);
+        to.appendChild(n);
+        placeAt(n, to, o.x, o.y);
       };
-      const y = topIn(mainContent), listY = topIn(list);
-      let x = root.x + root.width + gap;
-      for (const tc of contents) {
-        x = slide(tc, x, y);
-        tc.x = x;
-        tc.y = y;
-        x += tc.width + gap;
+      const settle = (n) => {
+        if (mainPath.has(n.id) && parseName(n.name)) n.name = "\u80CC\u666F";
+        if (parseName(n.name) && !isBgName(n.name)) {
+          outside.push(n);
+          return;
+        }
+        if (hasKids(n) && n.type !== "INSTANCE" && namedLayers(n).some((c) => !isBgName(c.name))) {
+          if (hasPaint(n)) {
+            const r = paintCopy(n, "\u80CC\u666F"), o = origin(n);
+            bg.appendChild(r);
+            placeAt(r, bg, o.x, o.y);
+          }
+          n.children.slice().forEach(settle);
+          outside.filter((k) => k.parent === n).forEach((k) => move(k, root));
+          if (!n.removed) n.remove();
+          return;
+        }
+        if (mainPath.has(n.id) && !hasPaint(n) && !n.children.length) {
+          n.remove();
+          return;
+        }
+        if (isBgName(n.name)) n.name = "\u80CC\u666F";
+        move(n, bg);
+      };
+      root.children.filter((c) => c !== bg && c !== tabFrame).forEach(settle);
+      if (bar) {
+        bg.appendChild(bar);
+        placeAt(bar, bg, lo.x, lo.y);
       }
-      const isSection = parent.type === "SECTION";
-      const spot = [[root.x - activeList.width - 40, listY], [root.x, root.y + root.height + gap]].find(([sx, sy]) => !hit(activeList, sx, sy) && (!isSection || sx >= 0 && sx + activeList.width <= parent.width && sy + activeList.height <= parent.height)) || [slide(activeList, x, listY), listY];
-      activeList.x = spot[0];
-      activeList.y = spot[1];
-      if (isSection) {
-        const placed = contents.concat(activeList);
-        const right = Math.max(...placed.map((n) => n.x + n.width)), bottom = Math.max(...placed.map((n) => n.y + n.height));
-        if (right > parent.width || bottom > parent.height) parent.resizeWithoutConstraints(right > parent.width ? right + gap : parent.width, bottom > parent.height ? bottom + gap : parent.height);
+      outside.forEach((n) => move(n, root));
+      root.clipsContent = false;
+      for (const m of members.slice(1)) m.root.remove();
+      dedupe(namedLayers(root).filter((n) => ["cut_", "hotspot_", "longslider_"].includes(parseName(n.name).prefix)));
+    }
+    function namedLayers(root) {
+      const out = [];
+      const walk = (n) => {
+        if (!hasKids(n) || n.type === "INSTANCE") return;
+        for (const c of n.children) {
+          const p = parseName(c.name);
+          if (p) out.push(c);
+          if (!p || p.prefix !== "cut_") walk(c);
+        }
+      };
+      walk(root);
+      return out;
+    }
+    function makeRoom(root) {
+      const parent = root.parent;
+      if (!parent || parent.type !== "PAGE" && parent.type !== "SECTION") return "";
+      const o = origin(root);
+      let w = root.width, h = root.height;
+      for (const n of namedLayers(root)) if (/^(panel_|active_)/i.test(n.name)) {
+        const b = absBox(n);
+        w = Math.max(w, b.x - o.x + b.w);
+        h = Math.max(h, b.y - o.y + b.h);
       }
-      return { id: activeList.id, name: root.name, labels: t.items.map((it) => it.label), boards: members.length, warnings: missText.length ? [missTextWarning(missText)] : [] };
+      const self = { x: root.x, y: root.y, w: root.width, h: root.height };
+      const others = parent.children.filter((c) => c !== root && isVisible(c) && c.type !== "SLICE" && "width" in c).map((c) => ({ x: c.x, y: c.y, w: c.width, h: c.height })).filter((b) => !contains(b, self, 1));
+      const over = (b, ww, hh) => root.x < b.x + b.w && root.x + ww > b.x && root.y < b.y + b.h && root.y + hh > b.y;
+      let moved = "";
+      if (others.some((b) => over(b, w, h) && !over(b, self.w, self.h))) {
+        root.y = Math.max(...others.map((b) => b.y + b.h), self.y + self.h) + 80;
+        moved = "\u53F3\u8FB9\u653E\u4E0D\u4E0B\u6A2A\u5411\u6392\u5F00\u7684 TAB\uFF0C\u5DF2\u628A\u300C" + root.name + "\u300D\u632A\u5230\u65C1\u8FB9\u753B\u677F\u7684\u4E0B\u65B9\u3002";
+      }
+      if (parent.type === "SECTION") {
+        const r = root.x + w, b = root.y + h;
+        if (r > parent.width || b > parent.height) parent.resizeWithoutConstraints(r > parent.width ? r + 80 : parent.width, b > parent.height ? b + 80 : parent.height);
+      }
+      return moved;
     }
     async function applyBatch(plans, opts) {
       const groups = shareTabs(plans);
-      const results = [], done = /* @__PURE__ */ new Map(), headers = [];
+      const results = [], done = /* @__PURE__ */ new Map(), merged = [];
       for (const plan of plans) {
         const root = await figma.getNodeByIdAsync(plan.rootId);
         if (!root) {
@@ -758,8 +993,8 @@
         try {
           let removed = 0;
           if (opts && opts.removeHidden) removed = await removeHidden(root, plan.tab && !plan.tab.skip && plan.tab.panelIds);
-          const log = await applyPlan(plan);
-          const item = { name: root.name, log, removed, root };
+          const log = await applyPlan(plan, true);
+          const item = { name: root.name, log, removed, root, tab: !!plan.tab && !plan.tab.skip };
           done.set(plan, item);
           results.push(item);
         } catch (e) {
@@ -767,29 +1002,39 @@
         }
       }
       for (const g of groups) {
-        const ok = g.filter((p) => done.has(p)).map((p) => ({ plan: p, item: done.get(p) }));
+        const ok = g.filter((p) => done.has(p)).map((p) => Object.assign({ plan: p }, done.get(p)));
         if (!ok.length) continue;
         try {
-          headers.push(await mergeTabs(ok, opts));
+          await buildTab(ok);
+          merged.push({ id: ok[0].root.id, name: ok[0].root.name, boards: ok.length });
+          ok.slice(1).forEach((m) => {
+            done.get(m.plan).root = null;
+          });
         } catch (e) {
-          results.push({ name: ok[0].item.name, error: "\u5206\u7C7B\u9875\u6CA1\u80FD\u5408\u5E76\uFF1A" + (e && e.message || String(e)) });
+          results.push({ name: ok[0].name, error: "\u5206\u7C7B\u9875\u6CA1\u80FD\u5408\u5E76\uFF1A" + (e && e.message || String(e)) });
         }
+      }
+      for (const r of results) if (r.root && r.tab && !r.root.removed) {
+        const w = makeRoom(r.root);
+        if (w) r.log.warnings.push(w);
       }
       for (const r of results) {
         const root = r.root;
         delete r.root;
-        if (!root || r.report) continue;
+        if (!root || root.removed) continue;
         try {
           r.report = await validate(root, opts);
         } catch (e) {
           r.error = e && e.message || String(e);
         }
       }
-      return { results, headers };
+      return { results, merged };
     }
-    async function applyPlan(plan) {
+    async function applyPlan(plan, inBatch) {
       const root = await get(plan.rootId);
-      const log = { renamed: 0, hotspots: 0, created: [], mutated: [], warnings: [] };
+      const log = { renamed: 0, hotspots: 0, flattened: 0, hot: [], created: [], mutated: [], warnings: [] };
+      const t = plan.tab && !plan.tab.skip ? plan.tab : null;
+      if (plan.flatten) log.flattened = flatten(root, new Set(t ? [t.listId] : [])).frames;
       const hot = plan.steps.filter((s) => s.kind === "hotspot" && !s.skip);
       for (const s of hot) {
         const target = await figma.getNodeByIdAsync(s.targetId);
@@ -798,6 +1043,7 @@
         const r = addHotspot(container, target, s.name);
         log.hotspots++;
         log.created.push(r.id);
+        log.hot.push({ id: r.id, panel: s.panel });
       }
       for (const s of plan.steps.filter((x) => x.kind === "rename" && !x.skip)) {
         const n = await figma.getNodeByIdAsync(s.id);
@@ -814,6 +1060,13 @@
         const inner = await figma.getNodeByIdAsync(plan.lift.innerId);
         if (inner) log.created.push(...liftChildren(root, ws, inner));
       }
+      if (plan.addBg) {
+        const r = paintCopy(root, "cut_bg"), o = origin(root);
+        r.opacity = 1;
+        root.insertChild(0, r);
+        placeAt(r, root, o.x, o.y);
+        log.created.push(r.id);
+      }
       for (const s of plan.sliders || []) {
         if (s.skip) continue;
         const sc = await figma.getNodeByIdAsync(s.scrollerId);
@@ -826,112 +1079,10 @@
         log.created.push(ls.id);
         log.mutated.push(sc.id, ct.id);
       }
-      if (plan.tab && !plan.tab.skip) {
-        const t = plan.tab;
-        const list = await get(t.listId);
-        let tabFrame = await get(t.wrapperId);
-        if (t.wrapperIsRoot) {
-          const nodes = [list];
-          if (t.contentId) nodes.push(await get(t.contentId));
-          else if (t.panelIds) nodes.push(await get(t.panelIds[0]));
-          const boxes = nodes.map(absBox);
-          const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
-          const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
-          const f = newFrame("tab_", x1 - x0, y1 - y0);
-          root.appendChild(f);
-          placeAt(f, root, x0, y0);
-          for (const n of nodes) {
-            const o = origin(n);
-            f.appendChild(n);
-            placeAt(n, f, o.x, o.y);
-          }
-          tabFrame = f;
-          log.created.push(f.id);
-        } else {
-          tabFrame.name = "tab_";
-          log.mutated.push(tabFrame.id);
-        }
-        let header = null;
-        if (!t.shared) {
-          list.name = "\u539F\u7A3F\u9884\u89C8";
-          log.mutated.push(list.id);
-          const previewKids = visibleKids(list);
-          header = wrapInPlace(list, "tab_header_");
-          const { activeList, inactiveList, missText } = await addTabStates(header, list, t);
-          inactiveList.x = -(inactiveList.width + 40);
-          activeList.x = inactiveList.x - activeList.width - 40;
-          inactiveList.y = activeList.y = 0;
-          header.clipsContent = !t.expand;
-          if (missText.length) log.warnings.push(missTextWarning(missText));
-          log.created.push(header.id, activeList.id, inactiveList.id);
-          t.items.forEach((it, i) => {
-            const n = previewKids[i];
-            if (!n) return;
-            const on = n.componentProperties[t.prop] && n.componentProperties[t.prop].value === t.active;
-            n.name = (sanitize(it.label) || "TAB" + (i + 1)) + (on ? "\u9009\u4E2D" : "\u672A\u9009\u4E2D");
-            log.mutated.push(n.id);
-          });
-        }
-        const labels = t.items.map((it, i) => sanitize(it.label) || "tab" + (i + 1));
-        let tc = null;
-        if (t.panelIds) {
-          const panels = [];
-          for (const id of t.panelIds) panels.push(await get(id));
-          if (t.contentId) {
-            tc = await get(t.contentId);
-            tc.name = "tab_content_";
-            log.mutated.push(tc.id);
-          } else {
-            tc = wrapInPlace(panels.find(isVisible) || panels[0], "tab_content_");
-            log.created.push(tc.id);
-          }
-          panels.forEach((p, i) => {
-            p.name = panelName(labels[i]);
-            log.mutated.push(p.id);
-          });
-          if (t.expand) spreadPanels(tc, panels);
-          else panels.forEach((p) => {
-            p.visible = true;
-            if (p.parent !== tc) {
-              const o = origin(p);
-              tc.appendChild(p);
-              placeAt(p, tc, o.x, o.y);
-            }
-          });
-        } else if (t.contentId) {
-          const content = await get(t.contentId);
-          tc = wrapInPlace(content, "tab_content_");
-          content.name = panelName(labels[t.fillPanels ? 0 : t.activeIndex || 0]);
-          log.created.push(tc.id);
-          if (t.fillPanels) {
-            const panels = [content];
-            for (let i = 1; i < labels.length; i++) {
-              const c = content.clone();
-              c.name = panelName(labels[i]);
-              const inner = c.findAll((n) => {
-                const p = parseName(n.name);
-                return !!p && !!p.custom;
-              });
-              const entries = inner.map((n) => {
-                const p = parseName(n.name);
-                return { node: n, name: CANON[p.prefix] + sanitize(labels[i] + p.custom) };
-              });
-              dedupe(entries, root.findAll((n) => !!parseName(n.name)).map((n) => n.name));
-              entries.forEach((e) => {
-                e.node.name = e.name;
-              });
-              panels.push(c);
-              tc.appendChild(c);
-              log.created.push(c.id);
-            }
-            spreadPanels(tc, panels);
-          }
-        }
-        if (t.expand) {
-          if (header) unclip(header, root);
-          if (tc) unclip(tc, root);
-        }
-        log.contentId = tc ? tc.id : null;
+      if (t && !t.shared) {
+        await buildTab([{ root, plan, log }]);
+        const w = inBatch ? "" : makeRoom(root);
+        if (w) log.warnings.push(w);
       }
       return log;
     }
@@ -1026,10 +1177,7 @@
         const headers = named(tab, "tab_header_");
         const contents = named(tab, "tab_content_");
         if (!headers.length) {
-          const ina = named(tab, "inactive_")[0];
-          const outside = ina && root.parent && named(root.parent, "active_").some((a) => countCuts(a) === countCuts(ina));
-          if (outside) add("warn", tab, "\u9009\u4E2D\u6309\u94AE active_ \u548C\u5176\u4ED6\u5206\u7C7B\u9875\u7684 tab_content_ \u5728\u753B\u677F\u5916\u9762\uFF1B\u5BFC\u5165 utools plus ai \u524D\u8981\u5408\u6210\u624B\u518C\u7684 tab_header_ / tab_content_ \u7ED3\u6784");
-          else add("error", tab, "tab_ \u4E0B\u7F3A\u5C11 tab_header_");
+          add("error", tab, "tab_ \u4E0B\u7F3A\u5C11 tab_header_");
         }
         if (!contents.length) add("error", tab, "tab_ \u4E0B\u7F3A\u5C11 tab_content_");
         if (headers.length > 1) add("error", tab, "tab_ \u4E0B\u6709\u591A\u4E2A tab_header_");
@@ -1099,6 +1247,9 @@
         }
       }
       walk(root, { parentPrefix: "base_" });
+      if (stats.named && !namedLayers(root).some((n) => isBgName(n.name))) add("warn", root, "\u6CA1\u6709\u80CC\u666F\u5207\u56FE cut_bg");
+      const auto = [root].concat(namedLayers(root)).filter((n) => isAutoLayout(n) && n.type === "FRAME" && /^(base_|tab_|tab_content_|panel_)/i.test(n.name) && !/^tab_header_/i.test(n.name));
+      if (auto.length) add("warn", auto[0], `${auto.map((n) => n.name).slice(0, 3).join("\u3001")} \u8FD8\u662F\u81EA\u52A8\u5E03\u5C40\uFF0C\u53EF\u7528\u300C\u8F6C\u753B\u677F\u300D\u8F6C\u6210\u666E\u901A\u753B\u677F`);
       if (stats.named === 0) add("warn", root, "base_ \u4E0B\u6CA1\u6709\u4EFB\u4F55\u7EA6\u5B9A\u547D\u540D\u7684\u56FE\u5C42\uFF0C\u5DE5\u5177\u4F1A\u5168\u90E8\u5FFD\u7565");
       for (const [k, list] of panelNames) if (list.length > 1) list.forEach((n) => add("error", n, `panel_ \u81EA\u5B9A\u4E49\u540D\u79F0\u300C${k}\u300D\u91CD\u590D`));
       for (const [k, list] of names) {
@@ -1141,7 +1292,7 @@
       own.forEach((n) => n.remove());
       return own.length;
     }
-    return { buildPlan, applyPlan, shareTabs, applyBatch, validate, removeHidden, parseName, sanitize, makeName, CANON };
+    return { buildPlan, applyPlan, shareTabs, applyBatch, flatten, validate, removeHidden, parseName, sanitize, makeName, CANON };
   })();
   if (typeof figma !== "undefined" && figma.ui && typeof __html__ !== "undefined") {
     let topOf2 = function(n) {
@@ -1219,8 +1370,19 @@
           return post2({ type: "applied", log, removed, report });
         }
         if (msg.type === "applyBatch") {
-          const { results, headers } = await Core.applyBatch(msg.plans, msg.options);
-          return post2({ type: "batchApplied", results, headers });
+          const { results, merged } = await Core.applyBatch(msg.plans, msg.options);
+          return post2({ type: "batchApplied", results, merged });
+        }
+        if (msg.type === "flatten") {
+          const { roots } = currentRoots2();
+          if (!roots.length) return post2({ type: "error", message: "\u8BF7\u5148\u9009\u4E2D\u4E00\u4E2A\u753B\u677F\uFF0C\u6216\u9009\u4E2D\u4E00\u4E2A\u5206\u533A\u6279\u91CF\u8F6C\u6362\u3002" });
+          const res = { frames: 0, instances: 0, boards: roots.length };
+          for (const r of roots) {
+            const x = Core.flatten(r);
+            res.frames += x.frames;
+            res.instances += x.instances;
+          }
+          return post2(Object.assign({ type: "flattened" }, res));
         }
         if (msg.type === "validate") {
           const { roots } = currentRoots2();
