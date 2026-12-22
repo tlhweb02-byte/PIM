@@ -35,6 +35,9 @@ class BrandTests(unittest.TestCase):
     self.assertIn("__rakoTheme", page)  # 深色 / 浅色开关
     self.assertIn('=== "light" ? "light" : "dark"', page)  # 默认深色（用户要求）
     self.assertLess(page.index("__rakoTheme"), page.index('<div id="root">'))
+    self.assertIn("__rakoGlass", page)  # 液态玻璃
+    self.assertIn("Copyright (c) 2026 zminbo1", page)  # 移植来源的 MIT 声明
+    self.assertNotIn("<", (ASSETS / "glass.css").read_text(encoding="utf-8"))  # 有尖括号标签时 st.html 会丢掉整段样式
     self.assertIn("__pimNav", page)  # 导航毛玻璃的滚动监听
     self.assertEqual((self.dir / "favicon.png").read_bytes(), (ASSETS / "favicon.png").read_bytes())
 

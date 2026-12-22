@@ -318,6 +318,11 @@
   - 测试：`test_zg4`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「环境检测」菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
+- **液态玻璃**（用户要求，2026-12-23，参考 `github.com/zminbo1/liquid-glass-ui`）：导航（滚动后变成浮起的胶囊，页顶仍透明）、下拉菜单、弹窗、首页按钮。`assets/glass.js` 按元素尺寸算出折射位移贴图，做成 SVG 滤镜写到 `--lg-lens`；颜色、亮边、退路在 `assets/glass.css`。
+  - **没有直接引入原库，不要改回去**：它用一张不透明画布盖住并重画整页，不显示 iframe、阴影、渐变、系统控件，表格、上传框、标题「AI」流光和首页粒子都会坏。这里只移植了折射公式和材质参数（MIT，声明在 `glass.js` 开头和 `assets/glass.LICENSE.txt`，要保留）。
+  - 折射只有 Chromium（Chrome、Edge）有；Safari、Firefox 自动退回毛玻璃加亮边。只给浮在内容上面的东西加，正文、表格、输入框不加，玻璃不叠玻璃。
+  - 坑：祖先元素有 `filter`（`blur(0px)` 也算）或小于 1 的 `opacity` 时，按钮取不到背后的画面，折射会消失；所以首页的入场动画 `rise` 改成 `animation-fill-mode: backwards`。弹窗的底色在 `role="dialog"` 的上一层。
+  - `glass.js` 由 `tools/brand_frontend.py` 写进入口页，改后要重启；`glass.css` 刷新即生效。验证折射是否生效：在画面后面垫条纹背景截图，纯色背景看不出来。
 - **深色 / 浅色开关**（用户要求）：按钮在导航最右侧，默认深色（用户要求，不跟随系统），只有点过开关才存浏览器 `rako_theme`，选过浅色的人保持浅色。`assets/nav.js` 写进入口页 `<head>`，给 `<html>` 加 `data-theme`，并接管 `matchMedia("(prefers-color-scheme: …)")`，让 Streamlit 的 System 主题实时跟着换，不刷新页面（升级 Streamlit 后要看一下是否仍生效）。
   - 自写样式一律用 `motion.css` 里的颜色变量，**不要写死颜色**；Streamlit 自带控件的颜色在 `.streamlit/config.toml` 的 `[theme.light]` / `[theme.dark]`，不要在 `[theme]` 里加回 `base` 和颜色。
 - **全站页脚**（用户要求，2026-12-03，样式参考 pszhuli.com 的页脚）：`modules/site_footer.py` + `assets/footer.css`，`app.py` 在 `st.navigation(...).run()` 之后调用，每个页面底部都有。跟随网站深浅（用户要求）：浅色是浅灰底深色字、Logo 原样，深色是黑底浅色字、Logo 反白，颜色在 `footer.css` 顶部两段变量里，撑满正文区宽度（负边距抵消 Streamlit 正文区左右留白：窄于 864px 是 1rem，否则 5rem，升级 Streamlit 后要核对；不要改成 `100vw` 或 `cqw`，都含滚动条会横向溢出），有页脚的页面去掉正文底部留白。左边几列站内链接（设计工具、Figma 插件、AI 服务（AI 服务 + 三个检测页，原「环境检测」栏，2026-12-03 跟导航一起并入）、关于我们（作品集）、联系我们，电话取 `mod_ai.PHONE`），右边反白 Logo 和版权。不放电脑开关、VPN 订阅、账号；没有 ICP 备案号（香港服务器），不要编。改页面网址要同步 `COLUMNS`，`test_footer` 会核对。
