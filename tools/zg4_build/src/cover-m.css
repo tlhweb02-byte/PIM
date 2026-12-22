@@ -1,0 +1,4 @@
+.k-cover .stage{display:flex;flex-direction:column}.pf,h1,.ld,.idx,.cv{position:static;flex:none}.pf{width:100%}
+.cv{position:relative;left:auto;top:auto;font-size:64u;margin:-34u 0 0 -25u}
+h1{margin-top:64u;font-size:104u;line-height:124u}.ld{margin-top:28u;font-size:27u;line-height:44u;white-space:normal;text-wrap:balance}.ld br{display:none}
+.idx{width:auto;margin-top:40u}.idx li{width:33.33%}.idx i{font-size:22u}

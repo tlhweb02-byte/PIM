@@ -1,0 +1,45 @@
+/* ---------- AI 工作流：长版块，自然往下滚 ---------- */
+@font-face{font-family:"Z LatM";font-weight:400;font-display:swap;src:url(font/lat-400.woff2) format("woff2")}
+@font-face{font-family:"Z LatM";font-weight:500;font-display:swap;src:url(font/lat-600.woff2) format("woff2")}
+.k-ai{font-family:"Z LatM","Z Han","PingFang SC","Microsoft YaHei",sans-serif}
+.k-ai .pin{display:block}.wrap{position:relative;width:1760u;margin:auto;padding:60u 0 0}
+.k-ai h2{margin-top:16u;font-size:68u;line-height:102u}.k-ai .lead{margin-top:16u;line-height:38.8u;color:var(--mut)}.k-ai .tag{font-weight:500}
+.stats{display:grid;grid-template-columns:864u 424u 424u;gap:24u;margin-top:72u}
+.stats div{display:flex;flex-direction:column;justify-content:space-between;height:256u;padding:32u;border-radius:12u;background:#f0eee6;color:var(--mut);white-space:nowrap}.stats div:first-child{padding:32u 40u;background:var(--or);color:#fffefa}
+.stats b{font-size:59.8u;line-height:96.6u;color:var(--or)}.stats div:first-child b{font-size:88.4u;line-height:142.8u;color:inherit}.stats p{line-height:36u}
+.flow-h{display:flex;justify-content:space-between;align-items:center;margin-top:72u}.flow-h h3{font-size:36u;line-height:54u}.flow-h p{font-weight:500;color:var(--mut)}.flow-h .sm{font-size:22u;font-weight:400}
+.flow{display:flex;gap:12u;margin-top:28u;padding:40u;height:276u;border-radius:12u;background:#f0eee6}.flow li{position:relative;flex:none;width:326.4u}
+.flow i{display:block;width:48u;height:48u;border-radius:50%;background:var(--ink);color:#fffefa;font-size:20u;font-weight:500;line-height:48u;text-align:center}
+.flow b{display:block;margin-top:12u;font-size:28u;line-height:42u}.flow p{margin-top:12u;font-size:20u;line-height:30u;color:var(--mut)}
+.flow span{display:inline-block;margin-top:12u;padding:0 16u;border-radius:6u;background:#f4e4da;color:#a84a2a;font-size:20u;font-weight:500;line-height:40u}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:60u;right:0;top:23u;height:2u;background:#c9c3b6;transform-origin:left}
+/* 流程：圆点弹出 → 文字上浮 → 连线画向下一个 */
+.js .flow li>*{opacity:0;translate:0 40u;transition:opacity .7s var(--ease),translate .9s var(--ease);transition-delay:calc(var(--i)*220ms)}
+.js .flow li>i{translate:0;scale:.3;transition:opacity .4s,scale .9s cubic-bezier(.34,1.56,.64,1);transition-delay:calc(var(--i)*220ms)}
+.js .flow li::before{scale:0 1;transition:scale .55s var(--ease);transition-delay:calc(var(--i)*220ms + 160ms)}
+.js .flow.on li>*{opacity:1;translate:0;scale:1}.js .flow.on li::before{scale:1}
+.abs{display:grid;grid-template-columns:868u 868u;gap:24u;margin-top:28u}
+.ab{padding:32u;border:1px solid #e5e2da;border-radius:12u;background:#fffefa}.ab.w{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}.ab.w .txt{width:544u}
+.ab .hh{display:flex;justify-content:space-between;align-items:center;height:48u}.ab h4{font-size:32u;line-height:48u}.ab h4 span{margin-right:16u;font-size:26u;color:var(--or)}
+.ab .q{margin-top:20u;font-weight:500;line-height:36u}.ab .tx{margin-top:12u;line-height:38u;color:var(--mut)}.ab .or{margin-top:20u;font-weight:500;line-height:36u;color:var(--or)}
+.ab ul{display:flex;gap:8u}.ab.w ul{margin-top:20u}.ab li{padding:0 16u;border-radius:6u;background:#f0eee8;color:var(--mut);font-size:20u;font-weight:500;line-height:40u}
+.media{display:flex;gap:24u}.ab:not(.w) .media{margin-bottom:28u}.media figcaption{margin-top:12u;font-size:18u;font-weight:500;line-height:36u;color:var(--mut)}
+.shot{width:390u;height:480u;border-radius:8u;overflow:hidden;background:#f0eee6}.big .shot{height:420u}.w .shot{width:320u;height:428u}.w .wide .shot{width:760u}.shot>img{width:100%;height:100%;object-fit:cover}.thin .shot>img{width:160u;margin:auto}
+/* 图片由大缩回；“扩图”的横幅从竖版宽度向两侧展开 */
+.js .shot>img{scale:1.18;transition:scale 1.8s var(--ease) .25s}.js .on .shot>img{scale:1}.js .wide .shot{clip-path:inset(0 29% round 8u);transition:clip-path 1.7s cubic-bezier(.65,0,.2,1) .45s}.js .on .wide .shot{clip-path:inset(0 0 round 8u)}
+@media(hover:hover){.js .on .shot:hover>img{scale:1.05;transition:scale .6s var(--ease)}}
+.copy{height:100%;padding:0 32u;display:flex;flex-direction:column;justify-content:center;gap:16u;white-space:nowrap}.copy b{font-size:32u;line-height:48u}.copy p{font-size:26u;line-height:46u;color:var(--mut)}
+.copy.dk{background:#262320;color:#fffefa}.copy.dk i{font-weight:500;line-height:36u;color:#e58a68}.copy.dk b{font-size:45.6u;line-height:68u}.copy.dk p{font-size:24u;line-height:36u;color:inherit}
+.mods{height:100%;padding:32u;display:grid;gap:12u}.mods span{display:grid;place-items:center;border-radius:6u;background:#dfdbd1;font-size:22u;font-weight:500}
+.js .mods span{opacity:0;translate:-60u 0;transition:opacity .7s var(--ease),translate 1s var(--ease)}.js .mods span:nth-child(1){transition-delay:.35s}.js .mods span:nth-child(2){transition-delay:.5s}.js .mods span:nth-child(3){transition-delay:.65s}.js .on .mods span{opacity:1;translate:0}
+/* 时间对比：两条色带按同一把时间尺依次铺开，AI 流程先到头 */
+.cmp{margin-top:72u;padding:40u;border-radius:12u;background:#f0eee6}.cmp .flow-h{margin:0;height:70u}.cmp .big{font-size:46.8u;line-height:70u;color:var(--or)}
+.time{margin-top:32u}.row{display:flex;height:70u;margin-bottom:16u;line-height:70u}.row>b{width:182u;font-size:28u;white-space:nowrap}
+.bars{display:flex;gap:4u;width:1372u}.new .bars{width:782u}.bars span{flex:var(--w) 0 0;border-radius:4u;background:#d5d0c4;font-size:22u;font-weight:500;text-align:center}.bars u{text-decoration:none}
+.new .bars span{background:var(--or);color:#fffefa}.row>em{margin-left:24u;font-size:26u;font-weight:500;color:inherit;white-space:nowrap}.new>em{color:var(--or)}
+.js .bars span{clip-path:inset(0 100% 0 0);transition:clip-path .45s linear;transition-delay:calc(var(--i)*400ms)}.js .new .bars span{transition-duration:.25s;transition-delay:calc(var(--i)*225ms)}
+.js .row>em{opacity:0;transition:opacity .6s 2.2s}.js .new>em{transition-delay:1.3s}.js .time.on .bars span{clip-path:inset(0)}.js .time.on .row>em{opacity:1}
+.note{margin-top:32u;font-size:22u;line-height:33u;color:var(--mut)}
+.slogan{margin-top:72u;padding:56u 40u;border-radius:12u;background:#262320;color:#fffefa;font-size:39.6u;font-weight:500;line-height:59.4u;text-align:center}
+.k-ai .ft{position:relative;left:auto;right:auto;top:auto;margin-top:72u}
+

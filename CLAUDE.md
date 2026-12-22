@@ -302,6 +302,12 @@
   - 动效：章节圆章由小放大并在钉住时推近；品牌概览右侧大图从右往左展开、数字滚动；改版对照先让标题退场、两页升到顶，再同时滚到底（钉住 640svh）；五栏上下交错滑入；两张海报飞入张开。「减少动态效果」时不位移不钉住。
   - 右下角页码点开是章节目录（外观与设计稿一致，功能是加的）。
   - 测试：`test_zg3`（离线）。
+- `/zg4`（张歌 · 电商视觉设计作品集 2026，陶土橙海报封面，用户要求，2026-12-22）：与 `/zg`、`/zg2`、`/zg3` 各自独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，改文件不用重启 pim。文件在 `zg4/`，公开访问，**不要放别的文件**。nginx 配置 `/etc/nginx/snippets/pim-zg4.conf`（模板 `deploy/nginx-pim-zg4.conf`，443 块 include，备份 `pim.bak-zg4`）。没有放进导航和首页（用户没要求）。
+  - 内容来自 Figma 文件 `GnoLvrNIX2p9JuGi2Hbqvo` 的 node `281:2`（19 屏）。与 `/zg3` 逐屏比对，只有三处不同：封面（通栏 Portfolio 轮廓字、三张叠放照片）、AI 工作流版式、封底黑色二维码；其余 16 屏直接取 zg3 的成品。有电话、邮箱、微信二维码，所以 `noindex`。
+  - 生成方式见 `tools/zg4_build/README.md`（本机跑）。**不要手改 `zg4/` 里的文件**；改那 16 屏要先改 zg3 再重新生成。
+  - 沿用用户在 `/zg2` 上定的规矩：**封面封底静止、手机样机固定首屏、手机大图不放大**（`test_zg4`、`func.py` 核对）。
+  - 坑：`.pin` 的居中在新版 Edge / Chrome 里对块级元素也生效，手机上 AI 版块会按内容宽度收缩、被不换行的文案撑出屏幕，所以 `.wrap` 写了 `justify-self:stretch`，不要删。
+  - 测试：`test_zg4`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在「环境检测」菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
 - **深色 / 浅色开关**（用户要求）：按钮在导航最右侧，默认深色（用户要求，不跟随系统），只有点过开关才存浏览器 `rako_theme`，选过浅色的人保持浅色。`assets/nav.js` 写进入口页 `<head>`，给 `<html>` 加 `data-theme`，并接管 `matchMedia("(prefers-color-scheme: …)")`，让 Streamlit 的 System 主题实时跟着换，不刷新页面（升级 Streamlit 后要看一下是否仍生效）。

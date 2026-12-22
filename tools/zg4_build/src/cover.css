@@ -1,0 +1,13 @@
+/* ---------- 封面：陶土海报版，静止 ---------- */
+.c1,.c2{position:absolute;top:52u;font-size:20u;line-height:28u;letter-spacing:.13em}.c1{left:80u}.c2{right:80u;letter-spacing:.12em}
+.k-cover{--cr:#fffaf0;--cl:rgba(255,250,240,.4);background:#bd5734;color:var(--cr)}
+.k-cover .stage::before{content:"";position:absolute;left:80u;right:80u;top:105u;height:1px;background:var(--cl)}
+.k-cover .ft{color:var(--cr);border-color:var(--cl)}.k-cover .ft span::before{background:var(--cr)}.k-cover .pg:hover{color:#fff}.k-cover :focus-visible{outline-color:var(--cr)}
+.pf{position:absolute;left:80u;top:155u;width:1760u;height:auto}
+h1{position:absolute;left:80u;top:550u;font-size:93.24u;font-weight:700;line-height:111.888u;white-space:nowrap}h1 .sf{font-weight:400}
+.ld{position:absolute;left:80u;top:806u;line-height:40u;white-space:nowrap}
+.idx{position:absolute;left:80u;top:924u;width:600u;border-top:1px solid var(--cl);display:flex;padding-top:23u}.idx li{flex:none;width:210u;line-height:36u}.idx i{display:block;font-size:20u;line-height:28u;margin-bottom:8u}
+/* 三张照片用 em 排，1em = 设计稿 100px，手机上整组等比缩小 */
+.cv{position:absolute;left:744u;top:435u;width:11.24em;height:5.9em;font-size:100u}.cv img{position:absolute;border-radius:.12em;box-shadow:0 .18em .4em rgba(51,18,5,.28)}
+.cv .a{left:.28em;top:.18em;width:3.76em;height:5.54em;transform:rotate(-6deg)}.cv .b{left:3.63em;top:0;width:3.76em;height:5.54em}.cv .c{left:6.981em;top:.192em;width:3.988em;height:5.515em;transform:rotate(6deg)}
+
