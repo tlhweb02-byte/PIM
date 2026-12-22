@@ -4,6 +4,7 @@ from pathlib import Path
 import streamlit as st
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
+WORK_URL = "https://work.rako.im"  # 工作台（独立站点），导航「工作台」和首页第二屏按钮共用
 
 # (跳转的页面标题或网址, 首页上的名字, 一句话说明)；按顶部导航排序（用户要求），第一屏 AI 服务、第二屏网站标题不动。
 # 每一屏对应一个粒子形态（assets/particles.js 的 POINTS / VIEWS，顺序要一致）：
@@ -58,7 +59,7 @@ def render_ui(pages):
     with st.container(key="home-sec-1"):
         st.title("Rako 工作台", anchor=False)
         st.write("设计与运营的自动化工具。")
-        st.page_link(pages["表格转化"], label="开始使用", icon=":material/arrow_forward:")
+        st.page_link(WORK_URL, label="开始使用", icon=":material/arrow_forward:")
     for i, section in enumerate(SECTIONS[1:], start=2):
         _section(i, section, pages)
 

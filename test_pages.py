@@ -62,6 +62,9 @@ class PageTests(unittest.TestCase):
         # 首页每个章节都有标题，并带粒子脚本
         self.assertEqual([h.value for h in app.header], ["浣客 :rainbow[AI]", "Claude / ChatGPT 检测", "浣客生图", "图片压缩", "智能扩图",
                                                        "Figma 插件", "作品集", "表格转化", "品牌字体", "数据统计"])
+        # 第二屏「Rako 工作台」的按钮进独立的工作台站点
+        links = {e.proto.label: e.proto.page for e in app.get("page_link")}
+        self.assertEqual(links["开始使用"], "https://work.rako.im")
 
 
 class PcAccessTests(unittest.TestCase):
@@ -147,7 +150,7 @@ class NavGroupTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0, app.exception)
         nav = app.session_state["nav"]
         self.assertEqual(nav[":material/auto_awesome: AI 服务"], ["AI 服务", "Claude 检测", "Claude 检测", "ChatGPT 检测", "分流测试", "模型指纹检测"])
-        self.assertEqual(nav[""], ["首页", "表格转化", "longhui"])
+        self.assertEqual(nav[""], ["首页", "工作台", "表格转化", "longhui"])
         self.assertEqual(nav[":material/photo_library: 浣客生图"], ["智能扩图", "素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
         self.assertEqual(nav[":material/extension: Figma 插件"], ["浣客·图层搬家", "浣客·妙笔排图", "浣客·表格转稿", "浣客·切图命名"])
         self.assertNotIn("Figma 插件", nav[""])

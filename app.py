@@ -68,6 +68,9 @@ fingerprint = st.Page(mod_ai.FINGERPRINT_URL, title="模型指纹检测", icon="
 # 作品集是 nginx 直接提供的静态页，不是 Streamlit 页面，只能放完整网址跳转；入口所有人可见（用户要求）
 cv = st.Page("https://rako.im/cv", title="作品集", icon=":material/badge:")
 
+# 工作台是独立站点（work.rako.im，有自己的登录），新标签页打开；放在首页右边（用户要求，2026-12-22）
+work = st.Page(mod_home.WORK_URL, title="工作台", icon=":material/space_dashboard:")
+
 
 def home():
   mod_home.render_ui({p.title: p for p in (ai, claude, dam, compress, expand, figma_psd, excel, fonts, stats)})
@@ -76,7 +79,7 @@ def home():
 account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
-main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), excel, account]  # 表格转化放顶层、作品集收进「更多」（2026-12-16 用户要求对调）
+main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), work, excel, account]  # 表格转化放顶层、作品集收进「更多」（2026-12-16 用户要求对调）
 services = [ai, claude, claude_lower, gpt, split, fingerprint]  # 「AI 服务」下拉菜单（原「环境检测」并入，用户要求）：悬停展开、点按钮进 /ai（assets/nav.js）
 create = [expand, dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单（智能扩图排第一，用户要求）：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
 plugins = [figma_psd, figma_product, figma_table, figma_slice]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（没有自己的页面）
