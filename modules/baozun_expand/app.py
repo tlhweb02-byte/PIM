@@ -217,15 +217,15 @@ def render_ui():
   banner = trial.Banner("expand")
   locked = banner.reason
 
-  col_left, col_right = st.columns(2)
+  col_left, col_right = st.columns([3, 2], gap="medium")  # 与其他工具页同一套分栏，左边预览要拖拽，给宽一些
   with col_right:
     route, provider, prompt = "快速", None, ""
     if not guest:  # 访客仍走原来的线路
-      route = st.segmented_control("扩图线路", list(ROUTES), default="快速", key="exp_route") or "快速"
+      with st.container(gap="xsmall"):
+        route = st.segmented_control("扩图线路", list(ROUTES), default="快速", key="exp_route") or "快速"
+        st.caption(ROUTE_HINTS[route])
       provider = ROUTES[route]
-      st.caption(ROUTE_HINTS[route])
-    # 窗口较窄时比例按钮自动换行，不然最后的「自定义」要横向滚动才看得到
-    st.html('<style>.st-key-exp_ratio [data-testid="stButtonGroup"] :has(> button){flex-wrap:wrap;row-gap:6px}</style>')
+    # 窗口较窄时比例、位置按钮自动换行（assets/layout.css），不然最后几项要横向滚动才看得到
     ratio_name = st.segmented_control("目标比例", list(RATIOS), default="原比例", key="exp_ratio")
     ratio = RATIOS.get(ratio_name or "原比例")
     custom = edges = None

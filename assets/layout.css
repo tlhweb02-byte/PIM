@@ -1,0 +1,78 @@
+/* 全站布局（2026-12-23 用户要求，按 Apple《Human Interface Guidelines》的 Layout）：参考线、页边距、页顶留白、标题层级、点击区都在这里定，各页样式不要另写一套。
+   参考线：导航（Logo 左边、深浅开关右边）、正文、页脚内容对齐同一条边 --edge；窄窗口按 --gutter 留边，宽窗口正文最宽 --measure 并居中。
+   只按可用空间（宽、高）决定布局，不按设备。注意：样式文件里（包括注释）不能出现尖括号标签，否则 st.html 会丢掉整段样式。 */
+:root {
+  --measure: 80rem; --gutter: 1rem;
+  /* 导航在正文滚动区外面，宽度含滚动条：--sbw 是滚动条宽度，由 nav.js 写入。--edge 只给导航用，正文和页脚用百分比，不要在正文里用 100vw（会横向溢出） */
+  --edge: max(var(--gutter), calc((100vw - var(--sbw, 0px) - var(--measure)) / 2));
+  --page-top: clamp(5rem, 11vh, 7rem); /* 页顶留白跟窗口高度走：矮窗口（手机横屏）不能让空白占掉三分之一屏。导航高 3.75rem */
+  --h1: clamp(1.75rem, 2.6vw, 2.25rem);   /* 工具、数据、账号等干活的页面 */
+  --h1-lg: clamp(1.9rem, 3vw, 2.5rem);    /* 带英文小标题的介绍、检测页 */
+  --tap: 2.75rem; /* 点击区下限 44px */
+}
+@media (min-width: 864px) { :root { --gutter: clamp(2rem, calc((100vw - 60rem) / 6), 5rem); } } /* 1440 宽时 5rem，1150 以下 2rem（给导航留地方） */
+
+/* 正文区：至少撑满一屏，内容少的页面页脚也贴底 */
+html body [data-testid="stMainBlockContainer"] { display: flex; flex-direction: column; min-height: 100%; padding-inline: var(--gutter); }
+html body [data-testid="stMainBlockContainer"]:not(:has([class*="st-key-home-sec-"])) { padding-top: var(--page-top); }
+/* 限宽加在每个一级内容上而不是正文区上，页脚才能照旧用负边距撑满；用 margin-left 不用 auto，宽度随内容的按钮才会靠左对齐 */
+html body [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :not(:has(.sf)) {
+  max-width: min(100%, var(--measure)); /* 100% 不能省：否则固定宽度的表单在窄窗口里不会收窄 */ margin-left: max(0px, calc((100% - var(--measure)) / 2));
+}
+
+/* 导航：Logo、深浅开关与正文左右边对齐；滚动后的玻璃胶囊比正文两边各宽 1.25rem */
+html body [data-testid="stToolbar"] { padding-left: calc(var(--edge) - 1rem); padding-right: calc(var(--edge) + var(--sbw, 0px) + 2.25rem); }
+/* Streamlit 按这个容器的宽度（含左右内边距）算能放下几项，会多放一项、向左溢出压到 Logo：内边距换成外边距，算得就准了。
+   图标字体没加载完时图标是一串英文，也会让它多折几项，所以图标固定占一个字宽 */
+html body header div:has(> div > div > [data-testid="stTopNavLinkContainer"]) { padding-inline: 0; margin-left: 0.75rem; }
+html body header :is([data-testid="stIconMaterial"], [data-testid="stTopNavSection"] [aria-label$=" icon"]) { width: 1em; flex: none; overflow: hidden; white-space: nowrap; }
+@media (max-width: 1100px) {
+  html body header :is([data-testid="stTopNavLink"], [data-testid="stTopNavSection"]) { padding-inline: 0.375rem; }
+  html body header [data-testid="stTopNavLink"] { gap: 0.375rem; }
+  html body header [data-testid="stTopNavSection"] [aria-label$=" icon"] { margin-right: 0.375rem; }
+}
+html body .rako-theme { width: var(--tap); height: var(--tap); top: calc((3.75rem - var(--tap)) / 2); right: calc(var(--edge) + var(--sbw, 0px) - 0.8rem); }
+@media (min-width: 864px) {
+  html body [data-testid="stHeader"]::before { left: calc(var(--edge) - 1.25rem); right: calc(var(--edge) + var(--sbw, 0px) - 1.25rem); }
+}
+/* 点击区 44px 高，看起来仍是 32px 的胶囊：上下各 6px 透明边框，底色只画到内边距 */
+html body header :is([data-testid="stTopNavLink"], [data-testid="stTopNavSection"]) {
+  box-sizing: border-box; height: var(--tap); margin-block: 0; border-block: 0.375rem solid transparent; border-radius: 1rem / 1.375rem; background-clip: padding-box !important;
+}
+html body :is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] button) { width: var(--tap); height: var(--tap); flex: none; }
+html body [data-testid="stToolbar"] div:has(> [data-testid="stExpandSidebarButton"]) { margin-left: 0.25rem; }
+html body :is([data-testid="stSidebarNavLink"], [data-testid="stTopNavDropdownLink"]) { min-height: var(--tap); }
+
+/* 标题（首页、Figma 插件页有自己的大标题，不套用）：同类页面一样大；标题和说明成一组，但不贴在一起。
+   Streamlit 给标题留了 -1rem 的下边距，页头容器的间距又小于 1rem，说明文字会顶到标题上，所以在页头里去掉它 */
+html body [data-testid="stMainBlockContainer"]:not(:has([class*="st-key-home-sec-"], .st-key-fg-hero)) [data-testid="stHeading"] h1 { font-size: var(--h1); font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; padding: 0 0 1.25rem; }
+html body :is(.st-key-ai-hero, .st-key-cl-hero, .st-key-vpn-hero, .st-key-pc-hero, .st-key-stats-hero) { gap: 0.5rem; padding-top: 0; }
+html body :is(.st-key-ai-hero, .st-key-cl-hero, .st-key-vpn-hero, .st-key-pc-hero, .st-key-stats-hero) [data-testid="stHeading"] [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+html body :is(.st-key-ai-hero, .st-key-cl-hero, .st-key-vpn-hero, .st-key-pc-hero, .st-key-stats-hero) h1 { padding: 0 !important; line-height: 1.2 !important; }
+
+/* 设备、订阅卡片里的名称和下面的小字同理，不贴在一起 */
+html body :is([class*="st-key-pc-card-"], [class*="st-key-vpn-card-"]) [data-testid="stHeading"] [data-testid="stMarkdownContainer"] { margin-bottom: -0.5rem; }
+
+/* 控件：按钮到处都是 44px 高；分段按钮、下拉框、输入框、折叠栏在窄窗口和触屏上也加到 44px */
+/* 这条特意只有一个属性选择器的优先级：各页自己定了更高的按钮（表格转化的品牌按钮、电脑开关、VPN）以各页为准，不要加 html body */
+:is([data-testid="stButton"], [data-testid="stDownloadButton"], [data-testid="stLinkButton"], [data-testid="stFormSubmitButton"], [data-testid="stPopover"]) :where(button, a) { min-height: var(--tap); }
+html body [data-testid="stFileUploaderDropzone"] > span > button { min-height: var(--tap); } /* 只管 Upload，不碰文件条里的小按钮 */
+@media (max-width: 863px), (pointer: coarse) {
+  html body [data-testid="stButtonGroup"] button { min-height: var(--tap); }
+  html body [data-testid="stTextInputRootElement"], html body [data-testid="stNumberInputContainer"], html body [data-testid="stSelectbox"] div:has(> input) { min-height: var(--tap); }
+  html body [data-testid="stExpander"] summary { min-height: var(--tap); }
+  html body [data-testid="stCheckbox"] label { min-height: var(--tap); align-items: center; }
+  html body [data-testid="stTextInputRootElement"] button, html body [data-testid="stTab"] { min-width: var(--tap); min-height: var(--tap); }
+}
+/* 分段按钮放不下时换行，不用横向滚动去找 */
+html body [data-testid="stButtonGroup"] :has(> button) { flex-wrap: wrap; row-gap: 0.375rem; }
+/* 滑杆的当前数值会压住标签，标签下面多留一点 */
+html body [data-testid="stSlider"] [data-testid="stWidgetLabel"] { margin-bottom: 0.75rem; }
+/* 上传框里的格式说明放不下时换行，不用省略号（文字放大后看不到支持哪些格式） */
+html body [data-testid="stFileUploaderDropzoneInstructions"] span { white-space: normal; overflow: visible; text-overflow: clip; }
+html body [data-testid="stFileUploaderDropzoneInstructions"] { min-width: 0; }
+/* 问号图标只有 16px，用伪元素把点击区扩到 44px，外观不变。方向按旁边的空处定：标签行往上、左右扩（下面紧挨着输入框），
+   勾选项往右扩（左边是文字，点文字是切换开关） */
+html body [data-testid="stTooltipIcon"] button { position: relative; }
+html body [data-testid="stTooltipIcon"] button::before { content: ""; position: absolute; inset: -20px -14px -8px; }
+html body [data-testid="stCheckbox"] [data-testid="stTooltipIcon"] button::before { inset: -14px -24px -14px -4px; }

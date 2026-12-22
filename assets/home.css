@@ -11,7 +11,8 @@
   gap: 0.75rem;
   opacity: var(--home-show, 1); /* 离屏幕中线越远越淡，particles.js 写入；脚本没跑时一直可见 */
 }
-.st-key-home-sec-0 { min-height: calc(100vh - 7rem); }
+/* 第一屏：上下各留 8rem（上面是正文区自带的页顶留白），文案才在整个窗口里居中，和右边粒子同一高度；矮窗口里按钮也不会贴着窗口底边 */
+.st-key-home-sec-0 { min-height: calc(100vh - 8rem); padding-bottom: 8rem; box-sizing: border-box; }
 @media (min-width: 769px) {
   [class*="st-key-home-sec-"] { --home-from: -1; translate: calc(var(--home-from) * (1 - var(--home-show, 1)) * min(28px, 1.5vw)) 0; }
   :is(.st-key-home-sec-1, .st-key-home-sec-3, .st-key-home-sec-5, .st-key-home-sec-7, .st-key-home-sec-9) { --home-from: 1; margin-left: auto; }
@@ -19,11 +20,12 @@
 /* 窄窗口：右侧文案让开章节圆点 */
 @media (min-width: 769px) and (max-width: 1024px) { :is(.st-key-home-sec-1, .st-key-home-sec-3, .st-key-home-sec-5, .st-key-home-sec-7, .st-key-home-sec-9) { margin-right: 28px; } }
 @media (prefers-reduced-motion: reduce) { [class*="st-key-home-sec-"] { translate: none; } }
-.st-key-home-sec-1 h1 { font-size: clamp(2.6rem, 5vw, 4.25rem) !important; letter-spacing: -0.035em; line-height: 1.05; }
+/* 13vw：浏览器文字放大时，手机上大标题仍排得进一行 */
+.st-key-home-sec-1 h1 { font-size: clamp(min(2.6rem, 13vw), 5vw, 4.25rem) !important; letter-spacing: -0.035em; line-height: 1.05; }
 [class*="st-key-home-sec-"] h2 { font-size: clamp(1.9rem, 3.2vw, 2.75rem) !important; letter-spacing: -0.03em; }
 /* 第一屏（AI 服务）标题与网站标题同样大 */
-.st-key-home-sec-0 h2 { font-size: clamp(2.6rem, 5vw, 4.25rem) !important; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
-[class*="st-key-home-sec-"] p { font-size: 1.05rem; color: var(--text-2); }
+.st-key-home-sec-0 h2 { font-size: clamp(min(2.6rem, 13vw), 5vw, 4.25rem) !important; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
+[class*="st-key-home-sec-"] p { font-size: 1.05rem; color: var(--text-2); text-wrap: balance; }
 /* 每屏的按钮（ui-ux-pro-max，2026-12-04）：原来是小小的「→ 打开」文字链接，改成高 44px 的胶囊按钮；
    前两屏（AI 服务、网站标题）实心，其余描边。箭头悬停右移，减少动态效果时不动 */
 [class*="st-key-home-sec-"] [data-testid="stPageLink"] { margin-top: 0.5rem; }
@@ -49,9 +51,10 @@ nav[aria-label="章节"] button::before { content: ""; position: absolute; inset
 nav[aria-label="章节"] button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 
 @media (max-width: 768px) {
-  [class*="st-key-home-sec-"] { max-width: 100%; min-height: 100vh; justify-content: flex-start; padding: 18vh 22px 0 0; }
+  [class*="st-key-home-sec-"] { max-width: 100%; min-height: 100vh; justify-content: flex-start; padding: clamp(4.5rem, calc(31vh - 6.4rem), 18vh) 22px 0 0; }
   /* 窄屏文案靠上、粒子在下（particles.js 的 cy），不然文案居中、粒子贴底，上半屏空着 */
-  .st-key-home-sec-0 { min-height: calc(100vh - 5rem); padding-top: 7vh; }
+  /* 平时就是 18vh / 7vh；窗口矮或文字放大时自动少留一些，按钮不压到下面的粒子 */
+  .st-key-home-sec-0 { min-height: calc(100vh - 5rem); padding-top: clamp(0px, calc(20vh - 6.8rem), 7vh); }
 }
 
 /* 第一屏标题里的「AI」：流光文字（用户要求流光异彩、有动效）。mod_home.py 用 :rainbow 把这两个字包成 span，

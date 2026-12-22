@@ -388,7 +388,8 @@ def insight(label, images, prev_images, tools, tasks, ok, totals, compare) -> st
 
 
 def _chart_theme(chart):
-    return (chart.configure_axis(grid=True, gridOpacity=0.35, labelFontSize=12, titleFontSize=12, tickCount=5)
+    # 右边留 30px：横轴最后一个日期以柱子为中心，不留会被画布切掉一半
+    return (chart.properties(padding={"left": 5, "top": 5, "right": 30, "bottom": 5}).configure_axis(grid=True, gridOpacity=0.35, labelFontSize=12, titleFontSize=12, tickCount=5)
             .configure_legend(orient="top", title=None, labelFontSize=12, symbolType="square")
             .configure_view(strokeWidth=0))
 
@@ -449,19 +450,16 @@ def render_ui():
     first = min(firsts) if firsts else None
 
     # ---- 筛选：时间范围、自定义日期、图表粒度
-    with st.container(key="stats-filter"):
-        c_range, c_custom, c_grain = st.columns([5, 3, 2], vertical_alignment="bottom")
-        with c_range:
-            choice = st.segmented_control("时间范围", RANGES, default="近 30 天", key="stats_range") or "近 30 天"
+    # 横排、放不下自动换行：两个筛选挨在一起，日期框只在选「自定义」时占位置
+    with st.container(key="stats-filter", horizontal=True, vertical_alignment="bottom", gap="medium"):
+        choice = st.segmented_control("时间范围", RANGES, default="近 30 天", key="stats_range") or "近 30 天"
         custom = None
         if choice == "自定义":
-            with c_custom:
-                custom = st.date_input("起止日期", value=(today - 29 * DAY, today), max_value=today, key="stats_dates")
-                custom = custom if isinstance(custom, (tuple, list)) else (custom,)
+            custom = st.date_input("起止日期", value=(today - 29 * DAY, today), max_value=today, key="stats_dates", width=280)
+            custom = custom if isinstance(custom, (tuple, list)) else (custom,)
         start, end = period(choice, today, first, custom)
         days = (end - start).days + 1
-        with c_grain:
-            grain = st.selectbox("图表粒度", GRAINS, index=GRAINS.index(default_grain(days)), key=f"stats_grain_{choice}")
+        grain = st.selectbox("图表粒度", GRAINS, index=GRAINS.index(default_grain(days)), key=f"stats_grain_{choice}", width=160)
     prev_start, prev_end = previous(start, end)
     compare = choice != "全部"
     st.caption(f"{start} 至 {end} · 共 {days} 天" + (f" · 对比上期 {prev_start} 至 {prev_end}" if compare else ""))

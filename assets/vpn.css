@@ -20,7 +20,8 @@
   background: var(--panel); color: #FFFFFF; border-radius: 24px;
   padding: 1.6rem 1.75rem 1.4rem; gap: 0.6rem; margin-bottom: 0.75rem;
 }
-.st-key-vpn-switch .vpn-copy { border-color: #FFFFFF; margin: 0.15rem 0; min-height: 3rem; box-sizing: border-box; }
+.st-key-vpn-switch .vpn-copy { border-color: #FFFFFF; margin: 0; min-height: 3rem; box-sizing: border-box; }
+.st-key-vpn-switch [data-testid="stCaptionContainer"] { max-width: 45em; }
 .st-key-vpn-switch .vpn-url { color: #111111; font-weight: 600; }
 .vpn-label {
   flex: none; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em;
@@ -88,7 +89,7 @@
 .vpn-copy-btn {
   flex: none; border: none; border-radius: 999px; cursor: pointer;
   background: var(--solid); color: var(--on-solid); font-weight: 600; font-size: 0.85rem;
-  padding: 0.45rem 1.1rem; transition: background-color 0.2s ease;
+  min-height: 2.75rem; padding: 0.45rem 1.1rem; transition: background-color 0.2s ease;
 }
 .vpn-copy-btn:hover { background: var(--solid-hover); }
 .vpn-copy-btn.done { background: #16A34A; }
@@ -101,6 +102,8 @@
 
 /* 左侧竖排导航：宽屏时固定在左侧不随页面滚走；编号和标题同一行、同一字号层级 */
 [data-testid="stColumn"]:has(.st-key-vpn-nav) { position: sticky; top: 4.5rem; align-self: flex-start; }
+/* 导航只有四个字，宽度固定，多出来的地方给右边内容 */
+@media (min-width: 641px) { [data-testid="stColumn"]:has(.st-key-vpn-nav) { flex: 0 0 10.5rem; width: 10.5rem; min-width: 10.5rem; } }
 .st-key-vpn-nav { gap: 0.4rem; }
 .st-key-vpn-nav button {
   justify-content: flex-start; border-radius: 14px !important;
@@ -117,6 +120,7 @@
 @media (max-width: 640px) {  /* 手机上导航在上方 */
   [data-testid="stColumn"]:has(.st-key-vpn-nav) { position: static; }
   .st-key-vpn-nav button { min-height: 2.8rem; }
+  [data-testid="stHorizontalBlock"]:has(.st-key-vpn-nav) { gap: 1.25rem; }
 }
 
 /* 03 合租分摊 */

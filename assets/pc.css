@@ -1,5 +1,5 @@
 /* 设备开关页（/pc）：Nike 式黑白、粗体大字、浅灰卡片、胶囊按钮 */
-.st-key-pc-hero { padding: 2.5rem 0 1.75rem; gap: 0.35rem; }
+.st-key-pc-hero { padding: 0 0 1.25rem; gap: 0.35rem; }
 .pc-eyebrow {
   font-size: 0.8rem; font-weight: 600; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--muted);
@@ -52,7 +52,15 @@
 .st-key-pc-lock { max-width: 360px; }
 .st-key-pc-lock button { border-radius: 999px; padding: 0 1.75rem; }
 
+/* 三张卡并排较窄时名称可能折两行，统一留两行，按钮才在同一条线上 */
+@media (min-width: 641px) and (max-width: 800px) { [class*="st-key-pc-card-"] h3 { min-height: 2.6em; } }
 @media (max-width: 768px) {
   .pc-num { font-size: 3.25rem; margin-bottom: 0.75rem; }
+}
+/* 矮窗口（手机横屏）：收紧页头和编号，开关尽量露在首屏 */
+@media (max-height: 500px) {
+  .st-key-pc-hero { padding-bottom: 0.5rem; }
+  .pc-num { font-size: 2.5rem; margin-bottom: 0.25rem; }
+  [class*="st-key-pc-card-"] { padding-top: 1rem; }
 }
 .pc-reason { flex-basis: 100%; padding-left: calc(8px + 0.5rem); color: var(--bad); font-size: 0.8rem; line-height: 1.4; word-break: break-all; }

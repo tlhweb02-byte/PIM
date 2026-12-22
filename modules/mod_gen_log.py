@@ -82,12 +82,11 @@ def render_ui():
   today = usage.today()
   all_events = [e for e in usage.load() if e["tool"] == "dam"]
   first = mod_stats.parse_day(all_events[0]["day"]) if all_events else None
-  with st.container(key="stats-filter"):
-    c_range, c_custom = st.columns([5, 3], vertical_alignment="bottom")
-    choice = c_range.segmented_control("时间范围", RANGES, default="近 30 天", key="genlog_range") or "近 30 天"
+  with st.container(key="stats-filter", horizontal=True, vertical_alignment="bottom", gap="medium"):
+    choice = st.segmented_control("时间范围", RANGES, default="近 30 天", key="genlog_range") or "近 30 天"
     custom = None
     if choice == "自定义":
-      custom = c_custom.date_input("起止日期", value=(today - 29 * mod_stats.DAY, today), max_value=today, key="genlog_dates")
+      custom = st.date_input("起止日期", value=(today - 29 * mod_stats.DAY, today), max_value=today, key="genlog_dates", width=280)
       custom = custom if isinstance(custom, (tuple, list)) else (custom,)
   start, end = mod_stats.period(choice, today, first, custom)
   events = [e for e in all_events if start.isoformat() <= e["day"] <= end.isoformat()]
@@ -156,7 +155,7 @@ def _gallery(events, start, end):
     for day, items in groupby(rows[:limit], key=lambda r: r["day"]):
       items = list(items)
       st.html(f'<h3 class="stats-h3">{day_title(day, max(counts.get(day, 0), len(items)))}</h3>')
-      with st.container(horizontal=True, gap="small"):
+      with st.container(horizontal=True, gap="small", key=f"genlog-day-{day}"):
         for row in items:
           _card(row)
   if len(rows) > limit and st.button(f"再看 {min(PAGE, len(rows) - limit)} 张（共 {len(rows)} 张）", key="genlog_more"):
@@ -165,7 +164,7 @@ def _gallery(events, start, end):
 
 
 def _card(row):
-  with st.container(width=220, gap="small", border=True):
+  with st.container(gap="small", border=True):  # 宽度由 gen_log.css 的网格决定
     path = gallery.image_path(row)
     if path.exists():
       st.image(str(path), width="stretch")

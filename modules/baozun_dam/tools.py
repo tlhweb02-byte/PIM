@@ -108,6 +108,11 @@ def fetch(url: str) -> bytes:
 
 
 # ---------------------------------------------------------------- 页面公共部分
+def _columns():
+  """工具页统一版式：左栏上传，右栏设置，开始按钮放在右栏末尾（窄窗口两栏上下堆叠，顺序正好是上传 → 设置 → 开始）"""
+  return st.columns([3, 2], gap="medium")
+
+
 def _uploader(key: str, multiple: bool = True):
   """上传框，返回 [(文件名, 字节)]"""
   up = st.file_uploader("图片", type=TYPES, accept_multiple_files=multiple, key=key, label_visibility="collapsed")
@@ -220,20 +225,23 @@ def _execute_material(job, write, on_tick, sources, task_type, options):
 def render_cutout():
   st.title("一键抠图", anchor=False)
   state = st.session_state
-  left, right = st.columns([3, 2])
+  left, right = _columns()
   with right:
-    model = st.segmented_control("抠图模型", list(SEG), default="图可丽", key="cut_model") or "图可丽"
-    st.caption(SEG_HINTS[model])
+    with st.container(gap="xsmall"):
+      model = st.segmented_control("抠图模型", list(SEG), default="图可丽", key="cut_model") or "图可丽"
+      st.caption(SEG_HINTS[model])
     provider, modes = SEG[model]
-    mode = st.selectbox("抠图类型", list(modes), key=f"cut_mode_{model}")
-    seg_type, edge, limit = modes[mode]
-    st.caption(f"最长边 {edge} 像素，超出会先自动缩小")
+    with st.container(gap="xsmall"):
+      mode = st.selectbox("抠图类型", list(modes), key=f"cut_mode_{model}")
+      seg_type, edge, limit = modes[mode]
+      st.caption(f"最长边 {edge} 像素，超出会先自动缩小")
     crop = st.toggle("裁剪到主体", key="cut_crop", disabled=model == "阿里云" and mode.endswith("高清"),
                      help="去掉四周的透明边")
     bg = st.segmented_control("背景", list(BACKGROUNDS), default="透明", key="cut_bg") or "透明"
     color = st.color_picker("背景颜色", "#ffffff", key="cut_color") if bg == "自定义" else BACKGROUNDS[bg]
   with left:
     files = _uploader("cut_files")
+  with right:
     params = {"provider": provider, "segType": seg_type, "outputFormat": "png",
               "returnForm": "crop" if crop and not (model == "阿里云" and mode.endswith("高清")) else None}
     _start("cut", f"抠图（{len(files)} 张）" if files else "抠图",
@@ -263,10 +271,11 @@ def render_cutout():
 def render_upscale():
   st.title("高清放大", anchor=False)
   state = st.session_state
-  left, right = st.columns([3, 2])
+  left, right = _columns()
   with right:
-    kind = st.segmented_control("清晰模式", list(UPSCALE_HINTS), default="普通高清", key="up_kind") or "普通高清"
-    st.caption(UPSCALE_HINTS[kind])
+    with st.container(gap="xsmall"):
+      kind = st.segmented_control("清晰模式", list(UPSCALE_HINTS), default="普通高清", key="up_kind") or "普通高清"
+      st.caption(UPSCALE_HINTS[kind])
     if kind == "普通高清":
       scale = st.segmented_control("放大倍数", [1, 2, 3, 4], default=2, key="up_scale", format_func=lambda n: f"{n} 倍") or 2
       fmt = st.segmented_control("格式", ["jpg", "png"], default="jpg", key="up_fmt", format_func=str.upper) or "jpg"
@@ -284,6 +293,7 @@ def render_upscale():
     error = ratio_error(files, ratio, 64) if files else ""
     if error:
       st.error(error)
+  with right:
     _start("up", f"放大（{len(files)} 张）" if files else "放大",
            {"files": files, "params": {"upscale": options}, "edge": edge, "limit": limit, "kinds": kinds,
             "model": kind},
@@ -309,11 +319,11 @@ def build_zip(dam, items) -> bytes:
 
 def render_layers():
   st.title("图层拆分", anchor=False)
+  st.caption("自动识别主体、文字、背景和装饰元素，拆成底图和透明图层（PNG）")
   state = st.session_state
-  left, right = st.columns([3, 2])
+  left, right = _columns()
   with right:
     size = st.segmented_control("分辨率", list(layers.SIZES), default="自动", key="lay_size") or "自动"
-    st.caption("自动识别主体、文字、背景和装饰元素，拆成底图和透明图层（PNG）")
   with left:
     files = _uploader("lay_files", multiple=False)
     error = ""
@@ -323,6 +333,7 @@ def render_layers():
       error = ratio_error(files, 16) or ("图片总像素不能小于 512×512" if small else "")
     if error:
       st.error(error)
+  with right:
     _start("lay", "拆分", {"files": files, "name": files[0][0] if files else "", "size": layers.SIZES[size],
                           "session": str(uuid.uuid4()), "model": f"分辨率{size}"}, not files or bool(error))
 

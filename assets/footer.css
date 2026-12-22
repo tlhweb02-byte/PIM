@@ -6,33 +6,37 @@ html[data-theme="dark"] { --sf-bg: #000000; --sf-head: #FFFFFF; --sf-text: #D4D4
 
 /* 有页脚的页面去掉正文底部留白，页脚贴到底 */
 [data-testid="stMainBlockContainer"]:has(.sf) { padding-bottom: 0 !important; }
-[data-testid="stElementContainer"]:has(> * .sf), [data-testid="stElementContainer"]:has(.sf) { margin-top: clamp(4rem, 8vw, 6rem); }
+/* 内容少的页面页脚也贴到窗口底（正文区至少一屏高，见 layout.css） */
+[data-testid="stElementContainer"]:has(.sf) { margin-top: auto; padding-top: clamp(4rem, 8vw, 6rem); }
 
 /* 切换页面时 Streamlit 先清掉旧页面的内容、新页面还没出来，只剩旧页脚孤零零排在最前面（先挪到第一个、随后才标成过期 data-stale，所以不看过期标记），
    会在页顶闪一下（用户反馈像截图）。此时把它藏起来；同一页里点按钮重跑时页脚前面还有内容，不受影响 */
 [data-testid="stElementContainer"]:first-child:has(.sf) { display: none !important; }
 
-/* 撑满正文区宽度：抵消 Streamlit 正文区的左右留白（窄于 864px 是 1rem，否则 5rem，升级 Streamlit 后要核对）。
+/* 撑满正文区宽度：抵消正文区的左右留白 --gutter；内容与导航、正文对齐同一条边（--gutter、--measure 都在 layout.css）。
    不用 100vw：它含滚动条，会横向多出一截 */
-.sf { position: relative; z-index: 2; transition: background-color 0.3s ease, color 0.3s ease; width: calc(100% + 2rem); margin-left: -1rem; background: var(--sf-bg); color: var(--sf-text);
+.sf { position: relative; z-index: 2; transition: background-color 0.3s ease, color 0.3s ease; width: calc(100% + 2 * var(--gutter)); margin-left: calc(-1 * var(--gutter)); background: var(--sf-bg); color: var(--sf-text);
   border-top: 1px solid var(--sf-line); }
-.sf-in { display: flex; justify-content: space-between; gap: 3rem; max-width: 1200px; margin: 0 auto; padding: 3.5rem 1.5rem 4rem; }
-.sf-cols { display: flex; flex-wrap: wrap; gap: 2.5rem clamp(2rem, 5vw, 4.5rem); }
-.sf h4 { margin: 0 0 1.6rem !important; padding: 0 !important; color: var(--sf-head) !important; font-size: 0.95rem !important; font-weight: 700 !important; }
+.sf-in { display: flex; justify-content: space-between; gap: 2rem; max-width: calc(var(--measure) + 2 * var(--gutter)); margin: 0 auto; padding: 3.5rem var(--gutter) 4rem; }
+/* 栏距随宽度收放：901px 起五栏和右边的 Logo 都排得进一行 */
+.sf-cols { display: flex; flex-wrap: wrap; gap: 2.5rem clamp(1.5rem, calc(9vw - 3.6rem), 4.5rem); }
+.sf h4 { margin: 0 0 0.8rem !important; padding: 0 !important; color: var(--sf-head) !important; font-size: 0.95rem !important; font-weight: 700 !important; }
 .sf ul { list-style: none; margin: 0 !important; padding: 0 !important; }
-.sf li { margin: 0 0 0.9rem !important; padding: 0 !important; font-size: 0.9rem; line-height: 1.4; }
-.sf a { color: var(--sf-text) !important; text-decoration: none !important; transition: color 0.2s ease; }
+.sf li { margin: 0 !important; padding: 0 !important; font-size: 0.9rem; line-height: 1.4; }
+.sf a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--sf-text) !important; text-decoration: none !important; transition: color 0.2s ease; }
 .sf a:hover, .sf a:focus-visible { color: var(--sf-hover) !important; text-decoration: underline !important; text-underline-offset: 3px; }
-.sf-brand { flex: none; min-width: 220px; }
+.sf-brand { flex: none; }
 /* Logo 是黑色图片：浅色原样，深色反白；hue-rotate 保住「.im」的蓝灰色（同导航里的 Logo） */
 .sf-brand img { display: block; height: 32px; width: auto; margin-bottom: 1.4rem; filter: var(--sf-logo); }
 .sf-brand p { margin: 0 0 0.45rem; font-size: 0.82rem; color: var(--sf-muted); }
 
-@media (min-width: 864px) { .sf { width: calc(100% + 10rem); margin-left: -5rem; } }
 @media (max-width: 900px) {
-  .sf-in { flex-direction: column; gap: 2.5rem; padding: 3rem 1.5rem 3.5rem; }
-  .sf-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 1.5rem; }
-  .sf h4 { margin-bottom: 1rem !important; }
+  .sf-in { flex-direction: column; gap: 2.5rem; padding: 3rem var(--gutter) 3.5rem; }
+  .sf-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
+  .sf h4 { margin-bottom: 0.25rem !important; }
   .sf-col:last-child { grid-column: 1 / -1; }
-  .sf-col:last-child a { white-space: nowrap; }
+  .sf-col a { white-space: nowrap; }
 }
+/* 平板、手机横屏：宽度够就排四栏，页脚不要又高又空 */
+@media (min-width: 600px) and (max-width: 900px) { .sf-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-height: 500px) { .sf-in { padding-top: 2rem; padding-bottom: 2rem; } }

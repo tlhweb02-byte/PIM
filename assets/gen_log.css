@@ -4,4 +4,9 @@
 .genlog-meta b { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .genlog-prompt { margin: 0.25rem 0 0; height: 2.6rem; font-size: 0.85rem; line-height: 1.3rem; color: var(--text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .st-key-genlog-zoom img { max-height: 65vh; object-fit: contain; }
-.st-key-stats-hero .stats-lead { margin-top: 0.6rem; }
+/* 图库按可用宽度排满：每张最窄 13.75rem（手机 10rem），一行放得下几张就几张，左右边与上面的指标卡、表格对齐 */
+.st-key-genlog-gallery [class*="st-key-genlog-day-"] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13.75rem, 100%), 1fr)); }
+@media (max-width: 640px) {
+  .st-key-genlog-gallery [class*="st-key-genlog-day-"] { grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); }
+  .st-key-genlog-gallery [data-testid="stImageContainer"] img { height: 160px; }
+}

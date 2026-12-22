@@ -73,6 +73,9 @@
     queued = false;
     const main = document.querySelector('[data-testid="stMain"]');
     document.documentElement.toggleAttribute("data-scrolled", !!main && main.scrollTop > 12);
+    // 滚动条宽度：导航在滚动区外面，要让出它才能与正文对齐（layout.css）
+    const sbw = (main ? main.offsetWidth - main.clientWidth : 0) + "px";
+    if (document.documentElement.style.getPropertyValue("--sbw") !== sbw) document.documentElement.style.setProperty("--sbw", sbw);
     // 菜单里的页面：对应的导航按钮高亮
     document.documentElement.toggleAttribute("data-create", /^\/(expand|dam|cutout|layers|upscale|compress)\/?$/.test(location.pathname));
     document.documentElement.toggleAttribute("data-check", /^\/(ai|claude|gpt|split)\/?$/i.test(location.pathname));
@@ -83,6 +86,7 @@
     queued = true;
     requestAnimationFrame(sync);
   };
+  addEventListener("resize", queue);
   // scroll 不冒泡，用捕获阶段监听正文区
   document.addEventListener("scroll", queue, { capture: true, passive: true });
   // 切换页面时正文可能直接换掉而不触发 scroll

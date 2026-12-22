@@ -2,3 +2,9 @@
 .st-key-dam-results [data-testid="stImageContainer"] { max-width: 100%; }
 .st-key-dam-results img { height: auto; }
 .st-key-dam-zoom img { max-height: 70vh; object-fit: contain; }
+/* 说明文字限行宽；「最近生成」是另一件事，和上面的表单拉开 */
+.st-key-dam-note p { max-width: 42em; }
+.st-key-dam-recent { margin-top: 1.5rem; }
+/* 矮窗口、窄窗口里描述框矮一些，不占满首屏（仍可拖右下角调高） */
+@media (max-width: 640px) { .st-key-dam_prompt textarea { height: 10rem; } }
+@media (max-height: 500px) { .st-key-dam_prompt textarea { height: 7rem; } }

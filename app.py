@@ -11,6 +11,7 @@ st.set_page_config(page_title="Rako 工作台", page_icon="assets/logo.svg", lay
 st.logo("assets/logo-wide.svg", size="large")
 st.html(Path(__file__).parent / "assets" / "motion.css")
 st.html(Path(__file__).parent / "assets" / "glass.css")  # 液态玻璃：导航、下拉菜单、弹窗、首页按钮（折射滤镜由 assets/glass.js 计算）
+st.html(Path(__file__).parent / "assets" / "layout.css")  # 全站布局：参考线、页边距、页顶留白、标题层级、点击区（Apple HIG 的 Layout）
 site_footer.style()  # 页脚样式放在页面最前面常驻：切换页面时不会被清掉，过期的旧页脚才能被隐藏（assets/footer.css）
 
 users_sheet.start()  # 后台把注册用户同步到 Google 表格；没配置表格 ID 时什么也不做

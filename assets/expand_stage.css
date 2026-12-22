@@ -12,7 +12,7 @@
   border: 2px solid var(--ink, #111111); background: var(--surface, #FFFFFF); touch-action: none;
 }
 /* 触屏手指粗：点击区放大到 36px */
-.hd::before { content: ""; position: absolute; inset: -11px; }
+.hd::before { content: ""; position: absolute; inset: -15px; }
 .hd-n, .hd-s { width: 26px; height: 10px; margin: -5px 0 0 -13px; border-radius: 5px; cursor: ns-resize; }
 .hd-w, .hd-e { width: 10px; height: 26px; margin: -13px 0 0 -5px; border-radius: 5px; cursor: ew-resize; }
 .hd-nw, .hd-se { cursor: nwse-resize; }

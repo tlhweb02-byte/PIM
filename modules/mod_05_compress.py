@@ -138,15 +138,20 @@ def render_ui():
     banner = trial.Banner("compress")
     locked = banner.reason
 
-    files = st.file_uploader(
-        "图片或 ZIP",
-        type=["png", "jpg", "jpeg", "webp", "zip"],
-        accept_multiple_files=True,
-        label_visibility="collapsed",
-    )
-    target_kb = st.slider("目标大小 (KB)", min_value=100, max_value=2000, value=500, step=50)
+    # 与其他工具页同一套版式：左栏上传，右栏设置，按钮放在右栏末尾
+    left, right = st.columns([3, 2], gap="medium")
+    with left:
+        files = st.file_uploader(
+            "图片或 ZIP",
+            type=["png", "jpg", "jpeg", "webp", "zip"],
+            accept_multiple_files=True,
+            label_visibility="collapsed",
+        )
+    with right:
+        target_kb = st.slider("目标大小 (KB)", min_value=100, max_value=2000, value=500, step=50)
+        pressed = bool(files) and st.button("压缩", type="primary", width="stretch", disabled=bool(locked))
 
-    if not files or not st.button("压缩", type="primary", disabled=bool(locked)):
+    if not pressed:
         # 访客只有一次机会：结果留在会话里，点别的控件或登录后还能下载
         if st.session_state.get("trial_compress"):
             _render_result(*st.session_state["trial_compress"])

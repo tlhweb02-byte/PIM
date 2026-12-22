@@ -557,7 +557,7 @@ def render_ui():
         return
 
     tab = _current_tab()
-    nav_col, pane = st.columns([1, 3.6], gap="large")
+    nav_col, pane = st.columns([1, 3.6], gap="medium")
     with nav_col:
         _nav(tab)
     with pane:  # 不再重复大标题：左侧导航已标明当前是哪一部分

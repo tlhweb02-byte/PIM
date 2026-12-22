@@ -429,9 +429,12 @@ def render_ui():
     st.html(ASSETS / "excel.css")
     st.html(_brand_css())
     st.title("表格转化", anchor=False)
-    st.caption(f"v{rules.MODULE_VERSION}")
-    # 2026-12-07：同样的整理规则做成了可自定义的 Figma 插件（/figma-table）
-    st.caption("想在 Figma 里直接用、或自己定整理规则：[浣客·表格转稿 Figma 插件](/figma-table)")
+    # 版本号和插件入口宽窗口排一行、放不下自动换行，少占一行高度，让上传框靠上
+    with st.container(horizontal=True, gap="small", key="excel-notes"):
+        st.caption(f"v{rules.MODULE_VERSION}", width="content")
+        # 2026-12-07：同样的整理规则做成了可自定义的 Figma 插件（/figma-table）
+        st.caption("想在 Figma 里直接用、或自己定整理规则：[浣客·表格转稿 Figma 插件](/figma-table)", width="content")
+    banner = trial.Banner("excel")
     with st.container(key="excel-brands", horizontal=True, gap="small"):
         for key, (label, _) in BRANDS.items():
             st.button(label, key=f"excel-brand-{key}", width="stretch",
@@ -439,7 +442,6 @@ def render_ui():
                       on_click=_select_brand, args=(key,))
     if hasattr(rules, "render_tools"):  # 乔丹：共享盘场景图的本机小工具
         rules.render_tools()
-    banner = trial.Banner("excel")
 
     # 两个入口各用一个上传框：切换入口时不会拿上一个入口的文件按另一套规则转换
     uploaded_file = st.file_uploader(

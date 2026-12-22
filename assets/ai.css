@@ -37,7 +37,7 @@ h2.ai-step {
   font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink);
 }
 h2.ai-step .ai-num { font-size: 3.25rem; font-weight: 800; line-height: 0.9; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
-.ai-note { color: var(--muted); font-size: 0.85rem; margin: 0; }
+.ai-note { color: var(--muted); font-size: 0.85rem; margin: 0; max-width: 46em; }
 
 /* 自助检测：放在首屏下面的次要入口，四个一排 */
 .ai-checks-head { margin: 1.75rem 0 0.6rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); }
@@ -117,8 +117,7 @@ h2.ai-step .ai-num { font-size: 3.25rem; font-weight: 800; line-height: 0.9; let
 
 /* 联系卡片：两种模式都是深底白字 */
 .st-key-ai-contact { background: var(--panel); border-radius: 24px; padding: 1.75rem; color: var(--ai-on-panel); }
-.ai-phone { color: var(--ai-on-panel); font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ai-phone span + span { margin-left: 0.32em; }
+.ai-phone { color: var(--ai-on-panel); font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; column-gap: 0.32em; } /* 放不下时整段换行，不撑出屏幕 */
 .st-key-ai-contact p { color: var(--ai-on-panel-2); margin: 0.25rem 0 0; }
 .ai-call, .ai-call:visited {
   display: block; box-sizing: border-box; min-height: 3rem; line-height: 3rem; border-radius: 999px; text-align: center;
@@ -131,7 +130,7 @@ h2.ai-step .ai-num { font-size: 3.25rem; font-weight: 800; line-height: 0.9; let
 .st-key-ai-contact .vpn-copy { display: flex; align-items: center; gap: 0.4rem; box-sizing: border-box; min-height: 3rem; background: var(--surface); border-radius: 999px; padding: 0.3rem 0.3rem 0.3rem 1rem; }
 .st-key-ai-contact .vpn-label { flex: none; font-size: 0.72rem; font-weight: 600; color: var(--muted); padding-right: 0.5rem; border-right: 1px solid var(--line); }
 .st-key-ai-contact .vpn-url { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--ink); font-weight: 600; font-size: 0.95rem; }
-.st-key-ai-contact .vpn-copy-btn { flex: none; min-height: 2.4rem; border: none; border-radius: 999px; cursor: pointer; background: var(--solid); color: var(--on-solid); font-weight: 600; font-size: 0.85rem; padding: 0.45rem 1.1rem; }
+.st-key-ai-contact .vpn-copy-btn { flex: none; min-height: 2.75rem; border: none; border-radius: 999px; cursor: pointer; background: var(--solid); color: var(--on-solid); font-weight: 600; font-size: 0.85rem; padding: 0.45rem 1.1rem; }
 .st-key-ai-contact .vpn-copy-btn:focus-visible { outline: 2px solid var(--solid); outline-offset: 2px; }
 .st-key-ai-contact .vpn-copy-btn.done { background: var(--ai-ok); }
 

@@ -283,8 +283,8 @@ def login_forms():
 
 
 def render_login():
-  _, col, _ = st.columns([1, 1.3, 1])
-  with col:
+  # 固定宽度再居中：不随窗口忽宽忽窄，窄窗口自动占满
+  with st.container(horizontal_alignment="center"), st.container(width=420):
     st.title("Rako 工作台", anchor=False)
     st.caption("登录后使用；新用户需要邀请码注册。")
     login_forms()
@@ -301,7 +301,7 @@ def render_account():
     st.rerun()
 
   st.subheader("修改密码", anchor=False)
-  with st.form("auth-change-password", clear_on_submit=True):
+  with st.form("auth-change-password", clear_on_submit=True, width=480):
     old = st.text_input("原密码", type="password")
     new = st.text_input("新密码", type="password", help=f"至少 {MIN_PASSWORD} 位")
     confirm = st.text_input("确认新密码", type="password")

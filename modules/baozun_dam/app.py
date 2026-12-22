@@ -198,6 +198,7 @@ def _login_box(state, job_key="dam_job"):
 
 def render_ui():
   st.title("素材生成", anchor=False)
+  st.html(CSS_FILE)
   state = st.session_state
   job = state.get("dam_job")
   guest = trial.is_guest()
@@ -223,11 +224,13 @@ def render_ui():
   descs = {m["code"]: public(m.get("description") or "") for m in models}
   codes = list(names)
 
-  col_left, col_right = st.columns([3, 2])
+  # 所有工具页同一套版式：左栏输入，右栏设置，生成按钮放在右栏末尾（窄窗口两栏上下堆叠，顺序正好是输入 → 设置 → 生成）
+  col_left, col_right = st.columns([3, 2], gap="medium")
   with col_right:
-    model = st.selectbox("模型", codes, index=codes.index(default_model) if default_model in codes else 0,
-                         format_func=names.get, key="dam_model")
-    st.caption(descs.get(model, ""))
+    with st.container(gap="xsmall"):
+      model = st.selectbox("模型", codes, index=codes.index(default_model) if default_model in codes else 0,
+                           format_func=names.get, key="dam_model")
+      st.caption(descs.get(model, ""))
     try:
       caps = dam.capabilities(model)
     except Exception as e:
@@ -275,11 +278,6 @@ def render_ui():
     prompt = st.text_area("描述", key="dam_prompt", height=220, max_chars=MAX_PROMPT,
                           placeholder="描述你想生成的图片，例如：白底商品主图、促销海报…")
     error = validate(prompt) or size_error
-    start = st.button(f"生成 {n} 张", type="primary", width="stretch",
-                      disabled=bool(error) or bool(job) or bool(locked))
-    st.caption("直接出图，不走 DAM 智能体反问；平台强制技能（如商品锁定）由 DAM 自动附加，"
-               "上传商品原图作参考图效果更好。")
-    # 参考图放在左栏生成按钮下方
     refs = []
     if max_refs:
       files = st.file_uploader(f"参考图（可选，最多 {max_refs} 张）", type=REF_TYPES,
@@ -288,7 +286,7 @@ def render_ui():
       files_error = trial.check_files([(f.name, f.getvalue()) for f in files[:max_refs]]) if guest and files else ""
       if files_error:
         st.error(files_error)
-        files, start = [], False
+        files, error = [], files_error
       for f in (files or [])[:max_refs]:
         refs.append(prepare_reference(f.getvalue(), f.name))
       if files and len(files) > max_refs:
@@ -300,6 +298,13 @@ def render_ui():
         st.info(hint)
     else:
       st.caption("当前模型不支持参考图")
+    with st.container(key="dam-note"):
+      st.caption("直接出图，不走 DAM 智能体反问；平台强制技能（如商品锁定）由 DAM 自动附加，"
+                 "上传商品原图作参考图效果更好。")
+
+  with col_right:
+    start = st.button(f"生成 {n} 张", type="primary", width="stretch",
+                      disabled=bool(error) or bool(job) or bool(locked))
 
   trial_id = None
   if start and guest:
@@ -360,7 +365,6 @@ def preview_width(data: bytes, box: tuple[int, int]) -> int:
 
 def _result_gallery(imgs):
   """生成结果：图片限制在固定的框里，下载按钮不用滚动就能看到；要看细节点「查看大图」"""
-  st.html(CSS_FILE)
   box = PREVIEW_ONE if len(imgs) == 1 else PREVIEW_MANY
   with st.container(horizontal=True, gap="small", key="dam-results"):  # 一行放不下时自动换行
     for img in imgs:
@@ -391,7 +395,7 @@ def _guest_failed(state, job, status, banner):
 
 def _recent_section(state):
   """DAM 历史里最近生成的图：页面断开重连后找回结果（只读，不扣额度）"""
-  with st.expander("最近生成（DAM 历史）", expanded=bool(state.get("dam_recent"))):
+  with st.container(key="dam-recent").expander("最近生成（DAM 历史）", expanded=bool(state.get("dam_recent"))):
     st.caption("页面断开或刷新后，之前生成好的图可以在这里找回；这里只读取历史，不会扣额度。")
     if st.button("加载最近 5 次", key="dam_recent_load"):
       try:

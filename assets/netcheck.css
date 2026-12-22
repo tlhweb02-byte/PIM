@@ -6,13 +6,13 @@
   letter-spacing: -0.03em; line-height: 1.2; padding: 0.1rem 0 0.3rem !important;
 }
 .st-key-cl-hero p { font-size: 1rem; color: var(--muted); }
-.cl-note { color: var(--muted); font-size: 0.85rem; line-height: 1.7; margin: 0; }
+.cl-note { color: var(--muted); font-size: 0.85rem; line-height: 1.7; margin: 0; max-width: 46em; }
 
 .cl-root.cl-root { color: var(--ink); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .cl-root.cl-root [hidden] { display: none !important; }
 .cl-root.cl-root .cl-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
 .cl-root.cl-root .cl-btn {
-  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; min-height: 2.5rem;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; min-height: 2.75rem;
   padding: 0 1.1rem; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: background-color 0.2s ease;
 }
 .cl-root.cl-root .cl-btn:hover:not(:disabled) { background: var(--soft); }
@@ -50,7 +50,7 @@
 .cl-root.cl-root .cl-top .ok { color: #4ADE80; }
 .cl-root.cl-root .cl-top .warn { color: #FBBF24; }
 .cl-root.cl-root .cl-top .bad { color: #F87171; }
-.cl-root.cl-root .cl-link { border: none; background: none; padding: 0.2rem; color: var(--muted); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.cl-root.cl-root .cl-link { border: none; background: none; min-height: 2.75rem; padding: 0 0.75rem; margin: -0.55rem -0.75rem -0.55rem 0; color: var(--muted); font: inherit; font-size: 0.8rem; cursor: pointer; }
 .cl-root.cl-root .cl-help { display: block; border-radius: 18px; background: var(--soft); padding: 1.1rem 1.25rem; color: var(--ink) !important; text-decoration: none !important; font-weight: 600; }
 .cl-root.cl-root .cl-help:hover { background: var(--soft-3); }
 
