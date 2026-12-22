@@ -14,7 +14,7 @@ import io
 
 from PIL import Image
 
-from modules import trial, usage
+from modules import gallery, trial, usage
 from modules.baozun_expand.app import get_api, prepare_image, public
 from modules.baozun_expand.baozun_api import LoginRequired
 
@@ -156,7 +156,7 @@ def _wait_and_download(dam, job, status, bar, model, quality, estimate):
       # 生成尺寸是为满足模型下限放大过的，缩回用户填的尺寸
       data = resize_to(data, target[0], target[1], job["payload"]["outputFormat"])
       size = f"{target[0]}×{target[1]}（由 {size} 缩放）"
-    results.append({"bytes": data, "name": f"dam_{job['message']}_{i}.{ext}", "size": size})
+    results.append({"id": img["id"], "bytes": data, "name": f"dam_{job['message']}_{i}.{ext}", "size": size})
   bar.progress(1.0, text=f"全部完成：出图 {gen_seconds:.0f} 秒 · 下载 {time.time() - dl_start:.0f} 秒")
   print(f"[素材生成] {job['payload']['model']} {job['payload']['size']} 质量 {quality or '-'} {len(results)} 张 "
         f"参考图 {len(job.get('refs') or [])} 张 "
@@ -169,6 +169,11 @@ def _record(job, ok, results=()):
   sent = job.get("submitted_at")
   usage.record("dam", ok, images=len(results), inputs=len(job.get("refs") or []),
                seconds=time.time() - sent if ok and sent else None, model=job.get("model_name", ""))
+
+
+def _archive(job, results):
+  """存预览图和描述，供站长的「生图记录」页查看（modules/gallery.py）；失败不影响出图"""
+  gallery.save(results, job["prompt"], job.get("model_name", ""))
 
 
 def _login_box(state, job_key="dam_job"):
@@ -313,6 +318,7 @@ def render_ui():
     try:
       results = _run_job(job, status)
       _record(job, True, results)
+      _archive(job, results)
       state["dam_results"] = {"images": results, "prompt": job["prompt"], "model": job["model_name"]}
       state.pop("dam_job", None)
       status.update(label=f"生成完成 · {len(results)} 张", state="complete", expanded=False)

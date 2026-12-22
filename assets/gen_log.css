@@ -1,0 +1,7 @@
+/* 生图记录页（/gen-log）：其余样式沿用 stats.css。注释里不能写尖括号标签 */
+.st-key-genlog-gallery [data-testid="stImageContainer"] img { width: 100%; height: 200px; object-fit: contain; background: var(--soft); border-radius: 8px; }
+.genlog-meta { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.85rem; color: var(--muted); }
+.genlog-meta b { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.genlog-prompt { margin: 0.25rem 0 0; height: 2.6rem; font-size: 0.85rem; line-height: 1.3rem; color: var(--text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.st-key-genlog-zoom img { max-height: 65vh; object-fit: contain; }
+.st-key-stats-hero .stats-lead { margin-top: 0.6rem; }

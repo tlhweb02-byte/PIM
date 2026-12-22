@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, expand_api, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, users_sheet, site_footer
+from modules import auth, expand_api, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_gen_log, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, users_sheet, site_footer
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 from modules.baozun_dam import tools as mod_dam_tools
@@ -53,6 +53,9 @@ stats = st.Page(members_only(mod_stats.render_ui), title="数据统计", icon=":
 is_owner = bool(user) and user["username"] == mod_pc.OWNER
 pc = st.Page(mod_pc.render_ui if is_owner else auth.render_login, title="电脑开关", icon=":material/power_settings_new:",
              url_path="pc", visibility="visible" if is_owner else "hidden")
+# 生图记录（所有人的图和描述）同样只给站长用，规则与电脑开关一致
+gen_log = st.Page(mod_gen_log.render_ui if is_owner else auth.render_login, title="生图记录", icon=":material/gallery_thumbnail:",
+                  url_path="gen-log", visibility="visible" if is_owner else "hidden")
 vpn_render = mod_vpn.render_ui if mod_vpn.is_public() else members_only(mod_vpn.render_ui)
 vpn = st.Page(vpn_render, title="VPN 订阅", icon=":material/key:", url_path="vpn")
 
@@ -83,7 +86,7 @@ main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", d
 services = [ai, claude, claude_lower, gpt, split, fingerprint]  # 「AI 服务」下拉菜单（原「环境检测」并入，用户要求）：悬停展开、点按钮进 /ai（assets/nav.js）
 create = [expand, dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单（智能扩图排第一，用户要求）：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
 plugins = [figma_psd, figma_product, figma_table, figma_slice]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（没有自己的页面）
-more = [cv, fonts, stats, *([pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
+more = [cv, fonts, stats, *([gen_log, pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
 # 导航图标统一用线性（描边）风格、互不重复（用户要求）：不要用 hd、font_download 这类实心字块图标
 st.navigation({"": main, ":material/auto_awesome: AI 服务": services, ":material/photo_library: 浣客生图": create, ":material/extension: Figma 插件": plugins, ":material/apps: 更多": more}, position="top").run()
 site_footer.render()  # 全站页脚：每个页面底部（modules/site_footer.py）
