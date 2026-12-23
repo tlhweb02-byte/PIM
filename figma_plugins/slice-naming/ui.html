@@ -217,6 +217,79 @@
     .auth-foot { margin: 0; text-align: center; color: var(--text-tertiary); }
     .auth-foot a { color: var(--text-brand); text-decoration: none; }
     .auth-foot a:hover { text-decoration: underline; }
+
+    /* ===== 液态玻璃（Apple HIG › Materials › Liquid Glass）=====
+       只给浮在内容上面的导航用：顶栏、功能切换栏（.glass，regular 变体：模糊 + 调整亮度，保证文字清楚）；
+       主按钮用着色玻璃强调。卡片、列表、输入框属于内容层，保持实底，不要加 .glass。 */
+    :root {
+      --glass-bg: color-mix(in srgb, var(--bg) 46%, transparent);
+      --glass-filter: blur(10px) saturate(180%) brightness(1.04);
+      --glass-hi: rgba(255, 255, 255, 0.95);
+      --glass-lo: rgba(255, 255, 255, 0.45);
+      --glass-line: rgba(0, 0, 0, 0.09);
+      --glass-shadow: 0 6px 20px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.07);
+      --thumb-bg: color-mix(in srgb, var(--text) 9%, transparent);
+      --nav-h: 56px;
+      --radius: 8px; --radius-lg: 16px;
+    }
+    html.figma-dark {
+      --glass-filter: blur(10px) saturate(170%) brightness(1.12);
+      --glass-hi: rgba(255, 255, 255, 0.30);
+      --glass-lo: rgba(255, 255, 255, 0.10);
+      --glass-line: rgba(255, 255, 255, 0.10);
+      --glass-shadow: 0 6px 20px rgba(0, 0, 0, 0.38), 0 1px 3px rgba(0, 0, 0, 0.30);
+      --thumb-bg: rgba(255, 255, 255, 0.14);
+    }
+    .glass { background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+      box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 var(--glass-lo), inset 1px 0 0 var(--glass-lo), inset -1px 0 0 var(--glass-lo),
+        0 0 0 1px var(--glass-line), var(--glass-shadow); }
+
+    body { background: var(--bg-subtle); }
+    html:has(.app[data-auth="in"]) { scroll-padding-top: 112px; }
+    .header { top: 8px; margin: 8px 8px 0; min-height: 44px; padding: 6px 12px 6px 14px; border-bottom: none; border-radius: 22px; }
+    .brand-link { flex: none; border-radius: 999px; }
+    .header h1, .version { white-space: nowrap; }
+    .icon-btn { border-radius: 999px; }
+
+    /* 滚动边缘：内容滚到玻璃下面时逐渐模糊、变淡 */
+    .app::before { content: ''; position: fixed; inset: 0 0 auto; height: 68px; z-index: 5; pointer-events: none;
+      background: linear-gradient(color-mix(in srgb, var(--bg-subtle) 60%, transparent), transparent);
+      -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+      -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+    .app[data-auth="in"]::before { height: 116px; }
+
+    /* 分段切换：选中块是一整块，切换时滑过去 */
+    .seg { position: relative; isolation: isolate; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 3px; border-radius: 999px; --n: 2; --i: 0; }
+    .seg:has(label:nth-of-type(3)) { --n: 3; }
+    .seg:has(label:nth-of-type(2) input:checked) { --i: 1; }
+    .seg:has(label:nth-of-type(3) input:checked) { --i: 2; }
+    .seg::before { content: ''; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); border-radius: 999px;
+      background: var(--thumb-bg); box-shadow: inset 0 1px 0 var(--glass-lo); transform: translateX(calc(var(--i) * 100%));
+      transition: transform 320ms cubic-bezier(0.3, 1.25, 0.5, 1); }
+    .seg span { border-radius: 999px; }
+    .seg input:checked + span { background: none; box-shadow: none; }
+    .seg input:not(:checked):hover + span { color: var(--text); }
+    .seg-nav { background: var(--glass-bg); position: sticky; top: var(--nav-h); z-index: 9; margin: 0 -8px; }
+    .seg-nav span { min-height: 34px; }
+    main { padding-top: 8px; }
+
+    /* 按钮：主按钮为着色玻璃，次按钮不着色 */
+    .btn { border-radius: 999px; min-height: 34px; }
+    .btn-primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.15), 0 2px 8px color-mix(in srgb, var(--bg-brand) 28%, transparent); }
+    .btn-primary:disabled { box-shadow: none; }
+    .btn-secondary { background: var(--thumb-bg); border-color: transparent; }
+    .btn-secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 15%, transparent); }
+
+    /* 内容层：实底 */
+    .target { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+    main > details { padding: 0 var(--space-2); }
+
+    /* 系统里减少了透明度、提高了对比度，或不支持背景模糊：退回实底 */
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+      :root, html.figma-dark { --glass-bg: var(--bg); --glass-filter: none; --glass-line: var(--border-strong); }
+      .app::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    }
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass-bg: var(--bg); } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; } }
   </style>
 </head>
@@ -241,14 +314,14 @@
   </svg>
 
   <div class="app" id="app" data-auth="checking">
-    <header class="header">
+    <header class="header glass">
       <a class="brand brand-link" href="https://rako.im/figma-slice" target="_blank" rel="noopener" title="打开插件主页 rako.im/figma-slice：使用说明、更新记录">
         <svg class="logo-mark" role="img" aria-label="rako.im"><use href="#logo-mark"/></svg>
         <h1>浣客·切图命名</h1>
         <svg class="icon brand-ext" aria-hidden="true"><use href="#i-external"/></svg>
       </a>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.5.0</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.6.0</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -329,7 +402,7 @@
     </section>
 
     <main>
-      <fieldset class="seg" role="tablist" aria-label="功能">
+      <fieldset class="seg seg-nav glass" role="tablist" aria-label="功能">
         <label><input type="radio" name="mode" value="name" checked><span><svg class="icon"><use href="#i-wand"/></svg>自动命名</span></label>
         <label><input type="radio" name="mode" value="flat"><span><svg class="icon"><use href="#i-frame"/></svg>转画板</span></label>
         <label><input type="radio" name="mode" value="check"><span><svg class="icon"><use href="#i-shield"/></svg>规范检查</span></label>
