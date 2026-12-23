@@ -1,6 +1,9 @@
 """Figma 插件介绍页示意图里的商品插图：自己画的 SVG，做成样式类 .fg-art-1～.fg-art-10（data URI 背景）。
 st.html 会把页面里的 SVG 整段删掉，所以只能走样式。颜色属于图片内容，写在这里；图底的淡色在 figma.css（--t）。"""
+from pathlib import Path
 from urllib.parse import quote
+
+LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.svg"
 
 
 def _grad(a, b):
@@ -52,8 +55,10 @@ ART = {
 
 
 def css():
-    """十张插图的样式类；缓存由调用方负责"""
-    rules = (f'.fg-art-{n}{{background-image:url("data:image/svg+xml,{quote(_svg(body))}")}}' for n, body in ART.items())
+    """十张插图的样式类，加上站点 Logo 的遮罩 .fg-logo（颜色跟文字走）；缓存由调用方负责"""
+    rules = [f'.fg-art-{n}{{background-image:url("data:image/svg+xml,{quote(_svg(body))}")}}' for n, body in ART.items()]
+    logo = quote(LOGO.read_text(encoding="utf-8"))
+    rules.append(f'.fg-logo{{background:currentColor;mask:url("data:image/svg+xml,{logo}") center/contain no-repeat}}')
     return "<style>" + "".join(rules) + "</style>"
 
 

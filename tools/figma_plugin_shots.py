@@ -90,7 +90,9 @@ setTimeout(() => {{
   setTimeout(() => send({{ type: 'progress', current: 31, total: 48, layerName: '#到手价' }}), 50);
 }}, 100);
 """),
-    ("product-image", "data", 680, POST + """
+    # 妙笔排图 v1.5.0 起顶栏、底栏是悬浮玻璃：窗口高 640，和介绍页里露出的高度一样，底栏才看得见；
+    # 后两张让内容往上走一点，从玻璃顶栏下面透出来（无头 Chromium 滚动后截图会留白，所以用负边距，不真的滚动）
+    ("product-image", "data", 640, POST + """
 document.getElementById('settings').open = true;
 document.getElementById('spreadsheet-id').value = '1aBcDeFgHiJkLmNoPqRsTuVwXyZ-示例表格';
 document.getElementById('api-key').value = '••••••••••••••••••••••••';
@@ -98,7 +100,7 @@ document.getElementById('spreadsheet-id').dispatchEvent(new Event('input'));
 document.getElementById('api-key').dispatchEvent(new Event('input'));
 send({ type: 'ready', version: '' });
 """),
-    ("product-image", "list", 680, POST + f"""
+    ("product-image", "list", 640, POST + f"""
 send({{ type: 'data-loaded', products: {json.dumps(_products(), ensure_ascii=False)} }});
 setTimeout(() => {{
   const first = document.querySelector('#product-list [role=option], #product-list li, #product-list > *');
@@ -112,9 +114,12 @@ setTimeout(() => {{
   }}); }}, 50);
 }}, 100);
 """),
-    ("product-image", "batch", 680, POST + f"""
-send({{ type: 'data-loaded', products: {json.dumps(_products(), ensure_ascii=False)} }});
+    ("product-image", "batch", 640, POST + f"""
+document.getElementById('price-symbol').checked = true;
+document.getElementById('plugin-main').style.marginTop = '-46px';
+send({{ type: 'data-loaded', source: 'local', fileName: '12月大促.xlsx', sheet: 'Products', products: {json.dumps(_products(), ensure_ascii=False)} }});
 setTimeout(() => {{
+  document.getElementById('settings').open = false; // 导入的是本地表格，不用填链接
   document.getElementById('process-all').click();
   setTimeout(() => send({{ type: 'progress', current: 5, total: 8 }}), 50);
 }}, 100);
@@ -208,7 +213,7 @@ def _chrome():
 def shoot(root: Path, scale=2):
     out = root / "assets" / "figma"
     out.mkdir(parents=True, exist_ok=True)
-    theme = ":root{" + "".join(f"--figma-color-{k}:{v};" for k, v in FIGMA_DARK.items()) + "}html,body{overflow:hidden}"
+    theme = ":root{" + "".join(f"--figma-color-{k}:{v};" for k, v in FIGMA_DARK.items()) + "}html{overflow:hidden}"  # 不能给 body 加：body 会变成滚动容器，吸底的底栏就跑到内容最下面去了
     # 无头 Chromium 的虚拟时间下过渡动画可能停在半路（表格转稿的页签下划线），截图时关掉
     theme += "*,*::before,*::after{transition:none!important}"
     with tempfile.TemporaryDirectory() as tmp:

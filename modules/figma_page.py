@@ -1,7 +1,7 @@
 """Figma 插件介绍页的版式（/figma、/figma-product、/figma-table、/figma-slice）。
 风格与 /claude-accounts 统一（用户要求，2026-12-23）：大标题、大留白、少量文字，界面和示意图当主角；黑白灰打底，蓝色表示能点和选中，绿橙红只表示状态。
 
-从上到下：首屏（每个插件一个专属主视觉）→ 三个痛点 → 图文行 → 居中大卡 → 便当格 → 「看看实际操作」窗口（真实截图，页签是纯 CSS 单选框）→
+从上到下：首屏（每个插件一个专属主视觉）→ 三个痛点 → 图文行 →（可选）界面介绍 → 居中大卡 → 便当格 → 「看看实际操作」窗口（真实截图，页签是纯 CSS 单选框）→
 隐私 → 准备工作 → 安装 → 常见问题 → 收尾下载 → 其他插件。
 文案在 mod_figma.PLUGINS[...]["page"]，其中 visual 是下面 HEROES / VISUALS 里的示意图名字；样式在 assets/figma.css，商品插图在 figma_art.py。
 截图是 assets/figma/*.webp（tools/figma_plugin_shots.py 拍的），以 data URI 写进一段样式里，同一张图在页面里用多次也只传一份。
@@ -173,16 +173,47 @@ def _hero_layers():
             f'<ul class="fg-iso-p"><li class="fg-iso-h">Photoshop 图层</li>{right}</ul></div>')
 
 
+# 妙笔排图的商品卡墙，按画布顺序（从上到下、从左到右）：每行四张，前两张在插件窗口左边，后两张在右边
 WALL = [(1, 0), (6, 0), (3, 0), (8, 0), (5, 0), (2, 0), (4, 0), (7, 0), (2, 1), (1, 1), (6, 1), (3, 1)]
 
 
-def _hero_wall():
-    """妙笔排图：商品卡一张张从占位变成填好的，前面浮着处理进度"""
+def _plug(cls="", run=False):
+    """浣客·妙笔排图 v1.5.0 的界面（液态玻璃），照插件 ui.html 的结构和尺寸画，单位都是 em（插件里的 12px）：改字号就能整块缩放。
+    默认跟随网站深浅，fg-plug-l / fg-plug-d 固定浅色、深色。顶栏、底栏是 .fg-gl，折射由 assets/glass.js 算。
+    run：正在批量处理，处理完变成「处理完成」。"""
     n = len(WALL)
-    cards = "".join(_card(a, bool(alt), extra="<u></u>", cls="fg-fill", style=f"--i:{i}") for i, (a, alt) in enumerate(WALL))
+    head = lambda k, t, meta="": f'<h6><i>{k}</i>{t}{f"<span>{meta}</span>" if meta else ""}</h6>'
+    btn = lambda icon, t: f'<span class="fg-pb">{_icon(icon)}{t}</span>'
+    act = lambda icon, t, d, on="": f'<div class="fg-pa{on}"><b>{_icon(icon)}{t}</b><span>{d}</span></div>'
+    rows = "".join(f'<li{" class=on" if i == 1 else ""}><i>{i}</i><div><b>{_esc(name)}</b><span>{"双图款" if i in (3, 5) else "单图款"}</span></div><div><b>¥{now}</b><s>¥{old}</s></div></li>'
+                   for i, (name, now, old, _) in enumerate(CARDS[:5], 1))
+    name, now, old, sell = CARDS[0]
     nums = "".join(f"<span>{i}</span>" for i in range(1, n + 1))
-    return (f'<div class="fg-wall3" role="img" aria-label="十二张商品卡按表格依次填好名称、价格和商品图"><div class="fg-wall3-g">{cards}</div>'
-            f'<div class="fg-run"><div><b>批量处理</b><p>第 <span class="fg-run-n"><span>{nums}</span></span> / {n} 个商品卡</p></div><u><i></i></u></div></div>')
+    done = f'<div class="fg-ps fg-ps-ok">{_icon("check_circle")}<p>已处理 {n} 个商品卡（变体×{n}，文案×{n * 4}，图×{n}）</p></div>'
+    doing = (f'<div class="fg-ps">{_icon("progress_activity")}<p>正在处理第 <span class="fg-run-n"><span>{nums}</span></span> / {n} 个商品卡…<u><i></i></u></p></div>' if run else "")
+    return (f'<div class="fg-plug{" " + cls if cls else ""}"><div class="fg-plug-s">'
+            f'<section>{head(1, "数据源", f"本地 · {n} 个")}<p>12月大促.xlsx › Products</p><div class="fg-p2">{btn("download", "获取 Google 表格")}{btn("table", "导入本地表格")}</div></section>'
+            f'<section>{head(2, "批量处理")}<p>先在 Figma 中选中“跑价格”组，按表格行顺序依次填充。</p>'
+            f'<div class="fg-p2">{act("layers", "批量处理（全部）", "变体 + 价格文案 + 产品图", " on")}{act("title", "只跑价格/文案", "不下载、不替换产品图")}</div>'
+            f'<div class="fg-pt"><u class="fg-sw on"></u><div><b>价格前加 ￥ 符号</b><span>作用于到手价 / 原价 / 立省价</span></div></div></section>'
+            f'<div class="fg-pss">{doing}{done}</div>'
+            f'<section>{head(3, "商品列表", f"共 {n} 个")}<div class="fg-pq">{_icon("search")}搜索名称 / 变体</div><ul>{rows}</ul></section>'
+            f'<section>{head(4, "单个应用")}<div class="fg-pd">{_art(1)}<dl><dt>中文名称</dt><dd>{name}</dd><dt>到手价</dt><dd>¥{now}</dd><dt>原价</dt><dd>¥{old}</dd><dt>卖点</dt><dd>{sell}</dd></dl></div>'
+            f'{btn("ads_click", "应用到选中元素")}</section></div>'
+            f'{_plug_bar()}<div class="fg-gl fg-plug-f"><i class="fg-logo"></i><b>rako</b><span>.im</span><em>关闭插件</em></div></div>')
+
+
+def _plug_bar(cls=""):
+    """插件 v1.5.0 的玻璃顶栏"""
+    return (f'<div class="fg-gl fg-plug-h{" " + cls if cls else ""}"><i class="fg-logo"></i><b>浣客·妙笔排图</b><em>v1.5.0</em>'
+            f'<span class="fg-plug-u"><i>设</i>设计师{_icon("logout")}</span></div>')
+
+
+def _hero_glass():
+    """妙笔排图：中间是 1.5 的玻璃界面，两边的商品卡按画布顺序一张张填好；填完后界面往下滚一段，内容从玻璃栏下面经过"""
+    side = lambda cols: "".join(_card(a, bool(alt), extra="<u></u>", cls="fg-fill", style=f"--i:{i}") for i, (a, alt) in enumerate(WALL) if i % 4 in cols)
+    return (f'<div class="fg-gls" role="img" aria-label="浣客·妙笔排图 1.5 的界面：顶栏和底栏是悬浮的玻璃胶囊，两边的十二张商品卡正按表格依次填好名称、价格和商品图">'
+            f'<div class="fg-gls-w fg-gls-l"><div>{side((0, 1))}</div></div><div class="fg-gls-w fg-gls-r"><div>{side((2, 3))}</div></div>{_plug(run=True)}</div>')
 
 
 def _hero_wipe():
@@ -226,7 +257,7 @@ def _hero_module():
     return f'<div class="fg-modw" role="img" aria-label="一个页面模块，图层名从 Frame 2087 这样的默认名字，变成 base_、cut_、hotspot_ 开头的规范名字">{_module()}</div>'
 
 
-HEROES = {"layers": _hero_layers, "wall": _hero_wall, "wipe": _hero_wipe, "module": _hero_module}
+HEROES = {"layers": _hero_layers, "glass": _hero_glass, "wipe": _hero_wipe, "module": _hero_module}
 
 
 # ---------- 浣客·图层搬家 ----------
@@ -320,15 +351,46 @@ def _vis_why():
 
 
 def _vis_pick():
-    items = [(8, False, "运动双肩包", 299), (2, False, "通勤托特包", 359), (2, True, "轻便帆布包", 159)]
-    rows = "".join(f'<li{" class=on" if i == 1 else ""}>{_art(n, alt=alt)}<b>{_esc(name)}</b><span>¥{price}</span></li>' for i, (n, alt, name, price) in enumerate(items))
-    return f'<div class="fg-pick"><div class="fg-search">{_icon("search")}包<i class="fg-caret"></i><kbd>↑</kbd><kbd>↓</kbd></div><ul>{rows}</ul></div>'
+    """插件 v1.5.0 的商品列表：搜索、上下键选中、应用按钮"""
+    items = [(8, False, "运动双肩包", "单图款", 299), (2, False, "通勤托特包", "单图款", 359), (2, True, "轻便帆布包", "双图款", 159)]
+    rows = "".join(f'<li{" class=on" if i == 1 else ""}>{_art(n, alt=alt)}<div><b>{_esc(name)}</b><span>{kind}</span></div><strong>¥{price}</strong></li>'
+                   for i, (n, alt, name, kind, price) in enumerate(items))
+    return (f'<div class="fg-pick"><div class="fg-search">{_icon("search")}包<i class="fg-caret"></i><kbd>↑</kbd><kbd>↓</kbd></div><ul>{rows}</ul>'
+            f'<div class="fg-apply">{_icon("ads_click")}应用到选中元素</div></div>')
 
 
 def _vis_sku():
     items = [(1, "A1001_正面.jpg", "A1001"), (2, "A1002.jpg", "A1002"), (4, "A1004_侧面.jpg", "A1004"), (8, "A1008.jpg", "A1008")]
     rows = "".join(f'<li>{_art(n)}<code>{_esc(f).replace(sku, f"<b>{sku}</b>")}</code><u></u><span><b>{sku}</b>{_esc(CARDS[n - 1][0])}</span>{_icon("check")}</li>' for n, f, sku in items)
     return f'<ul class="fg-sku">{rows}</ul>'
+
+
+# 1.5 的玻璃界面（page["look"]）
+
+def _look_macro():
+    """把插件界面放大：内容跟着页面滚动，从玻璃顶栏、底栏下面经过"""
+    return f'<div class="fg-macro" role="img" aria-label="放大的插件界面：内容从玻璃顶栏和底栏下面滚过，边缘有折射">{_plug()}</div>'
+
+
+def _look_switch():
+    """能点的开关：打开后价格前面加上 ¥；按住时滑块变成玻璃（纯 CSS）"""
+    return ('<div class="fg-try"><div class="fg-try-p"><span><i>¥</i>599</span><s><i>¥</i>899</s></div>'
+            '<label class="fg-try-l"><input type="checkbox" class="fg-sw" checked>价格前加 ￥ 符号</label></div>')
+
+
+def _look_theme():
+    """浅色、深色各一个窗口，叠在一起"""
+    return f'<div class="fg-duo" role="img" aria-label="插件的浅色和深色界面">{_plug("fg-plug-l")}{_plug("fg-plug-d")}</div>'
+
+
+def _look_solid():
+    """同一段内容上的两条顶栏：上面是玻璃，下面是系统开了「降低透明度」后的实底"""
+    strip = "".join(f"<i class='fg-art-{n}'></i>" for n in (4, 8, 7, 1, 3, 9))
+    row = lambda label, cls: f'<div><em>{label}</em><div class="fg-solid-s">{strip}{_plug_bar(cls)}</div></div>'
+    return f'<div class="fg-solid">{row("平时", "")}{row("降低透明度时", "fg-gl-solid")}</div>'
+
+
+LOOKS = {"macro": _look_macro, "switch": _look_switch, "theme": _look_theme, "solid": _look_solid}
 
 
 def _canvas_cards():
@@ -473,6 +535,13 @@ def _big(b):
             f'{VISUALS[b["visual"]]()}<ul class="fg-facts">{facts}</ul></section>')
 
 
+def _look(v):
+    """界面介绍（可选）：上面一张通栏的放大图，下面三张小卡"""
+    cells = "".join(f'<div class="fg-tile fg-lk-{k}"><div class="fg-b-t"><h3>{_esc(t)}</h3><p>{_esc(d)}</p></div>{LOOKS[k]()}</div>' for t, d, k in v["cells"])
+    return (f'<section class="fg-look"><div class="fg-tile fg-look-t"><div class="fg-bigc-t"><h2>{_title(v["title"])}</h2><p class="fg-lead">{_esc(v["lead"])}</p></div>{LOOKS[v["visual"]]()}</div>'
+            f'{cells}</section>')
+
+
 def _bento(b):
     cells = "".join(f'<div class="fg-tile fg-b{w} fg-v-{v}"><div class="fg-b-t"><h3>{_esc(t)}</h3><p>{_esc(d)}</p></div>{VISUALS[v]()}</div>' for w, t, d, v in b["cells"])
     return _h2(b["title"]) + f'<section class="fg-bento">{cells}</section>'
@@ -530,7 +599,7 @@ def render(slug, plugins, info, zip_name, zip_data, install_steps):
 
     with st.container(key="fg-page"):
         with st.container(key="fg-hero"):
-            st.html(f'<div class="fg-badge">{_icon("extension")}Figma 插件 · 浣客出品</div>')
+            st.html(f'<div class="fg-badge">{_icon("extension")}{_esc(page.get("badge", "Figma 插件 · 浣客出品"))}</div>')
             st.title(p["nav"], anchor=False)
             st.html(f'<div class="fg-slogan">{_title(page["hero"])}</div><p class="fg-sub">{_esc(page["sub"])}</p>')
             with st.container(horizontal=True, horizontal_alignment="center", key="fg-cta"):
@@ -542,6 +611,8 @@ def render(slug, plugins, info, zip_name, zip_data, install_steps):
         # 第二屏直接讲痛点；插件窗口演示不紧跟首屏（都是用户要求）
         st.html(_asks(page["asks"]))
         st.html(_row(page["row"]))
+        if page.get("look"):
+            st.html(_look(page["look"]))
         st.html(_big(page["big"]))
         st.html(_bento(page["bento"]))
         st.html(_h2("看看实际操作") + _tabs(slug, page))

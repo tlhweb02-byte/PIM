@@ -213,7 +213,7 @@ class PageAssetTests(unittest.TestCase):
         from modules import figma_art
         css = figma_art.css()
         self.assertEqual(css.count("background-image:url("), len(figma_art.ART))
-        self.assertEqual((css.count("<"), css.count("%3Csvg")), (2, len(figma_art.ART)))  # 只有 style 标签本身
+        self.assertEqual((css.count("<"), css.count("%3Csvg")), (2, len(figma_art.ART) + 1))  # 只有 style 标签本身；多的一个是 Logo 遮罩
 
     def test_page_copy_complete(self):
         from modules import figma_page
@@ -227,6 +227,10 @@ class PageAssetTests(unittest.TestCase):
                 self.assertIn(pg["canvas"], figma_page.CANVAS)
                 for v in [pg["row"]["visual"], pg["big"]["visual"], *(c[3] for c in pg["bento"]["cells"])]:
                     self.assertIn(v, figma_page.VISUALS)
+                if pg.get("look"):
+                    for v in [pg["look"]["visual"], *(c[2] for c in pg["look"]["cells"])]:
+                        self.assertIn(v, figma_page.LOOKS)
+                    self.assertEqual(len(pg["look"]["cells"]), 3)
                 rows = "".join(str(c[0]) + " " for c in pg["bento"]["cells"]).split()
                 self.assertEqual(sum(map(int, rows)) % 12, 0)  # 便当格每行正好 12 栏，不留空格
 
