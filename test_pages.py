@@ -99,7 +99,7 @@ class PcAccessTests(unittest.TestCase):
 
 
 class WorkEntryTests(unittest.TestCase):
-    """工作台入口（导航「Rako 工作台」和首页第二屏「开始使用」）只有 longhui 登录后才看得到"""
+    """工作台入口（导航「Rako 工作台」和首页第二屏「开始使用」）所有人可见，包括未登录的访客"""
 
     def _entries(self, username):
         """返回 (导航里指向工作台的项, 首页上指向工作台的按钮)"""
@@ -125,12 +125,9 @@ class WorkEntryTests(unittest.TestCase):
         buttons = [e.proto.label for e in app.get("page_link") if "work.rako.im" in e.proto.page]
         return app.session_state["work"], buttons
 
-    def test_owner_sees_it(self):
-        self.assertEqual(self._entries("longhui"), ([("", "Rako 工作台")], ["开始使用"]))
-
-    def test_others_do_not(self):
-        for name in ("MR WANG", "longhui2", "Longhui", None):
-            self.assertEqual(self._entries(name), ([], []), name)
+    def test_everyone_sees_it(self):
+        for name in ("longhui", "MR WANG", None):
+            self.assertEqual(self._entries(name), ([("", "Rako 工作台")], ["开始使用"]), name)
 
 
 class CvEntryTests(unittest.TestCase):

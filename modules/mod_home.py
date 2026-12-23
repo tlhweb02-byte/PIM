@@ -4,7 +4,7 @@ from pathlib import Path
 import streamlit as st
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-WORK_URL = "https://work.rako.im"  # 工作台（独立站点），导航「Rako 工作台」和首页第二屏按钮共用；两处都只给站长看
+WORK_URL = "https://work.rako.im"  # 工作台（独立站点），导航「Rako 工作台」和首页第二屏按钮共用；所有人可见，使用要邀请码
 
 # (跳转的页面标题或网址, 首页上的名字, 一句话说明)；按顶部导航排序（用户要求），第一屏 AI 服务、第二屏网站标题不动。
 # 每一屏对应一个粒子形态（assets/particles.js 的 POINTS / VIEWS，顺序要一致）：
@@ -50,8 +50,8 @@ def _section(i, section, pages):
         st.page_link(target if target.startswith("https://") else pages[target], label=CTA.get(title, "打开"), icon=":material/arrow_forward:")
 
 
-def render_ui(pages, show_work=False):
-    """pages: {页面标题: st.Page}，用于跳转链接。show_work: 第二屏是否显示进工作台的按钮（只有站长为 True）。"""
+def render_ui(pages):
+    """pages: {页面标题: st.Page}，用于跳转链接。"""
     st.html(ASSETS / "home.css")
 
     # 第一屏是 SECTIONS[0]（AI 服务），第二屏是网站标题，之后依次是其他工具
@@ -59,8 +59,7 @@ def render_ui(pages, show_work=False):
     with st.container(key="home-sec-1"):
         st.title("Rako 工作台", anchor=False)
         st.write("设计与运营的自动化工具。")
-        if show_work:  # 其他人进不去工作台，不给按钮，只留标题和介绍（用户要求，2026-12-23）
-            st.page_link(WORK_URL, label="开始使用", icon=":material/arrow_forward:")
+        st.page_link(WORK_URL, label="开始使用", icon=":material/arrow_forward:")
     for i, section in enumerate(SECTIONS[1:], start=2):
         _section(i, section, pages)
 
