@@ -63,6 +63,16 @@ header [data-testid="stTopNavSection"] :is(p, span, svg) { color: inherit !impor
 :is(header, [data-testid="stTopNavPopoverBody"]) :is([data-testid="stTopNavLink"], [data-testid="stTopNavDropdownLink"]):is(:hover, [aria-current="page"]),
 header [data-testid="stTopNavSection"]:is(:hover, [aria-expanded="true"]) { color: var(--ink) !important; }
 html[data-create-hover] [data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"]:has(a[href$="/dam"]) { display: none; }
+/* 「更多」里「AI 服务」的二级菜单（assets/nav.js 复制出 .rako-sub 浮层）：检测类页面在「更多」里隐藏，只在浮层里显示 */
+[data-testid="stTopNavPopoverBody"]:not(.rako-sub) [data-testid="stTopNavLinkContainer"]:has(a:is([href$="/Claude"], [href$="/gpt"], [href$="/split"], [href$="/model-fingerprint/#lab"])) { display: none; }
+[data-testid="stTopNavPopoverBody"]:not(.rako-sub) a[href$="/ai"] { position: relative; padding-right: 1.9rem; }
+[data-testid="stTopNavPopoverBody"]:not(.rako-sub) a[href$="/ai"]::after {
+  content: ""; position: absolute; right: 0.85rem; top: 50%; width: 0.4rem; height: 0.4rem;
+  border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: translateY(-50%) rotate(45deg);
+}
+html[data-check] [data-testid="stTopNavPopoverBody"]:not(.rako-sub) a[href$="/ai"], [data-testid="stTopNavPopoverBody"] a[href$="/ai"][aria-expanded="true"] { color: var(--ink) !important; }
+/* 手机侧栏没有悬停，检测类页面缩进一级列在「AI 服务」下面 */
+[data-testid="stSidebarNavLink"]:is([href$="/Claude"], [href$="/gpt"], [href$="/split"], [href$="/model-fingerprint/#lab"]) { margin-left: 1.5rem; }
 /* 正在看菜单里的页面时，菜单按钮和其他导航项一样高亮（data-create、data-check、data-figma 由 nav.js 设置；data-check 是 AI 服务和检测页，收在「更多」里） */
 html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]),
 html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="apps"]),

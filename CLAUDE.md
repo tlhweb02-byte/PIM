@@ -176,7 +176,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、Rako 工作台（2026-12-22 用户要求，`https://work.rako.im`，独立站点、新标签页打开，首页第二屏「Rako 工作台」的「开始使用」也进这里，地址是 `mod_home.WORK_URL`；**导航项和「开始使用」按钮都只有 `longhui` 登录后才显示**（2026-12-23 用户要求，原来所有人可见），其他账号和未登录的访客看不到，首页第二屏只留标题和介绍；该站自己也只放行 `longhui` 登录）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`、浣客·切图命名 `/figma-slice`）、表格转化 `/excel`（2026-12-16 用户要求与作品集对调）、账号页（显示用户名）、「更多」下拉菜单（最前面是 AI 服务 `/ai`、Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测（2026-12-23 用户要求收进来，原来是单独的「AI 服务」悬停菜单）；然后是作品集 `/cv`（所有人可见）、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、Rako 工作台（2026-12-22 用户要求，`https://work.rako.im`，独立站点、新标签页打开，首页第二屏「Rako 工作台」的「开始使用」也进这里，地址是 `mod_home.WORK_URL`；**导航项和「开始使用」按钮都只有 `longhui` 登录后才显示**（2026-12-23 用户要求，原来所有人可见），其他账号和未登录的访客看不到，首页第二屏只留标题和介绍；该站自己也只放行 `longhui` 登录）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`、浣客·切图命名 `/figma-slice`）、表格转化 `/excel`（2026-12-16 用户要求与作品集对调）、账号页（显示用户名）、「更多」下拉菜单（最前面是 AI 服务 `/ai`，它有二级菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测（2026-12-23 用户要求，原来是单独的「AI 服务」悬停菜单）。Streamlit 不支持多级菜单：`app.py` 里仍是平级，`motion.css` 在「更多」里隐藏这四项，`nav.js` 末尾一段复制出 `.rako-sub` 浮层，点击转给隐藏的原链接；触屏点第一下展开、第二下进 `/ai`，手机侧栏改为缩进显示。改网址要同步这两个文件；然后是作品集 `/cv`（所有人可见）、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
   - 03 号（ThinkStation P328，原名 Apple iMac）经家里 NAS 唤醒，服务器要走 Tailscale 到家里；2026-12-19 实测丢包约 60%、会整段断开约 30 秒，开机报「连接 NAS 失败：TimeoutError」。所以 `wake_via_nas` 连不上时最多试 5 次（约 1 分钟），密码错误不重试、唤醒命令发出后不重发。不要改回只连一次。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
@@ -190,7 +190,7 @@
   - 测试：`test_vpn`、`test_vpn_split`（离线，页面测试把合租数据换成临时文件）。
   - 复制框是自己用 `execCommand("copy")` 写的：这是当初网站只有 HTTP、浏览器没有 `navigator.clipboard` 时的方案。现已配 HTTPS，`navigator.clipboard` 可用，但这个自写复制框仍正常工作，保留。
 - `/ai`（AI 服务，`modules/mod_ai.py` + `assets/ai.css`）：对外的远程配置服务介绍页，不需要登录；套餐价格、电话（微信同号）、退款约定都在文件顶部的常量里。文案是自己写的，参考过 aiip.si/service 的套餐结构，不要照搬它的原文；价格按它的 50% 定、去掉五毛（49 / 199 / 449），标为「活动价，随时涨价」，不显示划线原价、不做假倒计时。用户要求：退款一律写「协商」，不写比例；不提供 KYC 陪跑。版式按 ui-ux-pro-max（2026-12-04，用户要求）：首屏有「微信 / 电话咨询」（实心，跳 `#ai-contact`）和「查看套餐」（描边，跳 `#ai-plans`）两个按钮，下面三条卖点 `HIGHLIGHTS` 只写本页流程、退款里已有的事实；自助检测入口紧跟首屏、四个一排，作为次要入口；每张套餐卡底部有「立即咨询」，推荐档是深色卡片加一圈描边（深色模式下靠描边区分）；红色只用在活动价通知条和价格旁的描边小标签；章节标题是 `h2`；按钮、链接有焦点框，点击区至少 44px，减少动态效果时不做过渡；颜色只用变量，黑色卡片上的文字色集中在 `ai.css` 顶部。导航排在首页后面，首页第一屏也是它（首页上显示为「浣客 AI」（2026-12-03 用户要求去掉「服务」两个字，小字是全站 slogan「AI 生图、智能扩图，Claude / ChatGPT 配置，一站搞定。」），`mod_home.DISPLAY`，中间「AI」两个字是流光动效，样式在 `home.css` 末尾，右侧粒子气泡里的「AI」同样流光（`particles.js` 的 `AI_U`，颜色取 `home.css` 的 `--ai-1`…`--ai-5`，只有气泡形态有颜色），开了「减少动态效果」时都只留颜色不动；用户要求，在浣熊 Logo 的网站标题屏之前；`mod_home.SECTIONS` 与 `particles.js` 的 `SHAPES` / `VIEWS` 顺序要一致）。
-- 检测类页面：`/Claude`（小写 `/claude` 是隐藏的同一页）、`/gpt`（ChatGPT 检测）、`/split`（分流测试），不需要登录，收在导航「更多」里、AI 服务后面（用户要求，2026-12-23，原来在「AI 服务」悬停菜单），`/ai` 顶部也有入口（`mod_ai.CHECKS`）。功能参考 aiip.si 的同类页面，代码、文案、样式自己写，**不照搬原文，不调用它的 `/api`**。
+- 检测类页面：`/Claude`（小写 `/claude` 是隐藏的同一页）、`/gpt`（ChatGPT 检测）、`/split`（分流测试），不需要登录，收在导航「更多」→「AI 服务」的二级菜单（用户要求，2026-12-23，原来在「AI 服务」悬停菜单），`/ai` 顶部也有入口（`mod_ai.CHECKS`）。功能参考 aiip.si 的同类页面，代码、文案、样式自己写，**不照搬原文，不调用它的 `/api`**。
   - 入口 `modules/mod_claude.py` / `mod_gpt.py` / `mod_split.py`，公共部分 `modules/netcheck.py`。脚本：`assets/netlib.js`（公共函数）拼 `netcheck.js`（Claude、ChatGPT 共用，差异在 CFG）或 `split.js`（网站清单 `GROUPS`）；样式 `netcheck.css`。
   - 全部在访客浏览器里检测，不经过本站服务器（数据源：`/cdn-cgi/trace`、ipip.net、ipquery.io、ipwho.is、ipleak.net、官方状态页；国内站点另用网易、字节、爱奇艺 CDN）。远程返回的内容只用 `textContent` 写入。换数据源或加网站前先在浏览器里确认允许跨域，并同步更新页面底部的说明。
   - 网站 Logo 在 `static/logos/`（各站 favicon，48px PNG，文件名就是脚本里的 key），国旗在 `static/flags/`（flagcdn，公有领域，按两位国家代码）。`static/` 通过 `/app/static/` **公开访问，不要放别的文件**。国旗在脚本里用 emoji 表示、显示时换成图片（Windows 的 Chrome 不显示国旗 emoji），导出报告时去掉。加网站时补一个 Logo，没有也不会报错。
@@ -320,7 +320,7 @@
   - 沿用用户在 `/zg2` 上定的规矩：**封面封底静止、手机样机固定首屏、手机大图不放大**（`test_zg4`、`func.py` 核对）。
   - 坑：`.pin` 的居中在新版 Edge / Chrome 里对块级元素也生效，手机上 AI 版块会按内容宽度收缩、被不换行的文案撑出屏幕，所以 `.wrap` 写了 `justify-self:stretch`，不要删。
   - 测试：`test_zg4`（离线）。
-- 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在导航「更多」和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
+- 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在导航「更多」→「AI 服务」的二级菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
 - **液态玻璃**（用户要求，2026-12-23，参考 `github.com/zminbo1/liquid-glass-ui`）：导航（滚动后变成浮起的胶囊，页顶仍透明）、下拉菜单、弹窗、首页按钮。`assets/glass.js` 按元素尺寸算出折射位移贴图，做成 SVG 滤镜写到 `--lg-lens`；颜色、亮边、退路在 `assets/glass.css`。
   - **没有直接引入原库，不要改回去**：它用一张不透明画布盖住并重画整页，不显示 iframe、阴影、渐变、系统控件，表格、上传框、标题「AI」流光和首页粒子都会坏。这里只移植了折射公式和材质参数（MIT，声明在 `glass.js` 开头和 `assets/glass.LICENSE.txt`，要保留）。

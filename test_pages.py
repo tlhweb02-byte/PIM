@@ -184,6 +184,14 @@ class NavGroupTests(unittest.TestCase):
         self.assertNotIn(":material/auto_awesome: AI 服务", nav)
         self.assertEqual(nav[":material/apps: 更多"][:7], ["AI 服务", "Claude 检测", "Claude 检测", "ChatGPT 检测", "分流测试", "模型指纹检测", "作品集"])
         self.assertEqual(nav[""], ["首页", "Rako 工作台", "表格转化", "longhui"])
+        # 检测类页面收在「AI 服务」的二级菜单：nav.js、motion.css 按网址结尾认，改网址要同步
+        from modules import mod_ai
+        for name in ("nav.js", "motion.css"):
+            with open(os.path.join(os.path.dirname(APP), "assets", name), encoding="utf-8") as f:
+                text = f.read()
+            for end in ("/Claude", "/gpt", "/split", "/model-fingerprint/#lab"):
+                self.assertIn(f'"{end}"', text, name)
+        self.assertTrue(mod_ai.FINGERPRINT_URL.endswith("/model-fingerprint/#lab"))
         self.assertEqual(nav[":material/photo_library: 浣客生图"], ["智能扩图", "素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
         self.assertEqual(nav[":material/extension: Figma 插件"], ["浣客·图层搬家", "浣客·妙笔排图", "浣客·表格转稿", "浣客·切图命名"])
         self.assertNotIn("Figma 插件", nav[""])

@@ -147,3 +147,91 @@
     mark("");
   }, true);
 })();
+
+// 「更多」里的「AI 服务」二级菜单：检测类页面从「更多」里隐藏（motion.css），鼠标移到「AI 服务」时在旁边展开；点「AI 服务」本身进 /ai。
+// 触屏点第一下展开、第二下进 /ai；键盘用左右方向键展开、返回。Streamlit 不支持多级菜单，浮层是照着「更多」复制的，点击转给被隐藏的原链接。
+(() => {
+  if (window.__rakoSub) return;
+  window.__rakoSub = true;
+  const BODY = '[data-testid="stTopNavPopoverBody"]:not(.rako-sub)', HEAD = BODY + ' a[href$="/ai"]';
+  const ITEMS = ["/Claude", "/gpt", "/split", "/model-fingerprint/#lab"].map((end) => `${BODY} a[href$="${end}"]`).join(); // 与 motion.css 里隐藏的一致
+  let panel = null, head = null, timer = 0, touch = false;
+  const watch = new MutationObserver(() => { if (!head.isConnected) close(); }); // 「更多」收起时一起收起
+  function close() {
+    clearTimeout(timer);
+    if (!panel) return;
+    watch.disconnect();
+    panel.remove();
+    if (head.isConnected) head.setAttribute("aria-expanded", "false");
+    panel = null;
+  }
+  function open(link) {
+    clearTimeout(timer);
+    if (panel && head === link) return;
+    close();
+    const body = link.closest(BODY), links = [...document.querySelectorAll(ITEMS)];
+    if (!links.length) return;
+    head = link;
+    panel = body.cloneNode(false);
+    panel.classList.add("rako-sub");
+    panel.setAttribute("aria-label", "AI 服务");
+    const list = body.firstElementChild.cloneNode(false); // 内边距在这一层
+    panel.append(list);
+    for (const a of links) {
+      const row = a.parentElement.cloneNode(true);
+      row.querySelector("a").addEventListener("click", (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return; // 在新标签页打开：交给浏览器
+        e.preventDefault();
+        a.click(); // 站内切换，不刷新页面；「更多」也随之收起
+        close();
+      });
+      list.append(row);
+    }
+    document.body.append(panel);
+    const b = body.getBoundingClientRect(), r = link.getBoundingClientRect(), gap = 6;
+    const right = b.right + gap + panel.offsetWidth <= innerWidth - 8; // 右边放不下就放左边
+    panel.style.transform = "none";
+    panel.style.left = (right ? b.right + gap : b.left - gap - panel.offsetWidth) + "px";
+    panel.style.top = "0px";
+    panel.style.top = b.top - panel.getBoundingClientRect().top + "px"; // 与「更多」顶边对齐（样式里带外边距）
+    link.setAttribute("aria-haspopup", "true");
+    link.setAttribute("aria-expanded", "true");
+    watch.observe(document.body, { childList: true, subtree: true });
+  }
+  document.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse" || !e.target.closest) return;
+    const link = e.target.closest(HEAD);
+    if (link) return open(link);
+    if (!panel) return;
+    clearTimeout(timer);
+    if (!panel.contains(e.target)) timer = setTimeout(close, 220); // 留一点时间让鼠标斜着移过去
+  });
+  // 浮层不在「更多」里面，按下时别让 Streamlit 当成点了外面而收起
+  for (const type of ["pointerdown", "mousedown", "touchstart"]) addEventListener(type, (e) => {
+    if (type === "pointerdown") touch = e.pointerType !== "mouse";
+    if (panel && panel.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
+  addEventListener("click", (e) => {
+    const link = touch && e.isTrusted && e.detail && e.target.closest && e.target.closest(HEAD);
+    if (!link || (panel && head === link)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    open(link);
+  }, true);
+  addEventListener("keydown", (e) => {
+    const at = document.activeElement;
+    if (!at || !["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    const side = e.key === "ArrowRight" || e.key === "ArrowLeft";
+    if (side && at.matches(HEAD)) { open(at); if (panel) panel.querySelector("a").focus(); }
+    else if (panel && panel.contains(at)) {
+      if (side) { head.focus(); close(); }
+      else {
+        const all = [...panel.querySelectorAll("a")];
+        all[(all.indexOf(at) + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus();
+      }
+    } else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  addEventListener("resize", close);
+})();
