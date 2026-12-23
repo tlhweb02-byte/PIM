@@ -74,7 +74,7 @@ fingerprint = st.Page(mod_ai.FINGERPRINT_URL, title="模型指纹检测", icon="
 cv = st.Page("https://rako.im/cv", title="作品集", icon=":material/badge:")
 
 # 工作台是独立站点（work.rako.im，有自己的登录），新标签页打开；放在首页右边（用户要求，2026-12-22）
-work = st.Page(mod_home.WORK_URL, title="工作台", icon=":material/space_dashboard:")
+work = st.Page(mod_home.WORK_URL, title="Rako 工作台", icon=":material/space_dashboard:")
 
 
 def home():
@@ -85,10 +85,10 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
 main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), work, excel, account]  # 表格转化放顶层、作品集收进「更多」（2026-12-16 用户要求对调）
-services = [ai, claude, claude_lower, gpt, split, fingerprint]  # 「AI 服务」下拉菜单（原「环境检测」并入，用户要求）：悬停展开、点按钮进 /ai（assets/nav.js）
+services = [ai, claude, claude_lower, gpt, split, fingerprint]  # AI 服务和检测类页面：收进「更多」最前面（2026-12-23 用户要求，原来是单独的「AI 服务」下拉菜单）
 create = [expand, dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单（智能扩图排第一，用户要求）：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
 plugins = [figma_psd, figma_product, figma_table, figma_slice]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（没有自己的页面）
-more = [cv, fonts, stats, *([gen_log, pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
+more = [*services, cv, fonts, stats, *([gen_log, pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
 # 导航图标统一用线性（描边）风格、互不重复（用户要求）：不要用 hd、font_download 这类实心字块图标
-st.navigation({"": main, ":material/auto_awesome: AI 服务": services, ":material/photo_library: 浣客生图": create, ":material/extension: Figma 插件": plugins, ":material/apps: 更多": more}, position="top").run()
+st.navigation({"": main, ":material/photo_library: 浣客生图": create, ":material/extension: Figma 插件": plugins, ":material/apps: 更多": more}, position="top").run()
 site_footer.render()  # 全站页脚：每个页面底部（modules/site_footer.py）
