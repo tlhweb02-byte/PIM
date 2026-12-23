@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TITLE = "Rako 工作台"
 MARK = "<!-- pim-brand -->"
-SCRIPTS = ("zh-dialog.js", "nav.js", "glass.js")  # 写进入口页的全站脚本
+SCRIPTS = ("zh-dialog.js", "nav.js", "glass.js", "logo-intro.js")  # 写进入口页的全站脚本
 
 
 def brand(page: str, js: str, title: str = TITLE):

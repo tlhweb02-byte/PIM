@@ -322,6 +322,10 @@
   - 测试：`test_zg4`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在导航「更多」→「AI 服务」的二级菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
+- **首页 Logo 开场动画**（用户要求，2026-12-23）：`assets/logo-intro.js`，由 `tools/brand_frontend.py` 写进入口页。小浣熊（蓝底、敲键盘）把「rako.im」逐字敲出来，再缩回原位变成黑白 Logo，约 3.2 秒。只在整页打开首页时播一次；其他页面、站内切换、系统设了减少动态效果时不播。
+  - 真正的 Logo 播放时只是透明（`html[data-logo-intro]`），动画层 `.rako-intro` 盖在上面、不接收点击；切换深浅、换页、出错或超时都会立即撤掉。坐标沿用 `logo-wide.svg` 的 viewBox，字是用原 Logo 图片裁切的，所以**换 Logo 时要同步改脚本里的浣熊路径**。
+  - 要等 `layout.css` 的 `--edge` 生效再开始播，否则导航还挤在 Logo 旁边、放不大；放大倍数按 Logo 右边的空位算（最多 1.7 倍），手机上不放大。
+  - 改完运行 `sudo -u tlhweb .venv/bin/python tools/brand_frontend.py` 就会写进入口页，不用重启。
 - **液态玻璃**（用户要求，2026-12-23，参考 `github.com/zminbo1/liquid-glass-ui`）：导航（滚动后变成浮起的胶囊，页顶仍透明）、下拉菜单、弹窗、首页按钮。`assets/glass.js` 按元素尺寸算出折射位移贴图，做成 SVG 滤镜写到 `--lg-lens`；颜色、亮边、退路在 `assets/glass.css`。
   - **没有直接引入原库，不要改回去**：它用一张不透明画布盖住并重画整页，不显示 iframe、阴影、渐变、系统控件，表格、上传框、标题「AI」流光和首页粒子都会坏。这里只移植了折射公式和材质参数（MIT，声明在 `glass.js` 开头和 `assets/glass.LICENSE.txt`，要保留）。
   - 折射只有 Chromium（Chrome、Edge）有；Safari、Firefox 自动退回毛玻璃加亮边。只给浮在内容上面的东西加，正文、表格、输入框不加，玻璃不叠玻璃。

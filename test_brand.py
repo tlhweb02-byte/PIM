@@ -38,6 +38,7 @@ class BrandTests(unittest.TestCase):
     self.assertIn("__rakoGlass", page)  # 液态玻璃
     self.assertIn("Copyright (c) 2026 zminbo1", page)  # 移植来源的 MIT 声明
     self.assertNotIn("<", (ASSETS / "glass.css").read_text(encoding="utf-8"))  # 有尖括号标签时 st.html 会丢掉整段样式
+    self.assertIn("__rakoIntro", page)  # 首页 Logo 开场动画
     self.assertIn("__pimNav", page)  # 导航毛玻璃的滚动监听
     self.assertEqual((self.dir / "favicon.png").read_bytes(), (ASSETS / "favicon.png").read_bytes())
 
