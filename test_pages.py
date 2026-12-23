@@ -190,7 +190,7 @@ class NavGroupTests(unittest.TestCase):
                 self.assertIn(f'"{end}"', text, name)
         self.assertTrue(mod_ai.FINGERPRINT_URL.endswith("/model-fingerprint/#lab"))
         self.assertEqual(nav[":material/photo_library: 浣客生图"], ["智能扩图", "素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
-        self.assertEqual(nav[":material/extension: Figma 插件"], ["浣客·图层搬家", "浣客·妙笔排图", "浣客·表格转稿", "浣客·切图命名"])
+        self.assertEqual(nav[":material/extension: Figma 插件"], ["浣客·图层搬家", "浣客·妙笔排图", "浣客·表格转稿", "浣客·切图命名", "Claude 账号总览"])
         self.assertNotIn("Figma 插件", nav[""])
 
 

@@ -177,7 +177,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、Rako 工作台（2026-12-22 用户要求，`https://work.rako.im`，独立站点、新标签页打开，首页第二屏「Rako 工作台」的「开始使用」也进这里，地址是 `mod_home.WORK_URL`；导航项和「开始使用」按钮**所有人可见**，包括未登录的访客（2026-12-23 晚用户要求；当天中午曾改成只给 `longhui` 看，已取消）；工作台凭邀请码使用，由它自己的登录页把关）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`、浣客·切图命名 `/figma-slice`）、表格转化 `/excel`（2026-12-16 用户要求与作品集对调）、账号页（显示用户名）、「更多」下拉菜单（最前面是 AI 服务 `/ai`，它有二级菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测（2026-12-23 用户要求，原来是单独的「AI 服务」悬停菜单）。Streamlit 不支持多级菜单：`app.py` 里仍是平级，`motion.css` 在「更多」里隐藏这四项，`nav.js` 末尾一段复制出 `.rako-sub` 浮层，点击转给隐藏的原链接；触屏点第一下展开、第二下进 `/ai`，手机侧栏改为缩进显示。改网址要同步这两个文件；然后是作品集 `/cv`（所有人可见）、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、Rako 工作台（2026-12-22 用户要求，`https://work.rako.im`，独立站点、新标签页打开，首页第二屏「Rako 工作台」的「开始使用」也进这里，地址是 `mod_home.WORK_URL`；导航项和「开始使用」按钮**所有人可见**，包括未登录的访客（2026-12-23 晚用户要求；当天中午曾改成只给 `longhui` 看，已取消）；工作台凭邀请码使用，由它自己的登录页把关）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`、浣客·切图命名 `/figma-slice`，最后是 Orca 插件 Claude 账号总览 `/claude-accounts`）、表格转化 `/excel`（2026-12-16 用户要求与作品集对调）、账号页（显示用户名）、「更多」下拉菜单（最前面是 AI 服务 `/ai`，它有二级菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测（2026-12-23 用户要求，原来是单独的「AI 服务」悬停菜单）。Streamlit 不支持多级菜单：`app.py` 里仍是平级，`motion.css` 在「更多」里隐藏这四项，`nav.js` 末尾一段复制出 `.rako-sub` 浮层，点击转给隐藏的原链接；触屏点第一下展开、第二下进 `/ai`，手机侧栏改为缩进显示。改网址要同步这两个文件；然后是作品集 `/cv`（所有人可见）、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
   - 03 号（ThinkStation P328，原名 Apple iMac）经家里 NAS 唤醒，服务器要走 Tailscale 到家里；2026-12-19 实测丢包约 60%、会整段断开约 30 秒，开机报「连接 NAS 失败：TimeoutError」。所以 `wake_via_nas` 连不上时最多试 5 次（约 1 分钟），密码错误不重试、唤醒命令发出后不重发。不要改回只连一次。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
@@ -230,6 +230,13 @@
     - 介绍页示意图是 `figma_page._vis_rename` / `_vis_tabs` / `_vis_report` / `_canvas_slices`，样式在 `figma.css`「浣客·切图命名」一段（只用变量）；截图脚本注入虚构的登录状态、命名预览和检查结果（`SLICE_*`），图层名都是虚构的。
     - 首页「Figma 插件」那一屏的说明四款都写（2026-12-23 用户同意，原来只写图层搬家、妙笔排图）；增减插件时同步改 `mod_home.SECTIONS`。
     - 介绍页示意图是 `figma_page._vis_rules` / `_vis_table` / `_canvas_table`，颜色变量 `--fg-hl-*`、`--fg-flag-*`、`--fg-table-head*` 在 `figma.css` 顶部两段；三个插件时页尾标题自动变成「浣客的其他插件」，卡片两列。
+- **Claude 账号总览**（`/claude-accounts`，2026-12-23 用户要求，`modules/mod_claude_accounts.py` + `assets/claude_accounts.css`）：用户自己做的 Orca 插件的宣传页和下载，不需要登录。它不是 Figma 插件，用户要求入口**暂时**放在「Figma 插件」菜单和页脚那一栏的最后；**不要加进 `mod_figma.PLUGINS`**（那套带 Figma 登录和热更新）。改网址要同步 `nav.js` 的 `data-figma`、`seo/sitemap.xml`。
+  - 下载包只有「插件 + 切换程序」（用户决定）：`orca_plugins/claude-accounts/` 里的 `plugin/`、`switcher/`，下载时在内存里打成 ZIP，附安装说明（与页面共用 `STEPS`、`NEEDS`、`MISSING`）。源码仓库是私有的，**隧道、修复脚本、服务器和代理相关的内容一律不放进来**，页面也不放源码链接；`test_claude_accounts` 会查密钥、邮箱、IP、本机路径。
+  - 插件界面改编自 GPTSWAG 的 cloud-cat-quota（MIT），压缩包里的 LICENSE 和页尾出处要保留。
+  - 插件更新后在本机重新生成（服务器上没有源码和 Chrome）：`node tools/claude_accounts/build.mjs --src <claude-vps 目录> --modules <装了 esbuild、playwright-core 的目录>`。它按白名单复制文件、扫描敏感信息、写 `SOURCE.json`、打包演示、拍截图。不要手改 `orca_plugins/` 和 `assets/claude_accounts/`。
+  - 「别光看图，直接点」里是插件的真实界面加虚构数据（`tools/claude_accounts/demo.ts`），不连网；截图也是用它拍的。页面里的账号和数字都是示例，不要放真实用量。
+  - 主视觉是插件里的「7 格圆环」放大成的拱形仪表。绿、橙、红只表示状态，蓝色只表示能点。**带 SVG 的几段必须用 `st.markdown(unsafe_allow_html=True)`**：`st.html` 会把 SVG 整段删掉，不报错。
+  - 测试：`test_claude_accounts`（离线）。
 - **`/excel` 表格转化有两个入口**（2026-12-15 用户要求）：标题下方两个带 logo 的按钮「Nike 奥莱」「Nike Jordan」（2026-12-16 用户要求乔丹按钮显示英文 Jordan），默认奥莱，选中项写进网址 `?brand=outlet|jordan`（`mod_07_excel.BRANDS`）。
   - 奥莱就是原来那一套规则（`mod_07_excel.py`）；乔丹是独立规则 `modules/mod_07_excel_jordan.py`（2026-12-15 从奥莱复制，**2026-12-16 用户要求按乔丹店运营表改写**，v261216.1），改乔丹不影响奥莱。下载文件名「M月D日乔丹线框提取.xlsx」。版本号那行显示所选入口的版本。
   - **乔丹店运营表**与奥莱完全不同：没有「模块」列，按表头行（同一行有 `SKU` 和 `CN`）认列：二级 / 三级分组、local、序号、SKU、产品图link、CN、CN Reason-To-Buy、科技卖点标签、到手价。只读第一个工作表（男子页，用户要求只做这页），二级分组换成别的（女子/儿童）就停；三级分组是合并单元格，往下沿用。没有 SKU 的行跳过；`#N/A` 等公式错误当空。传奥莱的表会提示切换入口。

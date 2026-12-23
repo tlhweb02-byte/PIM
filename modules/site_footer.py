@@ -12,7 +12,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import mod_ai, mod_figma
+from modules import mod_ai, mod_claude_accounts, mod_figma
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 PHONE = mod_ai.PHONE  # 电话、微信同号，与 /ai 页一致
@@ -20,7 +20,8 @@ PHONE = mod_ai.PHONE  # 电话、微信同号，与 /ai 页一致
 # (栏目, [(文字, 网址)])；网址以 http 开头的新标签页打开
 COLUMNS = [
     ("设计工具", [("浣客生图", "/dam"), ("智能扩图", "/expand"), ("图片压缩", "/compress"), ("表格转化", "/excel")]),
-    ("Figma 插件", [(p["nav"], "/" + p["url"]) for p in mod_figma.PLUGINS.values()]),
+    ("Figma 插件", [(p["nav"], "/" + p["url"]) for p in mod_figma.PLUGINS.values()]
+     + [(mod_claude_accounts.NAME, "/" + mod_claude_accounts.URL)]),  # Orca 插件，暂时放在这一栏（用户要求）
     # 检测类页面收在「AI 服务」下面（原来单独一栏「环境检测」，用户要求去掉）
     ("AI 服务", [("AI 服务", "/ai"), ("Claude 检测", "/Claude"), ("ChatGPT 检测", "/gpt"), ("分流测试", "/split")]),
     ("关于我们", [("作品集", "https://rako.im/cv")]),

@@ -1,0 +1,48 @@
+{
+  "manifestVersion": 2,
+  "id": "claude-vps-accounts",
+  "name": "Claude 账号总览",
+  "version": "0.1.0",
+  "description": "自建 CLIProxyAPI 多账号额度面板：5h / 7d 双环仪表盘、账号切换显示、今日折合官价、Token 吞吐与最近请求。只连接本机 127.0.0.1 的 SSH 隧道。",
+  "license": "MIT",
+  "engines": { "orca": ">=1.4.291" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    { "kind": "settings:own" },
+    { "kind": "secrets:own" },
+    { "kind": "storage:own" },
+    { "kind": "notifications:show" }
+  ],
+  "contributes": {
+    "panels": [
+      { "id": "accounts", "title": "Claude 账号总览", "icon": "cloud", "entry": "src/panel-view.ts", "ui": "html" }
+    ],
+    "commands": [{ "id": "accounts.refresh", "title": "Claude 账号总览：打开面板并刷新" }],
+    "statusBarItems": [
+      { "id": "w5h", "text": "", "tooltip": "5h 窗口", "command": "accounts.refresh" },
+      { "id": "w7d", "text": "", "tooltip": "7d 窗口", "command": "accounts.refresh" },
+      { "id": "fable", "text": "", "tooltip": "Fable 7d 窗口", "command": "accounts.refresh" },
+      { "id": "who", "text": "Claude 账号 …", "icon": "cloud", "tooltip": "正在读取…", "command": "accounts.refresh" }
+    ],
+    "settings": [
+      {
+        "key": "quotaMinutes",
+        "title": "官方额度查询间隔（分钟）",
+        "description": "向 Anthropic 查询 5h / 7d 用量的间隔，不消耗额度。用量记录每 30 秒从自己的网关读取，不受此项影响。",
+        "type": "integer",
+        "default": 5,
+        "minimum": 3,
+        "maximum": 60
+      },
+      {
+        "key": "notify",
+        "title": "额度提醒",
+        "description": "任一账号的窗口升至 80% 时提醒一次，回落到 50% 以下后再提醒一次。",
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  }
+}

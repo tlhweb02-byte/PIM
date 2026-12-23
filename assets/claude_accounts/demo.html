@@ -1,0 +1,361 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Claude 账号总览（演示）</title></head><body><script>(()=>{function Jt(t){let e=Math.round(t/6e4);if(e<1)return"马上";if(e<60)return`约 ${e} 分钟后`;let n=Math.floor(e/60);return n<24?`约 ${n} 小时${e%60?` ${e%60} 分`:""}后`:`约 ${Math.floor(n/24)} 天${n%24?` ${n%24} 小时`:""}后`}function wt(t,e){let n=["5h","7d"].flatMap(r=>t[r]?[{k:r,f:t[r]}]:[]),a=n.filter(r=>r.f.beforeReset).sort((r,s)=>r.f.fullAt-s.f.fullAt)[0];return a?{text:`照最近的速度，${a.k} ${Jt(a.f.fullAt-e)}用完`,warn:!0}:n.length?{text:`照最近的速度，${n.map(r=>r.k).join(" 和 ")} 重置前用不完`,warn:!1}:null}var kt={"fable-5-2":[8,10,16,.2,40],"fable-5-1":[10,12.5,20,.25,50],"fable-5":[10,12.5,20,1,50],"opus-5-6":[4,5,8,.2,20],"opus-5-5":[4,5,8,.2,20],"opus-5":[5,6.25,10,.5,25],"opus-4-8":[5,6.25,10,.5,25],"opus-4-7":[5,6.25,10,.5,25],"opus-4-6":[5,6.25,10,.5,25],"opus-4-5":[5,6.25,10,.5,25],"sonnet-5-6":[2,2.5,4,.1,10],"sonnet-5-5":[2,2.5,4,.1,10],"sonnet-5":[2,2.5,4,.2,10],"sonnet-4-6":[3,3.75,6,.3,15],"sonnet-4-5":[3,3.75,6,.3,15],"haiku-5-5":[.1,.125,.2,.01,.5],"haiku-4-5":[1,1.25,2,.1,5]},Qt=[.5,.625,1,.05,2.5],te=new Set(["fable-5-2","opus-5-6","opus-5-5","opus-5"]),ee=new Set(["opus-4-5","sonnet-4-5","haiku-4-5"]);function K(t){return/claude-([a-z]+-\d+(?:-\d{1,2})?)(?!\d)/i.exec(t)?.[1].toLowerCase()??""}function U(t,e,n={}){let a=K(t),r=Object.hasOwn(kt,a)?kt[a]:void 0;if(!r)return null;a==="haiku-5-5"&&e.input+e.write5m+e.write1h+e.read>1e5&&(r=Qt);let s=(e.input*r[0]+e.write5m*r[1]+e.write1h*r[2]+e.read*r[3]+e.output*r[4])/1e6;return n.fast&&te.has(a)&&(s*=2),n.us&&!ee.has(a)&&(s*=1.1),s}function $t(t){let e=(s,o)=>s.windows.find(i=>i.key===o)?.pct??null,n=t.find(s=>s.main);if(!n||!["ok","limited"].includes(n.state))return null;let a=Math.max(e(n,"5h")??0,e(n,"7d")??0);if(a<80)return null;let r=null;for(let s of t){let o=e(s,"5h"),i=e(s,"7d");if(s.main||s.state!=="ok"||s.quotaStale||o===null||i===null)continue;let l=Math.max(o,i);l<80&&a-l>=20&&(!r||l<r.top)&&(r={a:s,h5:o,d7:i,top:l})}return r&&{n:r.a.n,label:r.a.label,text:`${r.a.label} 更宽裕：5h 剩 ${100-r.h5}%，7d 剩 ${100-r.d7}%`}}function yt(t){return t===null?"neutral":t>=80?"danger":t>=50?"warning":"success"}function ne(t){let e=Math.max(1,Math.ceil(t/6e4)),n=Math.floor(e/1440),a=Math.floor(e%1440/60),r=e%60;return n?{short:`${n}d${a}h`,long:`${n}d ${a}h 后重置`}:a?{short:`${a}h${String(r).padStart(2,"0")}m`,long:`${a}h ${r}m 后重置`}:{short:`${r}m`,long:`${r}m 后重置`}}var ae={"5h":5,"7d":168,Fable:168};function St(t,e,n){let a=l=>({key:t,pct:null,elapsed:null,tone:"neutral",resetShort:"",resetLong:l,tooltip:`${t} 窗口：${l}`});if(!e)return a("等待同步");if(e.resetAt===null)return{key:t,pct:e.pct,elapsed:null,tone:yt(e.pct),resetShort:"",resetLong:e.pct===0?"尚未开始计时":"重置时间未知",tooltip:`${t} 窗口：已用 ${e.pct}%`};if(e.resetAt<=n)return a("已重置，等待同步");let r=ne(e.resetAt-n),s=new Date(e.resetAt),o=`${s.getMonth()+1}/${s.getDate()} ${String(s.getHours()).padStart(2,"0")}:${String(s.getMinutes()).padStart(2,"0")}`,i=Math.min(100,Math.max(0,Math.round(100-(e.resetAt-n)/(ae[t]*36e3))));return{key:t,pct:e.pct,elapsed:i,tone:yt(e.pct),resetShort:r.short,resetLong:r.long,tooltip:`${t} 窗口：已用 ${e.pct}%，剩余 ${100-e.pct}% · ${r.long}（${o}）`}}var re=80,oe=60,I=()=>({tokens:0,cost:0,requests:0,unpriced:0}),Mt=t=>({since:t,total:I(),days:{},logs:[]});function L(t){let e=new Date(t);return`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`}function G(t,e){return{tokens:t.tokens+e.input+e.write+e.read+e.output,cost:t.cost+(e.cost??0),requests:t.requests+1,unpriced:t.unpriced+(e.cost===null?1:0)}}function Ct(t,e){if(!e.length)return t;let n={...t.days},a={...t.split},r=t.total;for(let o of e){let i=L(o.at);n[i]=G(n[i]??I(),o),r=G(r,o),a[i]={...a[i],[o.n]:G(a[i]?.[o.n]??I(),o)}}let s=Object.keys(n).sort().slice(-oe);return{since:t.since,total:r,days:Object.fromEntries(s.map(o=>[o,n[o]])),split:Object.fromEntries(s.filter(o=>a[o]).map(o=>[o,a[o]])),logs:[...e,...t.logs].sort((o,i)=>i.at-o.at).slice(0,re)}}function Lt(t,e){let n=L(t.since);return Array.from({length:7},(a,r)=>{let s=new Date(e);s.setDate(s.getDate()-6+r);let o=L(s.getTime()),i=t.days[o]??I(),l=Object.entries(t.split?.[o]??{}).map(([p,f])=>({n:Number(p),tokens:f.tokens,cost:f.cost})).sort((p,f)=>p.n-f.n),d=i.cost-l.reduce((p,f)=>p+f.cost,0);return{day:o,known:o>=n||i.requests>0,sum:i,parts:l,rest:d>1e-4?d:0}})}var et=6e4,_=60*et,A=24*_,w=Date.now(),v=/shot/.test(location.hash),J=(t,e)=>({"5h":w+t,"7d":w+e,Fable:w+e}),y=[{n:1,label:"工作号",email:"work@example.com",tier:{kind:"max",label:"Max 5x"},pct:v?{"5h":34,"7d":41,Fable:52}:{"5h":83,"7d":46,Fable:58},reset:J(v?2.2*_:1.7*_,2.7*A),full:v?{}:{"5h":w+38*et}},{n:2,label:"备用号",email:"spare@example.com",tier:{kind:"pro",label:"Pro"},pct:{"5h":12,"7d":27},reset:J(3.4*_,4.3*A),full:{}}],N=1,P=w-6e3,se=!1,Q=(t,e)=>({tokens:Math.round(t*238e4),cost:t,requests:e,unpriced:0}),_t=(t,e)=>({tokens:t.tokens+e.tokens,cost:t.cost+e.cost,requests:t.requests+e.requests,unpriced:0}),ie=[[9.6,0],[21.4,6.2],[13.8,11.5],[30.2,8.9],[6.1,17.3],[24.7,12.6],[14.3,5.1]],m={...Mt(w-12*A),split:{}};ie.forEach(([t,e],n)=>{let a=L(w-(6-n)*A),r=Q(t,Math.round(t*8.6)),s=Q(e,Math.round(e*9.4));m.days[a]=_t(r,s),m.split[a]=e?{1:r,2:s}:{1:r},m.total=_t(m.total,m.days[a])});m.total.tokens+=612e6;var At=[["claude-opus-5-6","high",18.4,1240,6200,148e3,1960],["claude-sonnet-5-6","",6.2,820,2400,61e3,740],["claude-haiku-5-5","",2.1,640,0,18e3,210],["claude-opus-5-6","high",31.7,2100,11800,172e3,3480],["claude-opus-5-6","",9.8,930,3100,96e3,1120]],B=0;function Et(t,e,n=B){let[a,r,s,o,i,l,d]=At[n%At.length];return B++,{id:"demo"+B,n:t,at:e,model:a,effort:r,ms:s*1e3,ok:!0,status:200,input:o,write:i,read:l,output:d,cost:U(a,{input:o,write5m:i,write1h:0,read:l,output:d})}}m.logs=Array.from({length:14},(t,e)=>Et(e%5===3?2:1,w-(e*6+1)*et));function le(t){let e=Date.now(),n=["5h","7d","Fable"].flatMap(r=>t.pct[r]===void 0?[]:[St(r,{pct:t.pct[r],resetAt:t.reset[r],at:e},e)]),a=t.full["5h"]?{"5h":{fullAt:t.full["5h"],beforeReset:!0}}:{"5h":{fullAt:t.reset["5h"]+_,beforeReset:!1},"7d":{fullAt:t.reset["7d"]+A,beforeReset:!1}};return{n:t.n,label:t.label,email:t.email,tier:t.tier,state:n.length?"ok":"none",status:n.length?"运行正常":"未授权",tone:n.length?"success":"neutral",main:t.n===N,windows:n,quotaAt:P-7e4,quotaStale:!1,quotaHoldUntil:null,forecast:n.length?wt(a,e):null}}function T(){let t=Date.now(),e=y.map(le);return{accounts:e,updatedAt:P,refreshing:se,today:m.days[L(t)]??Q(0,0),total:{tokens:m.total.tokens,since:m.since},logs:m.logs.slice(0,30),week:Lt(m,t),maxAccount:3,switchError:e.some(n=>n.main)?null:"正在使用的账号不在列表里，请重新选一个",suggestion:$t(e)}}var Rt=()=>{},Z=t=>new Promise(e=>setTimeout(e,v?0:t)),tt=w,zt=0;function nt(t){clearTimeout(zt),zt=window.setTimeout(()=>{let e=Date.now();y.some(n=>n.n===N&&n.pct["5h"]!==void 0)&&(m=Ct(m,[Et(N,e)])),P=tt=e,Rt(T()),nt(14e3)},t)}function ce(t){document.querySelector(".demo-toast")?.remove();let e=document.createElement("div");e.className="demo-toast",e.setAttribute("role","status"),e.textContent=t,document.body.append(e),setTimeout(()=>e.remove(),3200)}var X=62,de={"accounts.snapshot":T,"accounts.refresh":async()=>(await Z(700),P=Date.now(),T()),"accounts.speed":()=>{let t=v?21e3:Date.now()-tt;X=v?64:Math.round(Math.min(82,Math.max(41,X+(Math.random()-.5)*16)));let e=t<2500&&!v;return{report:{active:[{account:N,model:"claude-opus-5-6",phase:e?"wait":"write",blind:!1,ms:t,streamMs:e?null:t-2400,quietMs:300,silentMs:300,rate:e?0:X}],last:null},link:{state:"ok",ms:v?168:150+Math.random()*60}}},"accounts.use":({n:t})=>(N=t,nt(4e3),tt=Date.now(),{error:null,snapshot:T()}),"accounts.save":({n:t,label:e})=>{let n=y.find(a=>a.n===t);return n?n.label=e||`账号 ${t}`:y=[...y,{n:t,label:e||`账号 ${t}`,email:"new@example.com",tier:null,pct:{},reset:J(_,A),full:{}}].sort((a,r)=>a.n-r.n),{error:null}},"accounts.remove":({n:t})=>(y=y.filter(e=>e.n!==t),T()),"accounts.diagnose":async()=>(await Z(1300),[{name:"切换程序",state:"ok",text:"正常"},{name:"SSH 隧道",state:"ok",text:"已连接"},...y.map((t,e)=>t.pct["5h"]===void 0?{name:t.label,state:"bad",text:"还没授权 Claude",fix:"login",n:t.n}:e?{name:t.label,state:"slow",text:"线路很慢，没等到网关回应，请稍后再试",n:t.n}:{name:t.label,state:"ok",text:"网关、代理和登录都正常（1.2 秒）",n:t.n})]),"accounts.repair":async()=>(await Z(1500),{error:null})},ue={shell:{openExternal:()=>ce("演示里不打开。真实的插件会在浏览器里打开这个账号的登录页")},plugin:{on:(t,e)=>{Rt=e},request:async(t,e)=>de[t](e)}};Object.assign(window,{orca:ue});var Dt=document.createElement("style");Dt.textContent=`:root { --orca-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif; }
+#main { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 22%, transparent) transparent; }
+.demo-toast { position: fixed; z-index: 99; left: 16px; right: 16px; bottom: 16px; padding: 10px 14px; border-radius: 14px; background: #0a84ff; color: #fff; font-size: .75rem; text-align: center; animation: demoIn .25s ease-out; }
+@keyframes demoIn { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .demo-toast { animation: none; } }`;document.head.append(Dt);var qt=/light|dark/.exec(location.hash)?.[0],Tt=()=>{let t="dark";try{t=parent.document.documentElement.dataset.theme??"light"}catch{}document.documentElement.classList.toggle("light",(qt??t)!=="dark")};Tt();if(!qt)try{new MutationObserver(Tt).observe(parent.document.documentElement,{attributes:!0,attributeFilter:["data-theme"]})}catch{}new MutationObserver(()=>{for(let t of document.querySelectorAll("input[name=key]:not(:disabled)"))t.disabled=!0,t.placeholder="演示里不用填"}).observe(document.documentElement,{childList:!0,subtree:!0});v||nt(12e3);function pe(t,e){let n=document.createElement("canvas");n.width=t,n.height=e;let a=n.getContext("2d"),r=a.createImageData(t,e),s=e/2;for(let o=0;o<e;o++)for(let i=0;i<t;i++){let l=i+.5,d=o+.5,p=l-Math.min(Math.max(l,s),t-s),f=d-s,q=Math.hypot(p,f)||1,u=Math.min(1,Math.max(0,1-(s-q)/11)),x=u*u*127;r.data.set([128-p/q*x,128-f/q*x,128,255],(o*t+i)*4)}return a.putImageData(r,0,0),n.toDataURL()}function Nt(t){let e=Math.round(t.offsetWidth),n=Math.round(t.offsetHeight);if(!e||!n)return;let a=pe(e,n),r=new Image;r.onload=()=>{document.body.insertAdjacentHTML("beforeend",`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lens" x="0" y="0" width="${e}" height="${n}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feImage href="${a}" x="0" y="0" width="${e}" height="${n}" preserveAspectRatio="none" result="rim"/><feDisplacementMap in="SourceGraphic" in2="rim" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`),document.documentElement.classList.add("lens")},r.src=a}var Ft=`
+:root {
+  color-scheme: dark;
+  --edge: 16px; --gap: 8px; --group: 24px; --pad: 12px; --hit: 28px; --bar: 3.25rem;
+  --t-s: .6875rem; --t-m: .75rem; --t-b: .8125rem; --t-l: .9375rem; --t-xl: 1.375rem;
+  /* iOS system colors, dark. The panel sits beside other content, so it uses the elevated grouped backgrounds. */
+  --bg: #1c1c1e; --card: #2c2c2e; --fg: #fff; --muted: #aeaeb2;
+  --line: rgba(84, 84, 88, 0.65); --track: rgba(120, 120, 128, 0.36); --fill: rgba(120, 120, 128, 0.24); --hover: rgba(120, 120, 128, 0.36);
+  --blue: #0091ff; --green: #30d158; --orange: #ff9230; --red: #ff4245; --yellow: #ffd600;
+  /* Small text takes the increased-contrast variants, buttons with white text the light one. */
+  --blue-t: #5cb8ff; --green-t: #30d158; --orange-t: #ff9230; --red-t: #ff6165; --yellow-t: #ffd600; --blue-b: #1e6ef4;
+  --tint: 18%;
+  /* Liquid Glass, regular variant: thin for the toolbar, thick where there is text to read. */
+  --glass: rgba(72, 72, 76, 0.5); --glass-thick: rgba(44, 44, 46, 0.82);
+  --rim: inset 0 1px 0.5px rgba(255, 255, 255, 0.28), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.12), inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+  --lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.35);
+  --a1: #6d7cff; --a2: #00d2e0; --a3: #ff375f; --rest: #8e8e93;
+}
+html.light {
+  color-scheme: light;
+  --bg: #f2f2f7; --card: #fff; --fg: #000; --muted: #6c6c70;
+  --line: rgba(60, 60, 67, 0.2); --track: rgba(120, 120, 128, 0.2); --fill: rgba(120, 120, 128, 0.12); --hover: rgba(120, 120, 128, 0.2);
+  --blue: #0088ff; --green: #34c759; --orange: #ff8d28; --red: #ff383c; --yellow: #ffcc00;
+  --blue-t: #1e6ef4; --green-t: #008932; --orange-t: #c55300; --red-t: #e9152d; --yellow-t: #a16a00;
+  --tint: 12%;
+  --glass: rgba(255, 255, 255, 0.5); --glass-thick: rgba(255, 255, 255, 0.8);
+  --rim: inset 0 1px 0.5px #fff, inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.8), inset 0 0 0 0.5px rgba(255, 255, 255, 0.7);
+  --lift: 0 0 0 0.5px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 18px rgba(0, 0, 0, 0.12);
+  --a1: #6155f5; --a2: #00c3d0; --a3: #ff2d55; --rest: #aeaeb2;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+body {
+  font-family: var(--orca-font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
+  font-size: var(--t-b); line-height: 1.45; font-variant-numeric: tabular-nums;
+  color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+svg { flex: none; }
+h2, h3 { margin: 0; font-size: var(--t-b); font-weight: 600; }
+h3 { font-size: var(--t-m); }
+#app { position: relative; height: 100%; }
+
+/* 顶栏：内容从下面滚过时淡出。标题下面淡得多，保证看得清；按钮那边淡得少，让玻璃透出内容 */
+.hd { position: absolute; inset: 0 0 auto; z-index: 10; height: var(--bar); padding: 0 var(--edge); display: flex; align-items: center; gap: 8px; }
+.hd::before, .brand::before { content: ""; position: absolute; inset: 0 0 -12px; z-index: -1; pointer-events: none; }
+.hd::before { background: linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), transparent); }
+.brand::before {
+  right: calc(var(--edge) + 4 * var(--hit) - 12px);
+  background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(14px);
+  mask-image: linear-gradient(#000 72%, transparent), linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-composite: intersect;
+}
+
+/* 液态玻璃只给浮在内容上面的控件：右上角按钮组和弹出面板。内容卡片不用；玻璃上的图标用单色 */
+.tools {
+  flex: none; display: flex; padding: 4px; border-radius: 999px;
+  background: var(--glass); box-shadow: var(--rim), var(--lift); backdrop-filter: blur(5px) saturate(180%);
+  transition: transform .25s cubic-bezier(.34, 1.56, .64, 1);
+}
+html.lens .tools { backdrop-filter: blur(2px) url(#lens) saturate(180%); }
+.tools:active { transform: scale(1.05); }
+.brand { flex: 1; min-width: 0; }
+.brand h1 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--t-b); line-height: 1.3; font-weight: 700; white-space: nowrap; }
+.when { display: block; padding-inline-start: 16px; font-size: var(--t-s); line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulseDot 2.2s infinite; }
+.p-dot.warn { background: var(--orange); animation: pulseWarn 1.8s infinite; }
+.p-dot.danger { background: var(--red); animation: pulseDanger 1.3s infinite; }
+.p-dot.neutral { background: var(--muted); animation: none; }
+
+/* 按钮：只有真正能点的东西才长这样 */
+.btn, .tbtn {
+  flex: none; min-height: var(--hit); display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  border: 0; border-radius: 8px; background: var(--fill); color: color-mix(in srgb, var(--blue-t) 82%, var(--fg));
+  padding: 4px 10px; font-size: var(--t-m); font-weight: 600; line-height: 1.3; white-space: nowrap; cursor: pointer;
+  transition: background-color .15s;
+}
+.btn:hover:not([disabled]) { background: var(--hover); }
+.btn.pri { background: var(--blue-b); color: #fff; }
+.btn.pri:hover:not([disabled]) { background: color-mix(in srgb, var(--blue-b) 88%, #000); }
+.btn.del, .btn.alert { color: color-mix(in srgb, var(--red-t) 70%, var(--fg)); }
+.tbtn { width: var(--hit); padding: 0; border-radius: 999px; background: none; color: var(--fg); }
+.tbtn:hover:not([disabled]), .tbtn[aria-expanded="true"] { background: var(--fill); }
+.btn[disabled], .tbtn[disabled] { opacity: .45; cursor: default; }
+button:focus-visible, .log:focus-visible, .wk-col:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.log:focus-visible { outline-offset: -2px; }
+.spin { animation: spin .75s linear infinite; }
+
+/* 滚动区：窄时一列，宽时两列 */
+#main { height: 100%; overflow-y: auto; scrollbar-width: thin; padding: calc(var(--bar) + 4px) var(--edge) var(--group); scroll-padding-top: calc(var(--bar) + 12px); }
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--pad); }
+.cols, .col { display: flex; flex-direction: column; gap: var(--group); min-width: 0; }
+.now { display: flex; flex-direction: column; gap: var(--pad); }
+@media (min-width: 680px) {
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+.card { border: 1px solid transparent; border-radius: 12px; background: var(--card); }
+.sec-hd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin-bottom: var(--gap); }
+.note { font-size: var(--t-s); color: var(--muted); }
+.pill, .err { --s: var(--green); --t: var(--green-t); background: color-mix(in srgb, var(--s) var(--tint), transparent); color: color-mix(in srgb, var(--t) 74%, var(--fg)); }
+.pill { flex: none; padding: 1px 8px; border-radius: 999px; font-size: var(--t-s); line-height: 1.5; font-weight: 600; white-space: nowrap; }
+.pill.plan, .pill.neutral { background: var(--fill); color: var(--fg); }
+.pill.gold { --s: var(--yellow); --t: var(--yellow-t); }
+.pill.warn { --s: var(--orange); --t: var(--orange-t); }
+.pill.danger, .err { --s: var(--red); --t: var(--red-t); }
+.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 需要处理的事放最上面 */
+.err, .tip { display: flex; align-items: center; gap: 12px; padding: 8px var(--pad); border-radius: 12px; font-size: var(--t-m); }
+.tip { background: color-mix(in srgb, var(--blue) var(--tint), transparent); }
+.err span, .tip span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.loading { padding: 24px; text-align: center; color: var(--muted); }
+
+/* 当前账号：身份、额度、预计、更新时间是一组 */
+.hero { display: flex; align-items: center; gap: 12px; padding: var(--pad); }
+.cat-box {
+  position: relative; flex: none; width: 48px; height: 48px; border-radius: 12px; overflow: hidden;
+  background: linear-gradient(138deg, #3cd3fe 0%, #0088ff 100%);
+  display: flex; align-items: center; justify-content: center;
+}
+.cat-aurora { position: absolute; inset: -28%; background: conic-gradient(from 0deg, transparent 0%, rgba(255,255,255,.35) 18%, transparent 36%, rgba(255,255,255,.18) 58%, transparent 78%); animation: catRingSpin 8s linear infinite; pointer-events: none; }
+.cat-svg { position: relative; width: 94%; height: 94%; overflow: visible; }
+.hero-info { min-width: 0; flex: 1; }
+.hero-name { display: flex; align-items: center; gap: 8px; font-size: var(--t-l); }
+.hero-msg { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--t-m); }
+.gauges { display: grid; grid-template-columns: 1fr 1fr; padding: 4px 0 var(--pad); }
+.gauge { min-width: 0; padding: 0 8px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.gauge + .gauge { border-inline-start: 1px solid var(--line); }
+.ring-wrap { position: relative; width: 5.5rem; height: 5.5rem; }
+.ring-svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg, .ring-fg { fill: none; stroke-width: 6.5; }
+.ring-bg { stroke: var(--track); }
+.ring-fg { stroke: var(--green); stroke-linecap: round; }
+.ring-fg.warning { stroke: var(--orange); }
+.ring-fg.danger { stroke: var(--red); }
+.ring-fg.neutral { stroke: var(--muted); }
+.ring-svg.week .ring-fg { stroke-linecap: butt; }
+.tick, .tick-edge { stroke: var(--fg); stroke-width: 2.5; stroke-linecap: round; }
+.tick-edge { stroke: var(--card); stroke-width: 6; }
+.ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring-num { font-size: var(--t-xl); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
+.ring-num small { font-size: var(--t-s); font-weight: 600; color: var(--muted); }
+.ring-lbl, .g-reset { font-size: var(--t-s); color: var(--muted); }
+.g-reset { margin-top: 4px; }
+.g-time { display: flex; align-items: center; gap: 4px; font-size: var(--t-s); color: var(--muted); }
+.g-time i { width: 2px; height: .625rem; border-radius: 1px; background: var(--fg); }
+.q-foot { padding: 8px var(--pad); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.fable { display: flex; align-items: center; gap: 8px; font-size: var(--t-m); }
+.fable .s-track { flex: 1; }
+.pace { font-size: var(--t-m); font-weight: 600; }
+.pace.warn, .note.old { color: var(--orange-t); }
+
+/* 实时速度 */
+.spd { --c: var(--muted); padding: var(--pad); display: flex; align-items: center; gap: 12px; }
+.spd.ok { --c: var(--green-t); }
+.spd.slow { --c: var(--orange-t); border-color: var(--c); }
+.spd.stuck, .spd.off { --c: var(--red-t); border-color: var(--c); }
+.spd-num { flex: none; min-width: 3.5rem; text-align: center; font-size: var(--t-s); color: var(--muted); }
+.spd-num b { display: block; font-size: var(--t-xl); line-height: 1.2; font-weight: 700; color: var(--c); }
+.spd-info { flex: 1; min-width: 0; font-size: var(--t-m); overflow-wrap: anywhere; }
+.spd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 2px; }
+.spd-top .pill { --s: var(--c); --t: var(--c); }
+.spd-top .btn { margin-inline-start: auto; }
+.note.bad { color: var(--orange-t); }
+
+/* 账号 */
+.seat-list { display: flex; flex-direction: column; gap: var(--gap); }
+.seat { padding: var(--pad); display: flex; flex-direction: column; gap: var(--gap); }
+.seat.active { border-color: var(--blue); }
+.seat-top { display: flex; align-items: center; gap: 8px; }
+.seat-name { font-weight: 600; flex-shrink: 0; max-width: 70%; }
+.seat-top .note { margin-inline-start: auto; }
+.seat-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.s-bar-row { display: flex; align-items: baseline; justify-content: space-between; font-size: var(--t-s); color: var(--muted); }
+.s-bar-row b { font-size: var(--t-m); font-weight: 600; color: var(--fg); }
+.s-track { height: 4px; margin: 2px 0; border-radius: 999px; background: var(--track); overflow: hidden; }
+.s-track.week { border-radius: 0; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / calc((100% + 2px) / 7) 100%; mask: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / calc((100% + 2px) / 7) 100%; }
+.s-track.week .s-fill { border-radius: 0; }
+.s-fill { height: 100%; border-radius: 999px; background: var(--green); }
+.s-fill.warning { background: var(--orange); }
+.s-fill.danger { background: var(--red); }
+.s-fill.neutral { background: var(--muted); }
+.seat-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+.seat-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap); margin-inline-start: auto; }
+.seat-state { flex: 0 1 auto; font-size: var(--t-s); color: var(--muted); }
+.seat-state.danger { color: var(--red-t); }
+.seat-state.success { color: var(--green-t); }
+.in-use { flex: none; min-height: var(--hit); display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-m); font-weight: 600; color: var(--blue-t); }
+
+/* 用量：今天、累计和 7 天走势是一组 */
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pad) 8px; padding: var(--pad); }
+.kpi { min-width: 0; display: flex; flex-direction: column; }
+.kpi b { font-size: var(--t-l); font-weight: 700; }
+.wk { padding: var(--pad); border-top: 1px solid var(--line); }
+.wk-cols { container-type: inline-size; display: grid; grid-template-columns: repeat(7, 1fr); }
+.wk-col { min-width: 0; border-radius: 6px; cursor: default; }
+.wk-col:hover { background: var(--fill); }
+.wk-plot { min-height: calc(60px + 1rem); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line); }
+.wk-val { font-size: var(--t-s); font-weight: 600; }
+.wk-bar { width: 20px; display: flex; flex-direction: column; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
+.wk-bar i { flex: 1 1 0; min-height: 1px; }
+.wk-day { display: block; text-align: center; font-size: var(--t-s); line-height: 1.7; letter-spacing: -.02em; color: var(--muted); white-space: nowrap; }
+@container (max-width: 17rem) { .wk-day .mo { display: none; } }
+.wk-day.off { opacity: .55; }
+.wk-read { margin-top: 4px; min-height: 2.9em; }
+.wk-keys { display: flex; flex-wrap: wrap; gap: 0 12px; min-width: 0; }
+.wk-keys span { max-width: 9rem; }
+.wk-keys i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-inline-end: 4px; }
+/* 账号颜色固定：靛蓝、青、粉。不用绿橙红（留给状态）；已用 dataviz 校验器确认色盲也能两两分清 */
+.a1 { background: var(--a1); } .a2 { background: var(--a2); } .a3 { background: var(--a3); } .rest { background: var(--rest); }
+
+/* 最近请求：一张列表，细节点开才看 */
+.logs { overflow: hidden; }
+.log { display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; align-items: center; gap: 2px 8px; padding: 8px var(--pad); cursor: pointer; }
+.log + .log, .more { border-top: 1px solid var(--line); }
+.log:hover, .more:hover { background: var(--fill); }
+.log-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--t-m); font-weight: 600; }
+.log-cost { font-size: var(--t-m); font-weight: 600; text-align: end; }
+.log.fail .log-cost { color: var(--red-t); }
+.chev { grid-column: 3; grid-row: 1 / 3; color: var(--muted); transition: transform .15s; }
+.log.open .chev { transform: rotate(90deg); }
+.log-r2 { grid-column: 1 / 3; grid-row: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.log-detail { display: none; grid-column: 1 / 3; padding-inline-start: 12px; font-size: var(--t-s); color: var(--muted); }
+.log.open .log-detail { display: block; }
+.more { width: 100%; min-height: 36px; border-width: 1px 0 0; border-style: solid; border-color: var(--line); background: none; font-size: var(--t-m); font-weight: 600; color: var(--blue-t); cursor: pointer; }
+.more:focus-visible { outline-offset: -2px; }
+.empty { padding: 24px var(--pad); text-align: center; font-size: var(--t-m); color: var(--muted); }
+
+/* 设置和诊断浮层：字多，用厚一点的玻璃 */
+.pop {
+  position: absolute; top: calc(var(--bar) + 2px); inset-inline: 8px; z-index: 20; max-width: 400px; margin-inline-start: auto;
+  max-height: calc(100% - var(--bar) - 10px); overflow-y: auto; scrollbar-width: thin;
+  border-radius: 20px; padding: 16px;
+  background: var(--glass-thick); box-shadow: var(--rim), var(--lift), 0 16px 40px rgba(0, 0, 0, 0.18); backdrop-filter: blur(24px) saturate(180%);
+  transform-origin: calc(100% - 24px) 0; animation: popIn .28s cubic-bezier(.2, 1.2, .4, 1);
+}
+@keyframes popIn { from { opacity: 0; transform: scale(.9) translateY(-8px); } }
+.cfg { display: flex; flex-direction: column; gap: 12px; }
+#main .cfg { max-width: 400px; width: 100%; margin: 0 auto; }
+.cfg label { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-m); color: var(--muted); }
+.cfg input, .cfg select { width: 100%; min-height: 32px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: var(--t-b); }
+.cfg input:focus, .cfg select:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+.ferr { font-size: var(--t-m); color: color-mix(in srgb, var(--red-t) 74%, var(--fg)); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.actions .del { margin-inline-end: auto; }
+.diag-head { font-size: var(--t-m); color: var(--muted); }
+.diag ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.diag li { display: flex; align-items: flex-start; gap: 8px; }
+.diag li > b { flex: none; width: 16px; text-align: center; color: var(--muted); }
+.diag li.ok > b { color: var(--green-t); }
+.diag li.slow > b { color: var(--orange-t); }
+.diag li.bad > b { color: var(--red-t); }
+.diag li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.diag li strong { font-weight: 600; }
+.diag li span { font-size: var(--t-m); color: var(--muted); overflow-wrap: anywhere; }
+
+/* 浣熊的动作和表情 */
+.cat-head { transform-origin: 50px 46px; animation: catHeadGroove .82s ease-in-out infinite; }
+.cat-eye { transform-box: fill-box; transform-origin: center; animation: catBlink 3.8s ease-in-out infinite; }
+.cat-desk { transform-origin: 50px 78px; animation: catDeskTap .23s ease-in-out infinite; }
+.cat-paw-l { transform-origin: 39px 73px; animation: catPawL .23s cubic-bezier(.34,1.56,.64,1) infinite; }
+.cat-paw-r { transform-origin: 61px 73px; animation: catPawR .23s cubic-bezier(.34,1.56,.64,1) infinite .115s; }
+.cat-zzz, .cat-sweat, .cat-eye-closed { opacity: 0; }
+.mood-warn .cat-sweat { opacity: 1; animation: sweatDrop 1.2s ease-in-out infinite; }
+.mood-sleep .cat-head { animation: catSleep 4s ease-in-out infinite; }
+.mood-sleep .cat-paw-l, .mood-sleep .cat-paw-r, .mood-sleep .cat-desk { animation: none; }
+.mood-sleep .cat-eye-open { opacity: 0; }
+.mood-sleep .cat-eye-closed { opacity: 1; }
+.mood-sleep .cat-zzz { opacity: 1; animation: zzzFloat 2.4s ease-in-out infinite; }
+@keyframes pulseDot { 0%,100%{box-shadow:0 0 0 0 rgba(52,199,89,.42)} 60%{box-shadow:0 0 0 6px rgba(52,199,89,0)} }
+@keyframes pulseWarn { 0%,100%{box-shadow:0 0 0 0 rgba(255,141,40,.45)} 60%{box-shadow:0 0 0 6px rgba(255,141,40,0)} }
+@keyframes pulseDanger { 0%,100%{box-shadow:0 0 0 0 rgba(255,56,60,.5)} 60%{box-shadow:0 0 0 7px rgba(255,56,60,0)} }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes catRingSpin { to { transform: rotate(360deg); } }
+@keyframes catHeadGroove { 0%,100%{transform:translateY(0) rotate(-3.4deg)} 50%{transform:translateY(-4.2px) rotate(3.4deg)} }
+@keyframes catSleep { 0%,100%{transform:translateY(1px) rotate(-2deg)} 50%{transform:translateY(2.2px) rotate(1deg)} }
+@keyframes catBlink { 0%,44%,50%,100%{transform:scaleY(1)} 47%{transform:scaleY(.08)} }
+@keyframes catDeskTap { 0%,100%{transform:translateY(0) rotate(0deg)} 25%{transform:translateY(1px) rotate(-.9deg)} 75%{transform:translateY(1px) rotate(.9deg)} }
+@keyframes catPawL { 0%,100%{transform:translateY(0) rotate(0deg) scale(1)} 34%{transform:translateY(-6px) rotate(-16deg) scale(1.12)} 68%{transform:translateY(2.3px) rotate(7deg) scale(1.07,.87)} }
+@keyframes catPawR { 0%,100%{transform:translateY(0) rotate(0deg) scale(1)} 34%{transform:translateY(-6px) rotate(16deg) scale(1.12)} 68%{transform:translateY(2.3px) rotate(-7deg) scale(1.07,.87)} }
+@keyframes sweatDrop { 0%,100%{transform:translateY(0);opacity:.95} 70%{transform:translateY(3.5px);opacity:.35} }
+@keyframes zzzFloat { 0%{transform:translate(0,2px) scale(.85);opacity:0} 40%{opacity:1} 100%{transform:translate(5px,-6px) scale(1.06);opacity:0} }
+/* 系统里关了透明效果或要求高对比度时，玻璃变成实色 */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .tools, html.lens .tools, .pop { background: var(--card); backdrop-filter: none; box-shadow: 0 0 0 1px var(--line), var(--lift); }
+  .hd::before, .brand::before { background: var(--bg); backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+`;var b={firstSlow:3e4,firstStuck:9e4,quietSlow:12e3,silentStuck:45e3,quietStuck:18e4,toolSlow:9e4,toolStuck:24e4,warmUp:8e3,slowRate:15,linkSlow:1500},F={idle:"空闲",ok:"流畅",wait:"等待回应",slow:"偏慢",stuck:"可能卡住",off:"读不到"},ge=["stuck","slow","ok","wait"],z=t=>t<6e4?`${Math.round(t/1e3)} 秒`:`${Math.floor(t/6e4)} 分 ${Math.round(t%6e4/1e3)} 秒`;function me(t){if(t.streamMs===null&&!t.blind){let a=`等了 ${z(t.ms)}还没开始回复`;return{level:t.ms>=b.firstStuck?"stuck":t.ms>=b.firstSlow?"slow":"wait",why:a}}let e=t.silentMs??0,n=t.blind?e:t.quietMs??0;return t.phase==="tool"?n>=b.toolSlow?{level:n>=b.toolStuck?"stuck":"slow",why:`写文件或命令已经 ${z(n)}没有动静`}:{level:"ok",why:"正在写文件或命令，写完才有速度"}:e>=b.silentStuck?{level:"stuck",why:`${z(e)}没有收到任何数据`}:n>=b.quietStuck?{level:"stuck",why:`${z(n)}没有新内容`}:n>=b.quietSlow?{level:"slow",why:`${z(n)}没有新内容`}:!t.blind&&t.streamMs>=b.warmUp&&t.rate<b.slowRate?{level:"slow",why:`每秒只有 ${t.rate} token`}:{level:"ok",why:t.phase==="think"?"正在思考":"正在输出"}}function at(t,e,n){let a=!!e&&(e.state!=="ok"||e.ms>=b.linkSlow),s={link:e?e.state==="ok"?`服务器延迟 ${e.ms<1e3?`${Math.round(e.ms)} 毫秒`:`${(e.ms/1e3).toFixed(1)} 秒`}`:e.state==="down"?"服务器连不上":"服务器没有回应":"服务器检测中",linkBad:a};if(!t)return{...s,level:"off",rate:null,label:F.off,text:"切换程序没有运行，或者需要重启才能测速",detail:""};if(!t.active.length)return{...s,level:"idle",rate:null,label:F.idle,text:t.last?`没有正在生成的回复 · 上一次 ${t.last.rate} token/秒`:"没有正在生成的回复",detail:""};let o=t.active.map(u=>({t:u,...me(u)})),i=ge.find(u=>o.some(x=>x.level===u)),l=o.filter(u=>u.level===i),d=o.length,p=l.reduce((u,x)=>x.t.ms>u.t.ms?x:u),f=o.filter(u=>u.t.streamMs!==null&&!(u.t.phase==="tool"&&u.t.rate===0)),q=i==="ok"?f.length?`${d} 个任务在回复`:p.why:d===1?p.why:`${d} 个任务，其中 ${l.length} 个${i==="wait"?"在等待":F[i]}：${p.why}`;return{...s,level:i,label:F[i],text:q,rate:f.length?f.reduce((u,x)=>u+x.t.rate,0):null,detail:o.map(u=>`${u.t.model?n(u.t.model):"账号 "+u.t.account}：${F[u.level]}，${u.why}${u.t.streamMs!==null?`，${u.t.rate} token/秒`:""}，已用 ${z(u.t.ms)}`).join(`
+`)}}var Ht="http://127.0.0.1:6090/",mt=11e4,fe=2e3,V=34,lt=2*Math.PI*V,g=null,M=!1,S=null,O=null,C="",ct=null,E=new Set,Ot=5,j=!1,c=t=>t.replace(/[&<>"']/g,e=>`&#${e.charCodeAt(0)};`),h=t=>document.getElementById(t),W=t=>String(t).padStart(2,"0"),ft=(t,e="",n=15)=>`<svg class="${e}" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t}</svg>`,he='<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>',be='<path d="M2 12h4l3-8 6 16 3-8h4"/>',xe='<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',ve='<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',we='<path d="m5 12.500 4.500 4.500L19 7.500"/>',ke='<path d="m9 5 7 7-7 7"/>',ye=`<svg class="cat-svg" viewBox="10 12 80 77" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="mLap" x1="22" y1="68" x2="78" y2="86" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#46566b"/><stop offset="1" stop-color="#28364a"/></linearGradient>
+  </defs>
+  <g class="cat-head">
+    <g transform="translate(10.06 1.6) scale(.078)">
+      <path d="M512 290C470 290 425 298 390 308C335 262 270 215 200 212C170 215 158 235 155 255C142 325 165 395 200 450C175 490 150 540 138 597C200 700 300 775 400 805C440 825 480 832 512 832C544 832 584 825 624 805C724 775 824 700 886 597C874 540 849 490 824 450C859 395 882 325 869 255C866 235 854 215 824 212C754 215 689 262 634 308C599 298 554 290 512 290Z" fill="#fff"/>
+      <path d="M383.8 323.6C318.6 346.5 259.7 389.2 221.7 447.3C188.2 389.2 162.9 318.9 178.8 252.0C181.2 246.3 184.4 240.9 189.5 237.3C193 234.5 197.3 233.3 201.5 232.1C271.2 234.9 333.1 279 383.8 323.6ZM640.2 323.6C690.9 279 752.8 234.9 822.5 232.1C826.7 233.3 831 234.5 834.5 237.3C839.6 240.9 842.8 246.3 845.2 252.0C861.1 318.9 835.8 389.2 802.3 447.3C764.3 389.2 705.4 346.5 640.2 323.6ZM477.1 599.9C420.4 618.2 348.1 664.2 361.8 733.0C364 741 366.5 749.1 371.2 756.0C375 763.6 382.5 770.4 386.4 776.9C294.9 744.6 215.6 679.1 164.6 597.0C220.4 512.2 362.7 399.5 454.2 495.0C464.2 510.1 470.3 527.4 473.8 545.0C477.3 563 479.3 581.7 477.1 599.9ZM546.9 599.9C544.7 581.7 546.7 563 550.2 545.0C553.7 527.4 559.8 510.1 569.8 495.0C661.3 399.5 803.6 512.2 859.4 597.0C808.4 679.1 729.1 744.6 637.6 776.9C641.5 770.4 649 763.6 652.8 756.0C657.5 749.1 660 741 662.2 733.0C675.9 664.2 603.6 618.2 546.9 599.9ZM510.5 695.0C532.3 696.7 559.7 696.1 573.7 716.0C575.4 719.5 575.6 723.3 576.5 727.0C571.1 756.3 547 784.4 517.5 791.0C499.1 793.2 481.8 782.6 470.5 769.0C459.5 757.4 449.1 743.4 447.5 727.0C450.9 697.3 487.8 697.2 510.5 695.0Z" fill="#000"/>
+      <g class="cat-eye-open" fill="#fff"><path class="cat-eye" d="M356.5 515.0C382.9 513.3 416.3 528.1 419.9 557.0C420.5 571.2 406.2 580 393.5 581.0C367.1 582.6 335.2 567.1 330.5 539.0C329.8 524.8 343.9 516.2 356.5 515.0Z"/><path class="cat-eye" d="M667.5 515.0C680.1 516.2 694.2 524.8 693.5 539.0C688.8 567.1 656.9 582.6 630.5 581.0C617.8 580 603.5 571.2 604.1 557.0C607.7 528.1 641.1 513.3 667.5 515.0Z"/></g>
+      <g class="cat-eye-closed" stroke="#fff" stroke-width="26" stroke-linecap="round"><path d="M332 542q43 38 86 10"/><path d="M692 542q-43 38-86 10"/></g>
+    </g>
+    <path class="cat-sweat" d="M80 27s3.500 5 3.500 7.200a3.500 3.500 0 0 1-7 0C76.500 32 80 27 80 27Z" fill="#d8f3ff" stroke="#0a6fc2" stroke-width=".8"/>
+  </g>
+  <g class="cat-desk"><path d="M20 85h60l-6-15H26Z" fill="url(#mLap)" stroke="#1c2838" stroke-width="1.6" stroke-linejoin="round"/><path d="M31 75h38M29 79.500h42" stroke="#7fd8ff" stroke-width="1.500" stroke-dasharray="4 2.500" stroke-linecap="round"/></g>
+  <ellipse class="cat-paw-l" cx="39" cy="73" rx="6" ry="4.300" fill="#000" stroke="#fff" stroke-width="1.600"/>
+  <ellipse class="cat-paw-r" cx="61" cy="73" rx="6" ry="4.300" fill="#000" stroke="#fff" stroke-width="1.600"/>
+  <text class="cat-zzz" x="48" y="24" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">zZ</text>
+</svg>`;function $(t){for(let[e,n]of[[1e9,"B"],[1e6,"M"],[1e3,"K"]])if(t>=e)return`${Number((t/e).toFixed(t/e>=100?1:2))}${n}`;return String(Math.round(t))}function R(t){return t===null?"—":t===0?"$0.00":`$${t.toFixed(t>=1?2:t>=.01?3:4)}`}function Yt(t){if(!t)return"";let e=Math.max(0,Math.round((Date.now()-t)/1e3));return e<60?`${e} 秒前`:e<3600?`${Math.floor(e/60)} 分钟前`:`${Math.floor(e/3600)} 小时前`}var Vt=t=>t?.updatedAt?`${Yt(t.updatedAt)}同步`:"";function ht(t){let e=t.quotaHoldUntil?Math.ceil((t.quotaHoldUntil-Date.now())/6e4):0;return`${t.quotaAt?`额度更新于 ${Yt(t.quotaAt)}`:"还没有读到额度"}${e>0?` · 官方限制查询，约 ${e} 分钟后再查`:""}`}function $e(t){let e=new Date(t),n=`${W(e.getHours())}:${W(e.getMinutes())}`;return e.toDateString()===new Date().toDateString()?n:`${W(e.getMonth()+1)}-${W(e.getDate())} ${n}`}function dt(t){let[e,...n]=K(t).split("-");return e?`${e[0].toUpperCase()}${e.slice(1)} ${n.join(".")}`:t}var bt=t=>t?.accounts.find(e=>e.main),k=(t,e)=>t?.windows.find(n=>n.key===e),xt=(t,e)=>t.accounts.find(n=>n.n===e)?.label??`账号 ${e}`;function Kt(t){let e=Math.max(k(t,"5h")?.pct??0,k(t,"7d")?.pct??0),n=(k(t,"5h")?.pct??0)>=(k(t,"7d")?.pct??0)?"5h":"7d";return t.state==="error"?{cls:"mood-sleep",dot:"danger",chip:"danger",text:"需要处理",msg:t.status}:t.state==="limited"?{cls:"mood-sleep",dot:"danger",chip:"danger",text:"冷却中",msg:`${n} 额度已用完，等重置或换账号`}:t.state==="none"?{cls:"mood-sleep",dot:"neutral",chip:"neutral",text:"未授权",msg:"点下方「去授权」登录 Claude"}:t.state==="loading"?{cls:"",dot:"neutral",chip:"neutral",text:"读取中",msg:"正在连接网关…"}:e>=80?{cls:"mood-warn",dot:"danger",chip:"danger",text:"接近上限",msg:`${n} 已用 ${e}%，省着点用`}:e>=50?{cls:"",dot:"warn",chip:"warn",text:"用量过半",msg:`${n} 已用 ${e}%`}:{cls:"",dot:"",chip:"",text:"运行正常",msg:"额度充足，放心用"}}function Ut(t){let e=bt(t),n=t?.refreshing??!1,a=(r,s,o,i,l="",d="")=>`<button type="button" class="tbtn" data-act="${r}" aria-label="${s}" title="${o}" ${l}>${ft(i,d)}</button>`;return`<div class="brand"><h1><span class="p-dot ${e?Kt(e).dot:"neutral"}"></span><span class="cut">Claude 账号总览</span></h1>
+    <span class="when" id="when" title="上次连上网关的时间。额度的更新时间在圆环下方">${n?"同步中…":Vt(t)}</span></div>
+    <div class="tools">${a("refresh","刷新","刷新：重新读取额度",he,n||!t?.accounts.length?"disabled":"",n?"spin":"")}
+    ${a("diagnose","诊断","诊断：检查哪里连不上",be,`aria-expanded="${M&&!!S}"`)}
+    ${a("panel","账号面板","账号面板：在浏览器里登录和授权",xe)}
+    ${a("config","账号设置","账号设置",ve,`aria-expanded="${M&&!S}"`)}</div>`}function ut(){let t=ct,e=`所有正在生成的回复加起来，每秒约生成多少 token（最近 8 秒平均，思考也算）。电脑在跑命令或等你确认时算空闲。claude-vps1 / 2 命令不经过切换程序，不计入。${t?.detail?`
+
+${t.detail}`:""}`;return`<div class="card spd ${t?.level??"idle"}" title="${c(e)}"><div class="spd-num"><b>${t?.rate??"—"}</b>token/秒</div>
+    <div class="spd-info"><div class="spd-top"><h3>实时速度</h3><span class="pill">${c(t?.label??"读取中")}</span>${t?.level==="stuck"||t?.level==="off"?'<button type="button" class="btn alert" data-act="diagnose">诊断</button>':""}</div>
+    <div>${c(t?.text??"正在读取…")}</div><div class="note ${t?.linkBad?"bad":""}">${c(t?.link??"")}</div></div></div>`}var rt=!1;async function ot(){if(document.hidden||rt||!g?.accounts.length)return;rt=!0;try{let n=await orca.plugin.request("accounts.speed");ct=at(n.report,n.link,dt)}catch{ct=at(null,null,dt)}rt=!1;let t=h("speed"),e=ut();t&&t.dataset.html!==e&&(t.innerHTML=e,t.dataset.html=e)}var Se=lt/7,st=3.5,it=6.5,Me=`<mask id="days" maskUnits="userSpaceOnUse" x="0" y="0" width="84" height="84"><circle cx="42" cy="42" r="${V}" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="${(Se-st-it).toFixed(3)} ${(st+it).toFixed(3)}" stroke-dashoffset="${(-(st+it)/2).toFixed(3)}"/></mask>`;function jt(t,e){let n=t?.pct??null,a=e.startsWith("7d"),r=a?t?.elapsed??null:null,s=(t?.tooltip??e)+(a?`
+一格约等于一天的额度`:"")+(r!==null?"；刻度是这 7 天已经过去的时间，用量没到刻度就不算快":""),o=i=>`<line class="${i}" x1="71" x2="81.5" y1="42" y2="42" transform="rotate(${(r*3.6).toFixed(1)} 42 42)"/>`;return`<div class="gauge" title="${c(s)}"><div class="ring-wrap">
+      <svg class="ring-svg ${a?"week":""}" viewBox="0 0 84 84" aria-hidden="true">${a?Me:""}<g${a?' mask="url(#days)"':""}><circle class="ring-bg" cx="42" cy="42" r="${V}"/>${n?`<circle class="ring-fg ${t?.tone??"neutral"}" cx="42" cy="42" r="${V}" stroke-dasharray="${lt.toFixed(2)}" stroke-dashoffset="${(lt*(1-n/100)).toFixed(2)}"/>`:""}</g>${r!==null?o("tick-edge")+o("tick"):""}</svg>
+      <div class="ring-center"><div class="ring-num">${n??"—"}${n!==null?"<small>%</small>":""}</div><div class="ring-lbl">${c(e)}</div></div>
+    </div><div class="g-reset">${c(t?.resetLong??"暂无数据")}</div>${r!==null?`<div class="g-time"><i></i>时间已过 ${r}%</div>`:""}</div>`}function It(t,e){let n=t?.pct??null;return`<div title="${c(t?.tooltip??e)}"><div class="s-bar-row"><span>${e}</span><b>${n!==null?`${n}%`:"—"}</b></div>
+    <div class="s-track ${e==="7d"?"week":""}"><div class="s-fill ${t?.tone??"neutral"}" style="width:${n??0}%"></div></div>
+    <div class="note cut">${c(t?.resetShort?`${t.resetShort} 后重置`:t?.resetLong??"")}</div></div>`}var Gt=t=>t.tier?`<span class="pill ${t.tier.kind==="max"||t.tier.kind==="ultra"?"gold":"plan"}">${c(t.tier.label)}</span>`:"";function Pt(t){let e=t.accounts.map(a=>`<div class="card seat ${a.main?"active":""}">
+      <div class="seat-top"><span class="seat-name cut" title="${c(a.label)}">${c(a.label)}</span>${Gt(a)}<span class="note cut" title="${c(a.email)}">${c(a.email)}</span></div>
+      ${a.windows.length?`<div class="seat-metrics">${It(k(a,"5h"),"5h")}${It(k(a,"7d"),"7d")}</div>`:""}
+      <div class="seat-foot"><span class="seat-state ${a.tone}" title="${c(`${a.status} · ${ht(a)}`)}">${c(a.status)}${a.quotaStale?" · 额度较旧":""}</span><div class="seat-acts">
+        <button type="button" class="btn" data-act="manage" data-n="${a.n}" title="在浏览器里打开这个账号的登录和授权页面">${a.state==="none"?"去授权 ↗":"管理 ↗"}</button>
+        ${a.main?`<span class="in-use" title="默认的 Claude 正在用这个账号">${ft(we,"",13)}使用中</span>`:a.state==="none"?"":`<button type="button" class="btn" data-act="use" data-n="${a.n}" title="下一条消息起改用这个账号，不用重启">使用这个账号</button>`}</div></div></div>`).join("");return`<section><div class="sec-hd"><h2>我的账号（${t.accounts.filter(a=>a.state==="ok").length}/${t.accounts.length} 可用）</h2><span class="note">切换后下一条消息生效</span></div><div class="seat-list">${e}</div></section>`}var pt=(t,e)=>e===6?"今天":`${Number(t.day.slice(5,7))}/${Number(t.day.slice(8))}`;function Bt(t,e){let n=t.week[e];if(!n.known)return`${pt(n,e)}：还没开始统计`;let a=n.parts.map(r=>`${xt(t,r.n)} ${R(r.cost)}`);return n.rest&&a.push(`未分账号 ${R(n.rest)}`),`${pt(n,e)}：${R(n.sum.cost)} · ${$(n.sum.tokens)} · ${n.sum.requests} 次${a.length>1?`（${a.join("，")}）`:""}`}function Zt(t){let e=n=>t.week.reduce((a,r)=>a+n(r),0);return`7 天合计 ${R(e(n=>n.sum.cost))} · ${$(e(n=>n.sum.tokens))} · ${e(n=>n.sum.requests)} 次`}function Ce(t){let e=Math.max(...t.week.map(l=>l.sum.cost));if(!e)return"";let n=t.week.findIndex(l=>l.sum.cost===e),a=(l,d)=>d>0?`<i class="${l}" style="flex-grow:${d}"></i>`:"",r=t.week.map((l,d)=>`<div class="wk-col" data-day="${d}" tabindex="0" role="img" aria-label="${c(Bt(t,d))}">
+      <div class="wk-plot"><span class="wk-val">${l.sum.cost&&(d===n||d===6)?`$${l.sum.cost.toFixed(l.sum.cost<10?1:0)}`:""}</span>
+        ${l.sum.cost?`<div class="wk-bar" style="height:${Math.max(3,Math.round(l.sum.cost/e*56))}px">${a("rest",l.rest)}${[...l.parts].reverse().map(p=>a(`a${p.n}`,p.cost)).join("")}</div>`:""}</div>
+      <span class="wk-day ${l.known?"":"off"}">${pt(l,d).replace(/^\d+\//,'<span class="mo">$&</span>')}</span></div>`).join(""),o=[...[...new Set(t.week.flatMap(l=>l.parts.map(d=>d.n)))].sort((l,d)=>l-d).map(l=>[`a${l}`,xt(t,l)]),...t.week.some(l=>l.rest)?[["rest","未分账号"]]:[]],i=o.map(([l,d])=>`<span class="cut" title="${c(d)}"><i class="${l}"></i>${c(d)}</span>`).join("");return`<div class="wk"><div class="sec-hd"><h3>最近 7 天</h3>${o.length>1?`<span class="wk-keys note">${i}</span>`:""}</div>
+    <div class="wk-cols">${r}</div><div class="wk-read note" id="wkread">${c(Zt(t))}</div></div>`}function Le(t){let e=new Date(t.total.since),n=(a,r,s,o="")=>`<div class="kpi" title="${o}"><span class="note">${a}</span><b>${r}</b><span class="note">${s}</span></div>`;return`<section><div class="sec-hd"><h2>用量</h2><span class="note">金额按官价估算，不扣费</span></div><div class="card"><div class="kpis">
+      ${n("今日折合",R(t.today.cost),t.today.unpriced?`${t.today.unpriced} 条未计价`:`${t.today.requests} 次请求`,"所有账号今天的用量按官方 API 单价估算。订阅账号不会按这个扣费。")}
+      ${n("今日吞吐",$(t.today.tokens),"token")}
+      ${n("累计吞吐",$(t.total.tokens),`${e.getMonth()+1}/${e.getDate()} 起`,"插件开始统计之后的总量，之前的用量不在内")}
+    </div>${Ce(t)}</div></section>`}function _e(){let t=S,e={ok:"✓",slow:"!",bad:"✕",skip:"–"},n={tunnel:"重连隧道",switch:"启动切换程序",login:"去授权 ↗"},a=t.checks.map(i=>`<li class="${i.state}"><b aria-label="${{ok:"正常",slow:"很慢",bad:"有问题",skip:"未检查"}[i.state]}">${e[i.state]}</b><div><strong>${c(i.name)}</strong><span>${c(i.text)}</span></div>${i.fix&&!t.busy?i.fix==="login"?`<button type="button" class="btn" data-act="manage" data-n="${i.n}">${n.login}</button>`:`<button type="button" class="btn pri" data-act="repair" data-what="${i.fix}" data-sure="1">${n[i.fix]}</button>`:""}</li>`).join(""),r=t.checks.length>0&&t.checks.every(i=>i.state==="ok"),s=t.busy||t.note||(r?"全部正常":t.checks.some(i=>i.state==="bad")?"有问题的地方已标出":"没有发现故障，只是线路很慢，请稍后再试"),o=!t.busy&&t.checks.length>0&&!t.checks.some(i=>i.fix==="tunnel");return`<div class="cfg diag"><h2>一键诊断</h2><div class="diag-head" role="status">${c(s)}</div>${a?`<ul>${a}</ul>`:""}
+    <div class="actions">${o?'<button type="button" class="btn del" data-act="repair" data-what="tunnel">重连隧道</button>':""}<button type="button" class="btn" data-act="diagnose" ${t.busy?"disabled":""}>重新检查</button><button type="button" class="btn pri" data-act="cancel">关闭</button></div></div>`}function Ae(t){let e=t.input+t.write+t.read;if(!e||!t.read&&!t.write)return"";if(!t.read)return'<span class="pill neutral">首次建缓存</span>';let n=Math.round(t.read/e*100);return`<span class="pill ${n>=80?"":n>=30?"gold":"neutral"}">缓存 ${n}%</span>`}function ze(t){let e=(j?t.logs:t.logs.slice(0,Ot)).map(a=>`<div class="log ${E.has(a.id)?"open":""} ${a.ok?"":"fail"}" data-log="${c(a.id)}" role="button" tabindex="0" aria-expanded="${E.has(a.id)}">
+      <div class="log-name"><span class="cut" title="${c(a.model)}">${c(dt(a.model))}</span>${a.effort?`<span class="pill neutral">${c(a.effort)}</span>`:""}</div>
+      <span class="log-cost">${a.ok?R(a.cost):`失败${a.status?` ${a.status}`:""}`}</span>${ft(ke,"chev",12)}
+      <div class="log-r2"><span class="note cut">${$e(a.at)}${a.ms!==null?` · ${(a.ms/1e3).toFixed(1)}s`:""} · ${c(xt(t,a.n))}</span>${Ae(a)}</div>
+      <div class="log-detail">输入 ${$(a.input)} · 输出 ${$(a.output)}<br>缓存读 ${$(a.read)} · 缓存写 ${$(a.write)}</div></div>`).join(""),n=t.logs.length>Ot?`<button type="button" class="more" data-act="logs" aria-expanded="${j}">${j?"收起":`显示全部 ${t.logs.length} 条`}</button>`:"";return`<section><div class="sec-hd"><h2>最近请求</h2>${e?'<span class="note">点一条看 token</span>':""}</div>
+    <div class="card logs">${e?e+n:'<div class="empty">还没有记录。发一条消息，30 秒内会出现在这里</div>'}</div></section>`}function vt(t,e){let n=O??t.accounts[0]?.n??1,a=t.accounts.find(s=>s.n===n),r=Array.from({length:t.maxAccount},(s,o)=>o+1).map(s=>`<option value="${s}" ${s===n?"selected":""}>账号 ${s}（端口 ${8316+s}）${t.accounts.some(o=>o.n===s)?"":" · 未添加"}</option>`).join("");return`<form class="cfg" autocomplete="off"><h2>${a?"账号设置":"添加账号"}</h2>
+    <label>账号<select name="n">${r}</select></label>
+    <label>显示名称<input name="label" maxlength="20" placeholder="账号 ${n}" value="${c(a?.label??"")}"></label>
+    <label>管理密钥<input name="key" type="password" placeholder="${a?"已加密保存，留空则不修改":"MANAGEMENT_KEY"}"></label>
+    <div class="ferr" role="alert" hidden></div>
+    <div class="actions">${a?'<button type="button" class="btn del" data-act="remove">移除</button>':""}${e?'<button type="button" class="btn" data-act="cancel">取消</button>':""}<button type="submit" class="btn pri">保存</button></div></form>`}function Ee(t){let e=C||t?.switchError,n=p=>`<div class="err" role="alert"><span>${c(p)}</span><button type="button" class="btn alert" data-act="diagnose">诊断</button></div>`,a=e?n(e):"",r=p=>`<div class="wrap">${p}</div>`,s=p=>`<div class="cols"><div class="col">${p}</div><div class="col">${Le(t)}${ze(t)}</div></div>`;if(!t)return r(`${a}<div class="loading">正在读取…</div>`);if(!t.accounts.length)return r(a+vt(t,!1));let o=bt(t);if(!o)return r(a+s(`${Pt(t)}<div id="speed">${ut()}</div>`));let i=Kt(o),l=k(o,"Fable"),d=t.suggestion;return r(`${a||(o.state==="error"?n(`${o.label}：${o.status}`):"")}
+    ${d?`<div class="tip" role="status"><span>${c(d.text)}</span><button type="button" class="btn pri" data-act="use" data-n="${d.n}" title="下一条消息起改用 ${c(d.label)}，不用重启">切换</button></div>`:""}
+    ${s(`<div class="now"><section class="card ${i.cls}"><div class="hero"><div class="cat-box"><div class="cat-aurora"></div>${ye}</div>
+        <div class="hero-info"><div class="hero-name" title="${c(o.email)}"><h2 class="cut" style="font-size:inherit">${c(o.label)}</h2>${Gt(o)}</div>
+        <div class="hero-msg"><span class="pill ${i.chip}">${c(i.text)}</span><span>${c(i.msg)}</span></div></div></div>
+      <div class="gauges">${jt(k(o,"5h"),"5h 已用")}${jt(k(o,"7d"),"7d 已用")}</div>
+      <div class="q-foot">${l&&l.pct!==null?`<div class="fable" title="${c(l.tooltip)}"><span>Fable 7d</span><div class="s-track week"><div class="s-fill ${l.tone}" style="width:${l.pct}%"></div></div><b>${l.pct}%</b></div>`:""}
+        ${o.forecast?`<div class="pace ${o.forecast.warn?"warn":""}" title="按最近一段时间的平均速度估算：5h 看最近 1 小时，7d 看最近 24 小时">${c(o.forecast.text)}</div>`:""}
+        <div class="note ${o.quotaStale||o.quotaHoldUntil?"old":""}" id="qage">${c(ht(o))}</div></div></section>
+      <div id="speed">${ut()}</div></div>${Pt(t)}`)}`)}function D(){let t=document.activeElement?.dataset,e=t?.log?`[data-log="${CSS.escape(t.log)}"]`:t?.act?`[data-act="${t.act}"]${t.n?`[data-n="${t.n}"]`:""}`:null;h("hd").innerHTML=Ut(g);let n=h("main");if(g&&!g.accounts.length&&!C&&n.querySelector("form"))return;let a=n.scrollTop;n.innerHTML=Ee(g),n.scrollTop=a,e&&!h("pop").contains(document.activeElement)&&h("app").querySelector(e)?.focus({preventScroll:!0})}function H(t){M=t,S=null;let e=h("pop");e.hidden=!t,e.innerHTML=t&&g?vt(g,!0):"",D()}function gt(t){M=!0,S=t;let e=h("pop");e.hidden=!1,e.innerHTML=_e(),h("hd").innerHTML=Ut(g)}async function Xt(t=""){let e={busy:"正在检查，线路慢时最多约 1 分钟…",checks:[],note:t};gt(e);let n=e;try{n={busy:"",checks:await orca.plugin.request("accounts.diagnose",void 0,{timeoutMs:mt}),note:t}}catch{n={busy:"",checks:[],note:"插件后台没有响应，请重启 Orca 再试"}}S===e&&gt(n)}async function Re(t){let e={busy:t==="tunnel"?"正在重连隧道，通常要 10 秒左右…":"正在启动切换程序…",checks:[],note:""};gt(e);let n;try{n=(await orca.plugin.request("accounts.repair",{what:t},{timeoutMs:mt})).error}catch{n="插件后台没有响应，请重启 Orca 再试"}S===e&&await Xt(n??(t==="tunnel"?"隧道已重连":"切换程序已启动"))}async function Y(t){try{g=await t(),C=""}catch{C="插件后台没有响应，请稍后再试"}D()}async function De(t){try{let e=await orca.plugin.request("accounts.use",{n:t});g=e.snapshot,C=e.error??""}catch{C="插件后台没有响应，请稍后再试"}D()}async function qe(t){let e=new FormData(t),n=t.querySelector(".ferr"),a=t.querySelectorAll("input, button, select");a.forEach(s=>s.disabled=!0),n.hidden=!0;let r=null;try{r=(await orca.plugin.request("accounts.save",{n:Number(e.get("n")),label:String(e.get("label")??""),key:String(e.get("key")??"")})).error}catch{r="保存失败，请再试一次"}if(a.forEach(s=>s.disabled=!1),r){n.textContent=r,n.hidden=!1;return}O=null,t.remove(),H(!1),await Y(()=>orca.plugin.request("accounts.snapshot"))}function Wt(t){let e=t.dataset.log;E.delete(e)||E.add(e),t.classList.toggle("open",E.has(e)),t.setAttribute("aria-expanded",String(E.has(e)))}function Te(){let t=document.createElement("style");t.textContent=Ft,document.head.appendChild(t),document.body.innerHTML='<div id="app"><header class="hd" id="hd"></header><main id="main"></main><div class="pop" id="pop" hidden></div></div>',document.addEventListener("click",n=>{let a=n.target,r=a.closest("[data-act]"),s=Number(r?.dataset.n);switch(r?.dataset.act){case"refresh":Y(()=>orca.plugin.request("accounts.refresh",void 0,{timeoutMs:mt}));return;case"config":O=null,H(!M||!!S);return;case"cancel":H(!1);return;case"logs":j=!j,D();return;case"diagnose":Xt();return;case"repair":r.dataset.sure?Re(r.dataset.what==="switch"?"switch":"tunnel"):(r.dataset.sure="1",r.textContent="会打断进行中的回复，再点确认");return;case"use":De(s);return;case"manage":orca.shell?.openExternal(Ht+s);return;case"panel":orca.shell?.openExternal(Ht);return;case"remove":{if(r.dataset.sure){let i=Number(r.closest("form").querySelector("select").value);O=null,H(!1),Y(()=>orca.plugin.request("accounts.remove",{n:i}))}else r.dataset.sure="1",r.textContent="再点一次确认移除";return}}let o=a.closest("[data-log]");o&&Wt(o)}),document.addEventListener("keydown",n=>{n.key==="Escape"&&M&&H(!1);let a=n.target;(n.key==="Enter"||n.key===" ")&&a.dataset.log&&(n.preventDefault(),Wt(a))});let e=n=>{let a=h("wkread"),r=n.target.closest("[data-day]")?.dataset.day;a&&g&&(a.textContent=r?Bt(g,Number(r)):Zt(g))};document.addEventListener("mouseover",e),document.addEventListener("focusin",e),document.addEventListener("change",n=>{let a=n.target,r=a.closest("form");a.name!=="n"||!r||!g||(O=Number(a.value),r.outerHTML=vt(g,M))}),document.addEventListener("submit",n=>{n.preventDefault(),qe(n.target)}),orca.plugin.on("accounts.changed",n=>{g=n,C="",D()}),setInterval(()=>{let n=h("when");n&&g&&!g.refreshing&&(n.textContent=Vt(g));let a=h("qage"),r=bt(g);a&&r&&(a.textContent=ht(r))},15e3),D(),Nt(document.querySelector(".tools")),Y(()=>orca.plugin.request("accounts.snapshot")).then(ot),setInterval(()=>{ot()},fe),document.addEventListener("visibilitychange",()=>{ot()})}Te();})();</script></body></html>
