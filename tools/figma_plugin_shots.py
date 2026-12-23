@@ -69,8 +69,13 @@ ARTBOARDS = [
     {"id": "1:5", "name": "店铺首页 Banner", "width": 1920, "height": 600},
 ]
 
+# 插件打开后要先登录：断开 rako.im（核对令牌失败时插件按离线处理，用本机记住的登录），再发一份虚构的登录状态
+LOGIN = """
+window.fetch = () => Promise.reject(new Error('offline'));
+window.postMessage({ pluginMessage: { type: 'acct:state', account: { token: 'x', user: { id: 1, username: '设计师' } } } }, '*');
+"""
 # 每个截图：(插件, 状态名, 窗口高度, 注入脚本)；脚本在插件自己的脚本之后运行
-POST = "const send = (m) => window.postMessage({ pluginMessage: m }, '*');\n"
+POST = LOGIN + "const send = (m) => window.postMessage({ pluginMessage: m }, '*');\n"
 SHOTS = [
     ("figma2psd", "select", 640, POST + f"""
 send({{ type: 'settings', settings: {{ scale: '2', mode: 'keep', zip: true }} }});
@@ -156,22 +161,21 @@ window.postMessage({ pluginMessage: { type: 'acct:state', account: { token: 'x',
 window.postMessage({ pluginMessage: { type: 'selection', count: 1, root: { id: '1:1', name: '冬季上新', type: 'FRAME', w: 726, h: 1820 } } }, '*');
 """
 SLICE_PLAN = {
-    "rootId": "1:1", "rootName": "冬季上新", "warnings": ["识别到 2 组 TAB 按钮，团队要求不能双 tab，只把第一组做成 tab_"],
+    "rootId": "1:1", "rootName": "冬季上新", "warnings": [],
     "hidden": {"own": 3},
     "tab": {"setName": "TAB按钮", "prop": "选择", "active": "yes", "inactive": "no",
-            "items": [{"id": "2:1", "label": "篮球"}, {"id": "2:2", "label": "跑步"}, {"id": "2:3", "label": "训练"}]},
+            "items": [{"id": "2:1", "label": "女子"}, {"id": "2:2", "label": "男子"}, {"id": "2:3", "label": "儿童"}]},
     "sliders": [{"scrollerId": "3:1", "label": "新品推荐"}],
     "steps": [{"kind": "rename", "id": "1:1", "role": "base_", "name": "base_冬季上新", "from": "Frame 2087"},
-              {"kind": "rename", "id": "4:1", "role": "cut_", "name": "cut_冬季上新", "from": "Frame 2086"},
-              {"kind": "rename", "id": "4:2", "role": "cut_", "name": "cut_背景", "from": "Rectangle 12"},
-              {"kind": "rename", "id": "4:3", "role": "cut_", "name": "cut_人气榜单", "from": "Group 31"},
-              {"kind": "hotspot", "targetId": "5:1", "role": "hotspot_", "name": "hotspot_羊毛短靴", "from": "商品卡"},
-              {"kind": "hotspot", "targetId": "5:2", "role": "hotspot_", "name": "hotspot_通勤托特包", "from": "商品卡"},
-              {"kind": "hotspot", "targetId": "5:3", "role": "hotspot_", "name": "hotspot_查看全部", "from": "按钮"}],
+              {"kind": "rename", "id": "4:1", "role": "cut_", "name": "cut_女子热卖单品", "from": "Frame 2086"},
+              {"kind": "rename", "id": "4:3", "role": "cut_", "name": "cut_女子人气榜单", "from": "Group 31"},
+              {"kind": "hotspot", "targetId": "5:1", "role": "hotspot_", "name": "hotspot_女子羊毛短靴", "from": "商品卡"},
+              {"kind": "hotspot", "targetId": "5:2", "role": "hotspot_", "name": "hotspot_女子通勤托特包", "from": "商品卡"},
+              {"kind": "hotspot", "targetId": "5:3", "role": "hotspot_", "name": "hotspot_女子查看全部", "from": "按钮"}],
 }
 SLICE_REPORT = {"errors": 3, "warns": 1, "size": {"w": 726, "h": 1820}, "issues": [
-    {"level": "error", "id": "6:1", "name": "cut_篮球-选中", "msg": "自定义名称含不允许的字符「-」，只能用中英文和数字"},
-    {"level": "error", "id": "6:2", "name": "hotspot_查看全部", "msg": "名字重复：团队要求不能重复"},
+    {"level": "error", "id": "6:1", "name": "cut_女子-选中", "msg": "自定义名称含不允许的字符「-」，只能用中英文和数字"},
+    {"level": "error", "id": "6:2", "name": "hotspot_女子查看全部", "msg": "名字重复：团队要求不能重复"},
     {"level": "error", "id": "6:3", "name": "Rectangle 8", "msg": "隐藏图层：团队要求不能有隐藏"},
     {"level": "warn", "id": "6:4", "name": "cit_头图", "msg": "名称像是拼错的约定字段，可能想写 cut_"}]}
 SHOTS += [

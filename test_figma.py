@@ -200,13 +200,35 @@ class PageAssetTests(unittest.TestCase):
     def test_css_has_no_tags(self):
         self.assertNotIn("<", (mod_figma.ASSETS / "figma.css").read_text(encoding="utf-8"))
 
+    def test_css_has_no_hard_coded_colors(self):
+        # 颜色只写在顶部浅色、深色两段变量里，规则里一律用变量（深浅两套才不会漏）
+        css = re.sub(r"/\*.*?\*/", "", (mod_figma.ASSETS / "figma.css").read_text(encoding="utf-8"), flags=re.S)
+        rules = css.split("\n}\n", 2)[2]
+        self.assertEqual(re.findall(r"#[0-9A-Fa-f]{3,8}\b(?![\w-]*\s*\{)|rgba?\(", rules), [])
+        used, own = set(re.findall(r"var\((--fg-[\w-]+)", css)), set(re.findall(r"(--fg-[\w-]+):", css))
+        self.assertEqual(used - own, set())
+
+    def test_art(self):
+        # 商品插图走 CSS 背景：st.html 会把页面里的 SVG 整段删掉
+        from modules import figma_art
+        css = figma_art.css()
+        self.assertEqual(css.count("background-image:url("), len(figma_art.ART))
+        self.assertEqual((css.count("<"), css.count("%3Csvg")), (2, len(figma_art.ART)))  # 只有 style 标签本身
+
     def test_page_copy_complete(self):
+        from modules import figma_page
         for slug, p in mod_figma.PLUGINS.items():
             pg = p["page"]
             with self.subTest(slug=slug):
                 self.assertEqual(len(pg["tabs"]), 3)  # 页签样式只写了 0～2 三个
-                self.assertEqual(len(pg["hero"]), 3)
-                self.assertTrue(all(r["visual"] in __import__("modules.figma_page", fromlist=["x"]).VISUALS for r in pg["rows"]))
+                self.assertEqual(len(pg["hero"]), 2)
+                self.assertEqual((len(pg["asks"]), len(pg["privacy"]["items"])), (3, 4))
+                self.assertIn(pg["visual"], figma_page.HEROES)
+                self.assertIn(pg["canvas"], figma_page.CANVAS)
+                for v in [pg["row"]["visual"], pg["big"]["visual"], *(c[3] for c in pg["bento"]["cells"])]:
+                    self.assertIn(v, figma_page.VISUALS)
+                rows = "".join(str(c[0]) + " " for c in pg["bento"]["cells"]).split()
+                self.assertEqual(sum(map(int, rows)) % 12, 0)  # 便当格每行正好 12 栏，不留空格
 
 
 class TablePluginTests(unittest.TestCase):
@@ -275,8 +297,8 @@ class PageTests(unittest.TestCase):
                 self.assertEqual(len(app.expander), len(p["faq"]))
                 body = "".join(h.proto.body for h in app.get("html"))
                 self.assertIn("Import plugin from manifest", body)
-                for part in p["page"]["hero"] + (p["page"]["cta"],):
-                    self.assertIn(part.strip(), body)
+                for part in p["page"]["hero"] + p["page"]["cta"]:
+                    self.assertIn(part.strip().rstrip("，"), body)  # 行尾逗号单独包了一层
                 self.assertEqual(len([b for b in app.get("download_button")]), 2)
                 self.assertEqual("github.com/" in body, p["public"])  # 私有仓库不放源码链接
 

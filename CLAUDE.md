@@ -211,10 +211,13 @@
   - 浣客·图层搬家 v1.8.0 起要先登录 rako.im 账号才能用（接口见上文「Figma 插件账号接口」）。介绍页和下载仍不用登录（「免费下载」不变）；文案在 `PLUGINS["figma2psd"]` 的 `login`（安装步骤里的「登录账号」一步、压缩包安装说明都取它）、`needs`、常见问题前两条，首屏版本信息后面有「需登录 rako.im 账号」。妙笔排图 v1.3.0 起插件本身也要登录（同一套接口），介绍页同样补上了登录说明（2026-12-07 用户确认，原来不加这一步）：`login` 两款共用常量 `mod_figma.LOGIN`，常见问题前两条由 `_login_faq(起始版本, 断网不影响的操作)` 生成，`needs` 写上 rako.im 账号；`test_figma` 两款都检查。
   - 妙笔排图 v1.3.0 起插件仓库改为 `npm run build` 构建（esbuild）：源码在 `src/`，产物 `dist/code.js`（启动器 + 内置版本）、`dist/app.js`（热更新下发，`update_files` 的 `("app.js", "dist/app.js")`）、`dist/ui.html`；版本号只在插件仓库 `package.json` 的 `version`，构建时写进 `dist/ui.html`（并核对它是文件里第一个 `vX.Y.Z`，网站据此认版本）。同步脚本按 `files` / `repo_files` 的对应关系找 `code.js`（图层搬家在根目录、妙笔排图在 `dist/`），核对 `app.js` 包含在里面。
   - 插件名以 manifest.json 的 `name` 为准（Figma 菜单里显示的名字、压缩包文件夹名），作者改名后要同步改 `PLUGINS` 的 `name` / `nav` 和 `use` 里的菜单路径；导航、首页的标题都取自 `nav`（首页 `mod_home.SECTIONS` 按标题取页，要一起改）。版本号从各插件 ui.html 里的 `vX.Y.Z` 读。
-  - **介绍页版式参考 pszhuli.com（用户要求，2026-12-03）**，代码和文案自己写，`modules/figma_page.py` + `assets/figma.css`：首屏大标题关键词套 Figma 选框、黑色「免费下载」+「安装步骤」两个按钮 → 渐变横幅（第二屏直接讲痛点，用户要求，2026-12-03）→ 左右交替的功能行（浅灰卡片列表，悬停展开说明）→「看看实际操作」+ 深色窗口里的插件真实界面，下方三个页签（纯 CSS 单选框切换，不用脚本，样式只写了 0～2 三个；用户不要它紧跟首屏）→ 准备工作 → 场景 → 数字 → 更多能力图标墙 → 安装 → 常见问题 → 收尾下载 → 另一款插件。文案在 `PLUGINS[...]["page"]`。
+  - **介绍页风格与 `/claude-accounts` 统一**（用户要求，2026-12-23，原来参考 pszhuli.com）：苹果产品页那种科技风，大标题、大留白、少量短句，产品界面当主角；黑白灰打底，蓝色表示能点和选中，绿、橙、红只表示状态。四页共用 `modules/figma_page.py` + `assets/figma.css`，顺序：居中大标题 + 主视觉 → 三个痛点（第二屏直接讲痛点，用户要求，2026-12-03）→ 图文行 → 居中大卡 → 便当格 →「看看实际操作」（分段按钮 + 深色窗口里的插件真实界面，纯 CSS 单选框切换，只写了 0～2 三个；用户不要它紧跟首屏）→ 隐私 → 准备工作 → 五步安装 → 常见问题 → 收尾下载 → 其他插件。文案在 `PLUGINS[...]["page"]`，示意图名字对应 `figma_page.HEROES` / `VISUALS` / `CANVAS`，便当格每行栏宽加起来要正好 12。
+    - 主视觉各页不同：图层搬家是拆开的四层（没有透视的等轴测，第 k 层正好升高 k × 层距 × 0.848，引线和标签靠这个算位置），妙笔排图是后仰的商品卡墙，表格转稿是一条线把乱表划成 Figma 表格，切图命名是挂着图层名的页面模块。动效只播一次或轻微循环，「减少动态效果」时全部停在完成状态。
+    - **四页都走 `st.html`，里面不能放 SVG**（会被整段删掉，不报错），所以商品插图写在 `modules/figma_art.py`，以 CSS 背景图（`.fg-art-1`～`.fg-art-10`）发出去；图底淡色是 `figma.css` 的 `--fg-t1`～`--fg-t10`。
+    - 重置样式放在 `:where()` 里，否则会压掉各处的内边距。标题、导语用 `word-break: keep-all`，只在标点处断行。
   - 不放用户评价（没有真实评价，不编）；「数字」只写插件本身的事实（倍率、列数等），不写效率提升之类没有出处的数据。
-  - 插件界面截图在 `assets/figma/*.webp`，由 `tools/figma_plugin_shots.py` 用无头 Chromium 打开插件自己的 ui.html、喂虚构示例数据、按 Figma 深色主题拍下（服务器上没有 Chromium，在本机拍好再传）；插件界面改版后重拍。截图以 data URI 写进一段样式，同一张图页面里用多次只传一份。示意图（PS 图层面板、表格、商品卡等）是 HTML/CSS 画的。**PS 图层面板按 Photoshop 真实界面画（用户要求，2026-12-03）**：`figma_page._ps_layers()`，页签「PS 里的效果」和「图层结构」对比图共用；有图层 / 通道 / 路径页签、类型筛选、混合模式与不透明度、锁定与填充、眼睛列、组的展开三角和文件夹、文字图层 T 缩略图、像素图层缩略图、底部按钮栏，配色是 PS 深灰主题（`--fg-ps-*`，不随网站深浅变化）。对比图里的面板是紧凑版，窄屏两块上下排列。
-  - 本页专用颜色在 `figma.css` 顶部浅色 / 深色两段变量里，规则里不写死颜色；图标用 Streamlit 自带的 Material Symbols Rounded 字体（`fg-ms`，写图标名）。
+  - 插件界面截图在 `assets/figma/*.webp`，由 `tools/figma_plugin_shots.py` 用无头 Chromium 打开插件自己的 ui.html、喂虚构示例数据、按 Figma 深色主题拍下（服务器上没有 Chromium，在本机拍好再传）；插件界面改版后重拍。截图以 data URI 写进一段样式，同一张图页面里用多次只传一份。图层搬家、妙笔排图、表格转稿、切图命名都注入了虚构的登录状态（`LOGIN`），否则拍到的是登录页；「选择画板」画布里的四个画板（`_canvas_artboards`）要和截图示例数据一致。示意图（PS 图层面板、表格、商品卡等）是 HTML/CSS 画的。**PS 图层面板按 Photoshop 真实界面画（用户要求，2026-12-03）**：`figma_page._ps_layers()`，页签「PS 里的效果」和「图层结构，原样保留」大卡共用；有图层 / 通道 / 路径页签、类型筛选、混合模式与不透明度、锁定与填充、眼睛列、组的展开三角和文件夹、文字图层 T 缩略图、像素图层缩略图、底部按钮栏，配色是 PS 深灰主题（`--fg-ps-*`，不随网站深浅变化）。对比图里的面板是紧凑版，窄屏两块上下排列。
+  - 本页专用颜色在 `figma.css` 顶部浅色 / 深色两段变量里，规则里不写死颜色（`test_figma` 会查）；图标用 Streamlit 自带的 Material Symbols Rounded 字体（`fg-ms`，写图标名）。
   - 测试：`test_figma`（离线；`SyncTests` 用内存里伪造的仓库包跑同步脚本，覆盖清空界面、`app.js` 核对和密钥拒绝）。
   - **`/figma-table` 浣客·表格转稿**（2026-12-07 用户要求：把 `/excel` 表格转化做成通用、可自定义规则的 Figma 插件），GitHub **公开**仓库 `tlhweb02-byte/TableToFigma`（Release 里也有压缩包），`PLUGINS["table-to-figma"]`。v1.0.0 不需要登录、没有热更新；**v1.1.0 起（2026-12-08 用户要求）界面与另外两款统一，照搬妙笔排图的 rako.im 账号登录和热更新**：`login` 用 `mod_figma.LOGIN`，常见问题前两条 `_login_faq("v1.1.0", …)`，`update_files` 是 `("app.js", "dist/app.js")`，`test_figma` 核对。
     - 截图脚本给表格转稿注入了虚构的登录状态（先让 `fetch` 失败，插件按离线处理、用本机记住的登录），并关掉过渡动画（无头 Chromium 下页签下划线会停在半路）。
@@ -227,9 +230,9 @@
     - v1.2.0（2026-12-17 用户要求，按用户调整稿和手动命名稿学习）：TAB 面板全部横向展开、外层不裁剪，已画好的面板（含隐藏的）直接用；TAB 文字是占位字或重复时用序号（`cut_tab1选中` / `panel_1`）。识别规则写在插件仓库 README。
     - v1.3.0（2026-12-21 用户要求，按「天猫 NAV」分区的稿子：每个画板画一个 TAB 的状态）：选中分区（Section）或多个画板批量预览、批量应用；默认**不展开 TAB**（不复制面板、active_ 与 inactive_ 重叠放原位、不改裁剪），面板按当前选中的 TAB 命名；「展开 TAB」选项（默认关）勾上才是 v1.2.0 的横向展开。介绍页文案和三张截图已同步改。截图是在 Windows 本机用 Chrome 拍的：Windows 上无头 Chrome 窗口最窄约 500px，要把页面固定 420px 宽、开宽窗口再裁回 840 像素，否则右边被裁掉。
     - 切图规范来自用户的《教学手册》（插件仓库里 `.gitignore` 排除，不要放进任何仓库）；介绍页只写通用规则，不抄手册原文。
-    - 介绍页示意图是 `figma_page._vis_rename` / `_vis_tabs` / `_vis_report` / `_canvas_slices`，样式在 `figma.css`「浣客·切图命名」一段（只用变量）；截图脚本注入虚构的登录状态、命名预览和检查结果（`SLICE_*`），图层名都是虚构的。
+    - v1.4～v1.6：TAB 面板总是横向排开，「展开 TAB」选项已去掉；头图、标题、装饰合成一张 `cut_bg`；新增「转画板」。介绍页文案和三张截图 2026-12-23 按 v1.6.0 更新。
+    - 截图脚本注入虚构的登录状态、命名预览和检查结果（`SLICE_*`），图层名都是虚构的。
     - 首页「Figma 插件」那一屏的说明四款都写（2026-12-23 用户同意，原来只写图层搬家、妙笔排图）；增减插件时同步改 `mod_home.SECTIONS`。
-    - 介绍页示意图是 `figma_page._vis_rules` / `_vis_table` / `_canvas_table`，颜色变量 `--fg-hl-*`、`--fg-flag-*`、`--fg-table-head*` 在 `figma.css` 顶部两段；三个插件时页尾标题自动变成「浣客的其他插件」，卡片两列。
 - **Claude 账号总览**（`/claude-accounts`，2026-12-23 用户要求，`modules/mod_claude_accounts.py` + `assets/claude_accounts.css`）：用户自己做的 Orca 插件的宣传页和下载，不需要登录。它不是 Figma 插件，用户要求入口**暂时**放在「Figma 插件」菜单和页脚那一栏的最后；**不要加进 `mod_figma.PLUGINS`**（那套带 Figma 登录和热更新）。改网址要同步 `nav.js` 的 `data-figma`、`seo/sitemap.xml`。
   - 下载包只有「插件 + 切换程序」（用户决定）：`orca_plugins/claude-accounts/` 里的 `plugin/`、`switcher/`，下载时在内存里打成 ZIP，附安装说明（与页面共用 `STEPS`、`NEEDS`、`MISSING`）。源码仓库是私有的，**隧道、修复脚本、服务器和代理相关的内容一律不放进来**，页面也不放源码链接；`test_claude_accounts` 会查密钥、邮箱、IP、本机路径。
   - 插件界面改编自 GPTSWAG 的 cloud-cat-quota（MIT），压缩包里的 LICENSE 和页尾出处要保留。
