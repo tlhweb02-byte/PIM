@@ -323,7 +323,7 @@
   - 测试：`test_zg4`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在导航「更多」→「AI 服务」的二级菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
-- **首页加载动画**（用户要求，2026-12-23）：`assets/logo-intro.js`，由 `tools/brand_frontend.py` 写进入口页，`assets/splash.html` 调用它的 `start()` / `leave(show)`。打开首页时小浣熊（蓝底、敲键盘）在屏幕正中循环敲「rako.im」；内容准备好后把剩下的字快速敲完，缩到左上角变成黑白 Logo，页面同时淡入。只在整页打开首页时播；其他页面、站内切换、系统设了减少动态效果时不播。Logo 图片以 data URI 直接写进脚本（`__LOGO_WIDE__` 占位），加载时不用再等下载。
+- **首页加载动画**（用户要求，2026-12-23）：`assets/logo-intro.js`，由 `tools/brand_frontend.py` 写进入口页，`assets/splash.html` 调用它的 `start()` / `leave(show)`。打开首页时小浣熊（蓝底、敲键盘）在屏幕正中循环敲「rako.im」；内容准备好后把剩下的字快速敲完，跳回左上角变成黑白 Logo（下蹲、弧线跃出、字拖在后面、落地弹一下再眨眼；用户嫌匀速缩回太呆板，不要改回去），页面同时淡入。只在整页打开首页时播；其他页面、站内切换、系统设了减少动态效果时不播。Logo 图片以 data URI 直接写进脚本（`__LOGO_WIDE__` 占位），加载时不用再等下载。
   - 真正的 Logo 播放时只是透明（`html[data-logo-intro]`），动画层 `.rako-intro` 盖在上面、不接收点击；切换深浅、换页、出错或超时都会立即撤掉。坐标沿用 `logo-wide.svg` 的 viewBox，字是用原 Logo 图片裁切的，所以**换 Logo 时要同步改脚本里的浣熊路径**。
   - 缩回前要等 Logo 停稳（`layout.css` 的 `--edge` 生效、位置连续几帧不变，最多等 1 秒），否则会缩到错的位置。加载时头的位置（`SEATED`）和黑斑颜色要先设好，不能只写在缩回动画里；改完要看加载中的截图，不能只看收尾。
   - 改完运行 `sudo -u tlhweb .venv/bin/python tools/brand_frontend.py` 就会写进入口页，不用重启。

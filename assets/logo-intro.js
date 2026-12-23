@@ -14,7 +14,7 @@
     .rako-intro { position: fixed; z-index: 999992; pointer-events: none; transform-origin: 0 0; }
     .rako-intro > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
     html[data-theme="dark"] .rako-intro > img { filter: invert(1) hue-rotate(180deg); }
-    .rako-intro .lid { transform-box: fill-box; transform-origin: 50% 0; }
+    .rako-intro .lid { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); }
     .rako-intro .tile { transform-box: fill-box; transform-origin: 50% 50%; }`;
   document.head.append(css);
   root.setAttribute("data-logo-intro", "");
@@ -151,20 +151,48 @@
     })();
   }
 
+  // 跳回页头（用户嫌匀速缩回太呆板）：下蹲蓄力 → 先往上窜再往左扑，字被拖在后面 → 落地压扁、字撞上来弹一下 → 眨眼
   function dock(r) {
     at = r;
-    const b = box.getBoundingClientRect(), ink = root.dataset.theme === "dark" ? "#fff" : "#000", MOVE = 850, GLIDE = "cubic-bezier(.65,0,.15,1)";
+    const b = box.getBoundingClientRect(), ink = root.dataset.theme === "dark" ? "#fff" : "#000", T = 1250, UP = 0.15, FLIP = 0.4, LAND = 0.62; // UP 起跳、FLIP 翻身、LAND 落地（占全程的比例）
+    const dx = r.left - b.left, dy = r.top - b.top, k = r.width / b.width, IO = "cubic-bezier(.45,0,.55,1)", OUT = "cubic-bezier(.2,.7,.3,1)";
+    const go = (el, frames, more) => {
+      const a = run(el, frames, 0, T, "linear", more);
+      a.persist(); // 几段位移叠在同一个元素上，不加这句播完会被浏览器清掉前几段，最后一两帧闪回屏幕中间
+      return a;
+    };
     box.setAttribute("aria-hidden", "true");
     run($(".caret"), [{ opacity: 1 }, { opacity: 0 }], 0, 120);
-    // 键盘和蓝底退场，脸的白底淡掉，整体缩到 Logo 的位置
-    run($(".kit"), [{ transform: "none", opacity: 1 }, { transform: "translateY(70px)", opacity: 0 }], 0, 320, "cubic-bezier(.5,0,.9,.4)");
-    run($(".tile"), [{ transform: "none", opacity: 1 }, { transform: "scale(.72)", opacity: 0 }], 80, 480, "ease-in-out");
-    run($(".face"), [{ opacity: 1 }, { opacity: 0 }], 200, 420, "ease-in-out");
-    run($(".ink"), [{ color: "#000" }, { color: ink }], 200, 420, "ease-in-out");
-    run($(".head"), [{ transform: SEATED }, { transform: "translate(-18.9px,-23.1px) scale(.358)" }], 0, MOVE, GLIDE);
-    run($("img"), [{ transform: slid }, { transform: "none" }], 0, MOVE, GLIDE);
-    run(box, [{ transform: "none" }, { transform: `translate(${(r.left - b.left).toFixed(2)}px, ${(r.top - b.top).toFixed(2)}px) scale(${(r.width / b.width).toFixed(5)})` }], 0, MOVE, GLIDE).finished.then(finish, finish);
-    setTimeout(finish, MOVE + 2000); // 保底：动画被浏览器挂起也不会一直盖着
+    // 键盘被蹬掉，蓝底在起跳后留在身后散开
+    run($(".kit"), [{ transform: "none", opacity: 1 }, { transform: "translateY(12px)", opacity: 1, offset: 0.4 }, { transform: "translateY(120px) rotate(8deg)", opacity: 0 }], 0, 420, "ease-in");
+    run($(".tile"), [{ transform: "none", opacity: 1 }, { transform: "scale(1.06,.94)", opacity: 1, offset: 0.42 }, { transform: "scale(.5)", opacity: 0 }], 0, 440, "ease-in-out");
+    // 半空翻个身，最窄的一瞬间换成黑白 Logo 的颜色；慢慢过渡的话，深色下中途会糊成一团灰
+    run($(".face"), [{ opacity: 1 }, { opacity: 0 }], T * FLIP, 1);
+    run($(".ink"), [{ color: "#000" }, { color: ink }], T * FLIP, 1);
+    // 横竖分开走，路线才是弧线：竖向先到，横向后到并冲过头一点再弹回
+    go(box, [{ transform: "translateY(0)", easing: IO }, { transform: "translateY(14px)", offset: UP, easing: "cubic-bezier(.15,.6,.3,1)" }, { transform: `translateY(${dy.toFixed(2)}px)`, offset: LAND }, { transform: `translateY(${dy.toFixed(2)}px)` }]);
+    go(box, [{ transform: "translateX(0)", easing: IO }, { transform: "translateX(10px)", offset: UP, easing: "cubic-bezier(.55,0,.5,1)" }, { transform: `translateX(${(dx - 5).toFixed(2)}px)`, offset: LAND, easing: OUT }, { transform: `translateX(${(dx + 2).toFixed(2)}px)`, offset: 0.76, easing: IO }, { transform: `translateX(${dx.toFixed(2)}px)`, offset: 0.9 }, { transform: `translateX(${dx.toFixed(2)}px)` }], { composite: "add" });
+    go(box, [{ transform: "scale(1)", easing: IO }, { transform: "scale(1.03)", offset: UP, easing: "cubic-bezier(.4,0,.3,1)" }, { transform: `scale(${k.toFixed(5)})`, offset: LAND }, { transform: `scale(${k.toFixed(5)})` }], { composite: "add" }).finished.then(finish, finish);
+    // 小浣熊：下蹲压扁 → 拉长、侧身 → 落地压扁 → 弹两下站稳
+    go($(".head"), [{ transform: SEATED, offset: 0 }, { transform: SEATED, offset: UP, easing: IO }, { transform: "translate(-18.9px,-23.1px) scale(.358)", offset: LAND }, { transform: "translate(-18.9px,-23.1px) scale(.358)" }]);
+    $(".nod").style.transformOrigin = "512px 805px";
+    go($(".nod"), [
+      { transform: "rotate(0deg) scale(1,1)", easing: IO },
+      { transform: "rotate(4deg) scale(1.1,.84)", offset: UP, easing: OUT },
+      { transform: "rotate(-16deg) scale(.92,1.12)", offset: 0.32, easing: "ease-in" },
+      { transform: "rotate(-14deg) scale(.03,1.12)", offset: FLIP, easing: "ease-out" },
+      { transform: "rotate(-13deg) scale(.95,1.1)", offset: 0.48, easing: IO },
+      { transform: "rotate(-10deg) scale(.96,1.06)", offset: 0.54, easing: IO },
+      { transform: "rotate(5deg) scale(1.12,.82)", offset: 0.66, easing: OUT },
+      { transform: "rotate(-4deg) scale(.95,1.07)", offset: 0.77, easing: IO },
+      { transform: "rotate(1.5deg) scale(1.02,.98)", offset: 0.87, easing: IO },
+      { transform: "rotate(0deg) scale(1,1)", offset: 0.95 },
+      { transform: "rotate(0deg) scale(1,1)" }]);
+    // 字：慢半拍跟上，斜着被拖走，落地时撞上来再弹开
+    const word = (x, skew, offset, easing) => ({ transform: `translateX(${x}%) skewX(${skew}deg)`, offset, easing });
+    go($("img"), [word(SHIFT / 9.28, 0, 0, IO), word(SHIFT / 9.28 - 1, 3, UP, OUT), word(12, -14, 0.4, IO), word(9, -9, 0.58, "cubic-bezier(.5,0,.8,.6)"), word(-2.2, 7, 0.69, OUT), word(1.6, -3, 0.8, IO), word(0, 0, 0.92, "linear"), word(0, 0, 1, "linear")]);
+    for (const lid of $$(".lid")) run(lid, [{ transform: "scaleY(0)", visibility: "visible" }, { transform: "scaleY(1.05)", offset: 0.5 }, { transform: "scaleY(0)", visibility: "visible" }], T * 0.76, 200, "ease-in-out", { fill: "none" });
+    setTimeout(finish, T + 2000); // 保底：动画被浏览器挂起也不会一直盖着
   }
 
   const safe = (fn) => (show) => { try { fn(show); } catch (e) { if (show) show(); finish(); } };
