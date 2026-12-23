@@ -217,7 +217,7 @@
   function _classCallCheck(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
   }
-  var PLUGIN_VERSION = "v1.4.2";
+  var PLUGIN_VERSION = "v1.5.0";
   figma.showUI(__html__, {
     width: 420,
     height: 680,

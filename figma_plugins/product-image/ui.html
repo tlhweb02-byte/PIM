@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <!-- v1.5.0（网站和热更新取文件里第一个版本号，这行要留在最前面） -->
   <title>浣客·妙笔排图</title>
   <style>
     /* ===== 设计令牌：优先使用 Figma 注入的主题变量（themeColors），浅色值作兜底 ===== */
@@ -27,9 +28,29 @@
       --border-selected: var(--figma-color-border-selected, #0d99ff);
       --focus: var(--figma-color-border-selected, #0d99ff);
 
-      --radius-sm: 4px;
-      --radius: 6px;
-      --radius-lg: 8px;
+      /* 液态玻璃（Apple HIG · Materials 的 regular 变体）：只给浮在内容上方的控件层用，内容卡片用 --material */
+      --glass-tint: rgba(255, 255, 255, .58);
+      --glass-tint-thick: rgba(255, 255, 255, .78);
+      --glass-rim: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .4);
+      --glass-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .06), 0 8px 24px rgba(20, 30, 60, .14);
+      --glass-filter: blur(16px) saturate(1.7);
+      --material: rgba(255, 255, 255, .74);
+      --material-border: rgba(0, 0, 0, .08);
+      --fill: rgba(0, 0, 0, .05);
+      --fill-hover: rgba(0, 0, 0, .09);
+      --field: rgba(255, 255, 255, .85);
+      --thumb: #ffffff;
+      --seg-thumb: #ffffff;
+      --track: rgba(0, 0, 0, .42);
+      --wash-1: rgba(13, 153, 255, .16);
+      --wash-2: rgba(138, 92, 255, .13);
+      --wash-3: rgba(0, 190, 170, .11);
+
+      --radius-sm: 6px;
+      --radius: 10px;
+      --radius-lg: 16px;
+      --radius-bar: 22px;
+      --bar-gap: 8px;
       --space-1: 4px;
       --space-2: 8px;
       --space-3: 12px;
@@ -40,16 +61,53 @@
       --dur: 180ms;
     }
 
-    :root.figma-dark { color-scheme: dark; }
+    :root.figma-dark {
+      color-scheme: dark;
+      --glass-tint: rgba(58, 58, 64, .56);
+      --glass-tint-thick: rgba(58, 58, 64, .8);
+      --glass-rim: inset 0 1px 0 rgba(255, 255, 255, .26), inset 0 -1px 0 rgba(255, 255, 255, .08), inset 0 0 0 1px rgba(255, 255, 255, .07);
+      --glass-shadow: 0 0 0 .5px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .38);
+      --material: rgba(255, 255, 255, .05);
+      --material-border: rgba(255, 255, 255, .1);
+      --fill: rgba(255, 255, 255, .09);
+      --fill-hover: rgba(255, 255, 255, .15);
+      --field: rgba(0, 0, 0, .2);
+      --thumb: #f5f5f7;
+      --seg-thumb: rgba(255, 255, 255, .2);
+      --track: rgba(255, 255, 255, .34);
+      --wash-1: rgba(13, 153, 255, .2);
+      --wash-2: rgba(138, 92, 255, .17);
+      --wash-3: rgba(0, 190, 170, .12);
+    }
     * { box-sizing: border-box; }
     html, body { margin: 0; }
+    /* 键盘聚焦、scrollIntoView 时给悬浮的顶栏、底栏让出位置 */
+    html { background: var(--bg); scroll-padding: 68px 0 60px; }
+    html, .product-list { scrollbar-width: thin; scrollbar-color: var(--track) transparent; }
     body {
       font-family: var(--font);
       font-size: 12px;
       line-height: 1.5;
       color: var(--text);
-      background: var(--bg);
       -webkit-font-smoothing: antialiased;
+    }
+    /* 固定不动的淡彩底：内容滚动时，玻璃后面始终有可以透出来的颜色 */
+    body::before {
+      content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(75% 45% at 0% 0%, var(--wash-1), transparent),
+        radial-gradient(70% 45% at 100% 38%, var(--wash-2), transparent),
+        radial-gradient(80% 45% at 15% 100%, var(--wash-3), transparent);
+    }
+
+    /* ===== 液态玻璃 =====
+       玻璃画在 ::before 上：元素自己带 backdrop-filter 的话，里面的引导气泡就模糊不到页面内容了。
+       src/ui/glass.ts 会给 [data-glass-lens] 换上带边缘折射的 --glass-filter。 */
+    .glass { isolation: isolate; }
+    .glass::before {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+      background: var(--glass-tint); box-shadow: var(--glass-rim), var(--glass-shadow);
+      -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
     }
     .sr-only {
       position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -61,20 +119,19 @@
     /* ===== 布局 ===== */
     .app { display: flex; flex-direction: column; min-height: 100vh; }
     .header {
-      position: sticky; top: 0; z-index: 10;
+      position: sticky; top: var(--bar-gap); z-index: 10; margin: var(--bar-gap) var(--bar-gap) 0;
       display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-      padding: var(--space-3) var(--space-4);
-      background: var(--bg); border-bottom: 1px solid var(--border);
+      min-height: 44px; padding: 6px 10px 6px var(--space-4); border-radius: var(--radius-bar);
     }
     .header h1 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; }
     .brand { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
     /* v1.4.2：Logo + 插件名可点，打开 rako.im/figma-product；悬停时浮起小箭头提示是外链 */
     .brand-wrap { position: relative; min-width: 0; }
     .brand-link {
-      color: inherit; text-decoration: none; border-radius: 8px;
-      margin: -4px -6px; padding: 4px 6px; transition: background-color .15s ease;
+      color: inherit; text-decoration: none; border-radius: 999px;
+      margin: -4px -8px; padding: 4px 8px; transition: background-color .15s ease;
     }
-    .brand-link:hover { background: var(--bg-hover); }
+    .brand-link:hover { background: var(--fill); }
     .brand-link:focus-visible { outline: 2px solid var(--text-brand); outline-offset: 1px; }
     .brand-link .logo-mark { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
     .brand-link:hover .logo-mark { transform: rotate(-10deg) scale(1.12); }
@@ -83,24 +140,21 @@
     .coach {
       position: absolute; top: calc(100% + 10px); left: -4px; z-index: 20; width: 236px;
       display: flex; align-items: flex-end; gap: var(--space-2);
-      padding: 10px 10px 10px 12px; border-radius: 8px;
-      background: var(--figma-color-bg-brand, #0d99ff); color: var(--figma-color-text-onbrand, #fff);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, .18); font-size: 12px; line-height: 1.5;
-      animation: coach-in .3s ease-out both;
-    }
-    .coach::before {
-      content: ""; position: absolute; top: -5px; left: 14px; width: 10px; height: 10px;
-      background: inherit; transform: rotate(45deg); border-radius: 2px;
+      padding: 12px 12px 12px 14px; border-radius: 18px;
+      --glass-tint: var(--glass-tint-thick); --glass-filter: blur(16px) saturate(1.7); color: var(--text); font-size: 12px; line-height: 1.5;
+      animation: coach-in .3s cubic-bezier(.3, 1.4, .5, 1); transform-origin: 24px 0;
     }
     .coach-text { flex: 1; }
     .coach-text b { display: block; font-weight: 600; }
     .coach-close {
-      flex: none; border: 0; border-radius: 6px; padding: 2px 8px; cursor: pointer; font: inherit; font-weight: 500;
-      background: rgba(255, 255, 255, .22); color: inherit;
+      flex: none; border: 0; border-radius: 999px; padding: 4px 10px; cursor: pointer; font: inherit; font-weight: 500;
+      background: var(--bg-brand); color: var(--text-onbrand);
     }
-    .coach-close:hover { background: rgba(255, 255, 255, .34); }
+    .coach-close:hover { background: var(--bg-brand-hover); }
+    .coach-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     .coach[hidden], .app:not([data-auth="in"]) .coach { display: none; }
-    @keyframes coach-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    /* 只动 transform：动画里有 opacity 的话，玻璃就模糊不到背后的内容 */
+    @keyframes coach-in { from { transform: translateY(-6px) scale(.9); } to { transform: none; } }
     @media (prefers-reduced-motion: reduce) { .coach, .brand-link .logo-mark, .brand-ext { animation: none; transition: none; } }
     .home-link { display: inline-flex; align-items: center; gap: 4px; color: var(--text-brand); text-decoration: none; }
     .home-link:hover { text-decoration: underline; }
@@ -114,20 +168,20 @@
     .wordmark b + span { font-weight: 500; color: var(--text-secondary); margin-left: -6px; }
     .version {
       font-size: 12px; font-weight: 500; color: var(--text-secondary);
-      padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px;
+      padding: 0 var(--space-2); background: var(--fill); border-radius: 999px;
       font-variant-numeric: tabular-nums;
     }
     main { flex: 1; padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
 
     .card {
-      border: 1px solid var(--border); border-radius: var(--radius-lg);
-      background: var(--bg); padding: var(--space-3);
+      border: 1px solid var(--material-border); border-radius: var(--radius-lg);
+      background: var(--material); padding: var(--space-3);
     }
     .card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
     .card-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 12px; font-weight: 600; }
     .step {
       display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 999px;
-      background: var(--bg-subtle); color: var(--text-secondary); font-size: 11px; font-weight: 600;
+      background: var(--fill); color: var(--text-secondary); font-size: 11px; font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
     .meta { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
@@ -141,14 +195,14 @@
       transition: background-color var(--dur-fast) ease;
     }
     details > summary::-webkit-details-marker { display: none; }
-    details > summary:hover { background: var(--bg-hover); }
+    details > summary:hover { background: var(--fill); }
     details > summary .chev { transition: transform var(--dur) ease; }
     details[open] > summary .chev { transform: rotate(90deg); }
     details > summary .summary-meta { margin-left: auto; color: var(--text-tertiary); font-weight: 400; }
     .details-body { padding-top: var(--space-2); display: flex; flex-direction: column; gap: var(--space-3); }
 
     /* ===== 表单 ===== */
-    .local-images { margin-top: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-3); border-radius: 6px; background: var(--figma-color-bg-warning-tertiary, rgba(255, 196, 0, .12)); }
+    .local-images { margin-top: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-3); border-radius: var(--radius); background: var(--figma-color-bg-warning-tertiary, rgba(255, 196, 0, .12)); }
     .local-images.done { background: var(--figma-color-bg-success-tertiary, rgba(20, 174, 92, .12)); }
     .local-images-text { color: var(--text); }
     .source-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: 8px; }
@@ -158,7 +212,7 @@
     .input {
       width: 100%; min-height: 32px; padding: 6px 10px;
       font: inherit; font-size: 12px; color: var(--text);
-      background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius);
+      background: var(--field); border: 1px solid var(--border-strong); border-radius: var(--radius);
       transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
     }
     .input:hover { border-color: var(--text-tertiary); }
@@ -177,7 +231,7 @@
     details.advanced > .details-body { padding-top: var(--space-1); }
 
     /* ===== API Key 获取引导 ===== */
-    details.guide { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-subtle); padding: 0 var(--space-2); }
+    details.guide { border: 1px solid var(--border); border-radius: var(--radius); background: var(--fill); padding: 0 var(--space-2); }
     details.guide > summary { margin: 0 calc(-1 * var(--space-2)); color: var(--text-brand); }
     details.guide > summary .icon { color: var(--text-brand); }
     .guide-body { padding: var(--space-1) 0 var(--space-2); color: var(--text-secondary); }
@@ -188,7 +242,7 @@
     .guide-body .tip { margin: var(--space-2) 0 0; }
     .guide-link {
       display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1);
-      padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+      padding: 4px 12px; border: 1px solid var(--border-strong); border-radius: 999px;
       background: var(--bg); color: var(--text); font-weight: 500; text-decoration: none;
       transition: background-color var(--dur-fast) ease;
     }
@@ -200,15 +254,33 @@
       display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer;
       padding: var(--space-2); margin: 0 calc(-1 * var(--space-2)); border-radius: var(--radius);
     }
-    .check:hover { background: var(--bg-hover); }
-    .check input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--bg-brand); cursor: pointer; flex: none; }
+    .check:hover { background: var(--fill); }
+    /* 开关：平时是普通滑块，按住时滑块放大变成玻璃（HIG：内容层里只有正在操作的开关、滑杆用玻璃） */
+    .check input {
+      -webkit-appearance: none; appearance: none; position: relative; flex: none; cursor: pointer;
+      width: 34px; height: 20px; margin: 0; border-radius: 999px; background: var(--track);
+      transition: background-color var(--dur) ease;
+    }
+    .check input::before {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 16px; border-radius: 999px;
+      background: var(--thumb); box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+      transition: transform var(--dur) cubic-bezier(.3, 1.4, .5, 1), background-color var(--dur) ease, box-shadow var(--dur) ease;
+    }
+    .check input:checked { background: var(--bg-brand); }
+    .check input:checked::before { transform: translateX(10px); }
+    .check:active input::before {
+      background: rgba(255, 255, 255, .38); transform: scale(1.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(255, 255, 255, .5), 0 2px 8px rgba(0, 0, 0, .28);
+    }
+    .check:active input:checked::before { transform: translateX(10px) scale(1.35); }
+    .check input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     .check-title { font-weight: 500; }
     .check-desc { display: block; color: var(--text-secondary); }
 
     /* ===== 按钮 ===== */
     .btn {
       position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
-      min-height: 32px; padding: 6px 12px; border-radius: var(--radius);
+      min-height: 32px; padding: 6px 12px; border-radius: 999px;
       font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
       border: 1px solid transparent;
       transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, opacity var(--dur-fast) ease, transform var(--dur-fast) ease;
@@ -221,8 +293,8 @@
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--bg-brand); color: var(--text-onbrand); }
     .btn-primary:hover:not(:disabled) { background: var(--bg-brand-hover); }
-    .btn-secondary { background: var(--bg); color: var(--text); border-color: var(--border-strong); }
-    .btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
+    .btn-secondary { background: var(--fill); color: var(--text); }
+    .btn-secondary:hover:not(:disabled) { background: var(--fill-hover); }
     .btn-block { width: 100%; }
     .btn .spinner { display: none; }
     .btn.is-loading .spinner { display: inline-block; }
@@ -231,7 +303,7 @@
     .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
     .action {
       display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px;
-      min-height: 60px; padding: var(--space-2) var(--space-3); text-align: left;
+      min-height: 60px; padding: var(--space-2) var(--space-3); text-align: left; border-radius: 14px;
     }
     .action-title { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
     .action-desc { font-weight: 400; opacity: 0.85; }
@@ -239,10 +311,10 @@
 
     .link-btn {
       display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; padding: 2px 6px;
-      background: none; border: none; border-radius: var(--radius-sm); cursor: pointer;
+      background: none; border: none; border-radius: 999px; cursor: pointer;
       font: inherit; color: var(--text-secondary);
     }
-    .link-btn:hover { background: var(--bg-hover); color: var(--text); }
+    .link-btn:hover { background: var(--fill); color: var(--text); }
 
     .spinner {
       width: 14px; height: 14px; border-radius: 50%; flex: none;
@@ -255,7 +327,7 @@
     .status {
       display: flex; align-items: flex-start; gap: var(--space-2);
       padding: var(--space-2) var(--space-3); border-radius: var(--radius);
-      background: var(--bg-subtle); color: var(--text);
+      background: var(--fill); color: var(--text);
     }
     .status[hidden] { display: none; }
     .status .status-icon { display: inline-flex; margin-top: 1px; }
@@ -277,8 +349,8 @@
     .search svg.icon { position: absolute; left: 9px; top: 8px; color: var(--text-tertiary); pointer-events: none; }
     .search .input { padding-left: 30px; }
     .product-list {
-      max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius);
-      background: var(--bg);
+      max-height: 220px; overflow-y: auto; border: 1px solid var(--material-border); border-radius: var(--radius);
+      background: var(--field);
     }
     .product-list:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
     .product-item {
@@ -288,7 +360,7 @@
       transition: background-color var(--dur-fast) ease;
     }
     .product-item:last-child { border-bottom: none; }
-    .product-item:hover { background: var(--bg-hover); }
+    .product-item:hover { background: var(--fill); }
     .product-item[aria-selected="true"] { background: var(--bg-selected); box-shadow: inset 2px 0 0 var(--border-selected); }
     .product-index { color: var(--text-tertiary); font-variant-numeric: tabular-nums; text-align: right; }
     .product-main { min-width: 0; }
@@ -308,7 +380,7 @@
     .detail { display: grid; grid-template-columns: 72px 1fr; gap: var(--space-3); }
     .thumb {
       width: 72px; height: 72px; border-radius: var(--radius); border: 1px solid var(--border);
-      background: var(--bg-subtle); display: grid; place-items: center; overflow: hidden; color: var(--text-tertiary);
+      background: var(--fill); display: grid; place-items: center; overflow: hidden; color: var(--text-tertiary);
     }
     .thumb img { width: 100%; height: 100%; object-fit: contain; }
     .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--space-3); margin: 0; min-width: 0; }
@@ -316,13 +388,14 @@
     .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .kv dd.num { font-variant-numeric: tabular-nums; }
     .kv dd.muted { color: var(--text-tertiary); }
-    .sellpoint { grid-column: 1 / -1; margin: 0; padding: var(--space-2); border-radius: var(--radius); background: var(--bg-subtle); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .sellpoint { grid-column: 1 / -1; margin: 0; padding: var(--space-2); border-radius: var(--radius); background: var(--fill); white-space: pre-wrap; overflow-wrap: anywhere; }
     .img-url { grid-column: 1 / -1; color: var(--text-tertiary); overflow-wrap: anywhere; }
     .detail-actions { margin-top: var(--space-3); }
 
     .footer {
+      position: sticky; bottom: var(--bar-gap); z-index: 9; margin: 0 var(--bar-gap) var(--bar-gap); border-radius: var(--radius-bar);
       display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-      padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border); color: var(--text-tertiary);
+      min-height: 40px; padding: 6px 10px 6px var(--space-4); color: var(--text-secondary);
     }
     ol.steps { margin: 0; padding-left: 18px; color: var(--text-secondary); }
     ol.steps li { margin-bottom: 2px; }
@@ -338,10 +411,10 @@
     .account .name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
     .icon-btn {
       display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0;
-      background: none; border: none; border-radius: var(--radius-sm); color: var(--text-secondary); cursor: pointer;
+      background: none; border: none; border-radius: 999px; color: var(--text-secondary); cursor: pointer;
       transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
     }
-    .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+    .icon-btn:hover { background: var(--fill); color: var(--text); }
     .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
     .icon-btn svg.icon { width: 14px; height: 14px; }
 
@@ -372,16 +445,25 @@
     .auth-checking[hidden], #auth-forms[hidden], .auth-form [hidden] { display: none; }
     .auth-form { display: flex; flex-direction: column; gap: var(--space-3); }
     .seg {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; margin: 0; border: none;
-      border-radius: var(--radius); background: var(--bg-subtle);
+      position: relative; isolation: isolate;
+      display: grid; grid-template-columns: 1fr 1fr; padding: 3px; margin: 0; border: none;
+      border-radius: 999px; background: var(--fill);
     }
+    /* 选中项的滑块：切换时滑过去，按住时变成玻璃 */
+    .seg::before {
+      content: ""; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px;
+      background: var(--seg-thumb); box-shadow: 0 1px 4px rgba(0, 0, 0, .14);
+      transition: transform .32s cubic-bezier(.3, 1.3, .5, 1), background-color var(--dur) ease, box-shadow var(--dur) ease;
+    }
+    .seg:has(label:last-of-type input:checked)::before { transform: translateX(100%); }
+    .seg:active::before { background: var(--glass-tint); box-shadow: var(--glass-rim), var(--glass-shadow); }
     .seg label { position: relative; display: block; cursor: pointer; }
     .seg input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
     .seg span {
-      display: flex; align-items: center; justify-content: center; min-height: 28px; border-radius: var(--radius-sm);
-      color: var(--text-secondary); font-weight: 500; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+      display: flex; align-items: center; justify-content: center; min-height: 28px; border-radius: 999px;
+      color: var(--text-secondary); font-weight: 500; transition: color var(--dur-fast) ease;
     }
-    .seg input:checked + span { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+    .seg input:checked + span { color: var(--text); }
     .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
     .auth-form .status { align-items: flex-start; }
     .auth-form .btn-primary { min-height: 36px; }
@@ -392,6 +474,15 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 1.5s !important; }
       .btn:active:not(:disabled) { transform: none; }
+    }
+    /* 系统开了「降低透明度」或「提高对比度」：玻璃换成不透明底，去掉淡彩底，保证看得清 */
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+      body::before { display: none; }
+      .glass::before {
+        background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none;
+        box-shadow: 0 0 0 1px var(--border-strong), 0 4px 12px rgba(0, 0, 0, .12);
+      }
+      .card { background: var(--bg); border-color: var(--border-strong); }
     }
   </style>
 </head>
@@ -420,7 +511,7 @@
   </svg>
 
   <div class="app" id="app" data-auth="checking">
-    <header class="header">
+    <header class="header glass" data-glass-lens>
       <div class="brand-wrap">
         <a class="brand brand-link" id="brand-link" href="https://rako.im/figma-product" target="_blank" rel="noopener"
            title="打开插件主页 rako.im/figma-product：使用教程、示例表格、更新记录" aria-describedby="brand-coach-text">
@@ -429,13 +520,13 @@
           <svg class="icon brand-ext" aria-hidden="true"><use href="#i-external"/></svg>
         </a>
         <!-- 第一次用时的引导气泡：点 Logo 或「知道了」后不再出现（记在 figma.clientStorage 的 ui-prefs） -->
-        <div class="coach" id="brand-coach" role="note" hidden>
+        <div class="coach glass" id="brand-coach" role="note" hidden>
           <div class="coach-text" id="brand-coach-text"><b>点 Logo 打开插件主页</b>使用教程、示例表格、更新记录都在 rako.im</div>
           <button type="button" class="coach-close" id="brand-coach-close">知道了</button>
         </div>
       </div>
       <div class="header-side">
-        <span class="version" id="plugin-version" title="插件版本">v1.4.2</span>
+        <span class="version" id="plugin-version" title="插件版本">v1.5.0</span>
         <div class="account" id="acct-chip" hidden>
           <span class="avatar" id="acct-avatar" aria-hidden="true"></span>
           <span class="name" id="acct-name"></span>
@@ -706,7 +797,7 @@
       </details>
     </main>
 
-    <footer class="footer">
+    <footer class="footer glass" data-glass-lens>
       <a class="wordmark home-wordmark" href="https://rako.im/figma-product" target="_blank" rel="noopener" title="打开插件主页：使用教程、更新记录" aria-label="rako.im 插件主页"><svg class="logo-mark logo-mark-sm" aria-hidden="true"><use href="#logo-mark"/></svg><b>rako</b><span>.im</span></a>
       <button class="link-btn" id="cancel" type="button">关闭插件</button>
     </footer>
@@ -1315,11 +1406,11 @@
     }
   </script>
   <!-- rako.im 账号登录、热更新（src/ui/entry.ts，构建时内联进来） -->
-  <script>"use strict";(()=>{var P="https://rako.im/api/plugin";var k=class extends Error{constructor(r,o){super(r);this.status=o}};async function H(t,e={}){let r=new AbortController,o=setTimeout(()=>r.abort(),15e3),s={};e.body!==void 0&&(s["Content-Type"]="application/json"),e.token&&(s.Authorization=`Bearer ${e.token}`);let l;try{l=await fetch(P+t,{method:e.method||"GET",headers:s,body:e.body===void 0?void 0:JSON.stringify(e.body),signal:r.signal})}catch{throw new k("\u65E0\u6CD5\u8FDE\u63A5 rako.im\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5",0)}finally{clearTimeout(o)}let c={};try{c=await l.json()}catch{}if(!l.ok)throw new k(c.error||`rako.im \u6682\u65F6\u65E0\u6CD5\u8BBF\u95EE\uFF08${l.status}\uFF09`,l.status);return c}function j(){let t=i=>document.getElementById(i),e=t("app"),r=t("auth-checking"),o=t("auth-forms"),s=t("auth-title"),l=t("auth-sub"),c=t("auth-form"),a=t("auth-username"),m=t("auth-password"),f=t("auth-confirm"),g=t("auth-invite"),w=t("auth-error"),u=t("auth-error-text"),n=t("auth-submit"),d=t("auth-submit-label"),y=t("auth-spinner"),h=t("acct-chip"),v=t("acct-avatar"),D=t("acct-name"),E=t("acct-logout"),I=t("auth-gate"),T=t("upd-bar"),U="login",C=null,_=!1,N=i=>parent.postMessage({pluginMessage:i},"*");function L(i){e.dataset.auth=i,r.hidden=i!=="checking",o.hidden=i!=="out",h.hidden=i!=="in"}function M(i){u.textContent=i,w.hidden=!i}function B(i){U=i;let p=U==="register";c.querySelectorAll("[data-register]").forEach(A=>A.hidden=!p),m.autocomplete=p?"new-password":"current-password",s.textContent=p?"\u6CE8\u518C Rako \u8D26\u53F7":"\u767B\u5F55 Rako \u8D26\u53F7",l.textContent=p?"\u6CE8\u518C\u9700\u8981\u9080\u8BF7\u7801\uFF0C\u6CE8\u518C\u540E\u7F51\u7AD9\u548C\u63D2\u4EF6\u90FD\u80FD\u7528":"\u4F7F\u7528 rako.im \u7684\u8D26\u53F7\u767B\u5F55\u540E\u5373\u53EF\u4F7F\u7528\u63D2\u4EF6",d.textContent=p?"\u6CE8\u518C\u5E76\u767B\u5F55":"\u767B\u5F55",M("")}function Z(i){_=i,n.disabled=i,n.classList.toggle("is-loading",i),y.hidden=!i,c.querySelectorAll("input").forEach(p=>p.disabled=i)}function $(i,p=!0){C=i,p&&N({type:"acct:save",account:i});let A=i.user;D.textContent=A.username,h.title=`rako.im \u8D26\u53F7\uFF1A${A.username}`,v.textContent=Array.from(A.username.trim())[0]?.toUpperCase()||"?",L("in")}function V(i=""){let p=C?.token;C=null,N({type:"acct:clear"}),p&&H("/logout",{method:"POST",body:{},token:p}).catch(()=>{}),m.value="",f.value="",B("login"),L("out"),M(i),(a.value?m:a).focus()}function Q(){if(!a.value.trim()||!m.value)return"\u8BF7\u8F93\u5165\u7528\u6237\u540D\u548C\u5BC6\u7801";if(U==="register"){if(m.value.length<6)return"\u5BC6\u7801\u81F3\u5C11 6 \u4F4D";if(m.value!==f.value)return"\u4E24\u6B21\u8F93\u5165\u7684\u5BC6\u7801\u4E0D\u4E00\u81F4";if(!g.value.trim())return"\u8BF7\u8F93\u5165\u9080\u8BF7\u7801"}return""}async function Y(i){if(i.preventDefault(),_)return;let p=Q();if(p)return M(p);M(""),Z(!0);try{let A=U==="login"?{username:a.value,password:m.value}:{username:a.value,password:m.value,confirm:f.value,invite:g.value.trim()},tt=await H(U==="login"?"/login":"/register",{method:"POST",body:A});m.value="",f.value="",g.value="",$(tt)}catch(A){M(A instanceof Error?A.message:String(A)),m.focus()}finally{Z(!1)}}async function z(i){if(!i){L("out"),a.focus();return}try{let p=await H("/me",{token:i.token});$({...i,user:p.user},!0)}catch(p){p instanceof k&&p.status===401?V(p.message):$(i,!1)}}document.querySelectorAll('input[name="auth-mode"]').forEach(i=>i.addEventListener("change",()=>i.checked&&B(i.value))),c.addEventListener("submit",Y),E.addEventListener("click",()=>V()),window.addEventListener("keydown",i=>{if(e.dataset.auth==="in")return;if((i.metaKey||i.ctrlKey)&&i.key==="Enter"){i.preventDefault(),i.stopImmediatePropagation(),o.hidden||c.requestSubmit();return}let p=i.target instanceof Node?i.target:null;p&&(I.contains(p)||T.contains(p))||i.stopImmediatePropagation()},!0),window.addEventListener("message",i=>{let p=i.data?.pluginMessage;p?.type==="acct:state"&&z(p.account)}),B("login"),L("checking"),N({type:"acct:load"})}function O(t,e){let r=t.replace(/^v/,"").split(".").map(s=>parseInt(s,10)||0),o=e.replace(/^v/,"").split(".").map(s=>parseInt(s,10)||0);for(let s=0;s<Math.max(r.length,o.length);s++){let l=(r[s]||0)-(o[s]||0);if(l)return l}return 0}var et="product-image",nt="https://rako.im/figma-product",rt=6e4;async function q(t){let e=new AbortController,r=setTimeout(()=>e.abort(),rt);try{let o=await fetch(t,{signal:e.signal,cache:"no-store"});if(!o.ok)throw new Error(`HTTP ${o.status}`);return o}finally{clearTimeout(r)}}async function st(t){let e=globalThis.crypto?.subtle;if(!e)return null;let r=await e.digest("SHA-256",t);return Array.from(new Uint8Array(r),o=>o.toString(16).padStart(2,"0")).join("")}async function W(t){let r=await(await q(new URL(t.url,P).href)).arrayBuffer();if(r.byteLength!==t.size)throw new Error("\u6587\u4EF6\u5927\u5C0F\u4E0D\u5BF9\uFF0C\u53EF\u80FD\u6CA1\u6709\u4E0B\u8F7D\u5B8C\u6574");let o=await st(r);if(o!==null&&o!==t.sha256.toLowerCase())throw new Error("\u6587\u4EF6\u6821\u9A8C\u5931\u8D25");return new TextDecoder("utf-8",{fatal:!0}).decode(r)}function G(){let t=u=>document.getElementById(u),e=t("upd-bar"),r=t("upd-text"),o=t("upd-action"),s=t("upd-link"),l=t("upd-close"),c=t("upd-spinner"),a=!1,m=u=>parent.postMessage({pluginMessage:u},"*");function f(u,n,d=!1){e.dataset.kind=u,r.textContent=n,c.hidden=!d,o.hidden=u!=="ready",s.hidden=u!=="reinstall",l.hidden=d,e.hidden=!1}function g(){e.hidden=!0}async function w(u){let n;try{n=await(await q(`${P}/update/${et}`)).json()}catch{return}if(!n||typeof n.version!="string")return;let d=u.cached&&O(u.cached,u.running)>0?u.cached:u.running;if(O(n.version,d)<=0){d!==u.running&&f("ready",`\u65B0\u7248\u672C v${d} \u5DF2\u4E0B\u8F7D\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`);return}if(n.version!==u.fallback){if(n.manifest_sha256!==u.manifest||(n.min_loader||1)>u.loader){f("reinstall",`\u65B0\u7248\u672C v${n.version} \u9700\u8981\u91CD\u65B0\u4E0B\u8F7D\u5B89\u88C5`);return}f("info",`\u6B63\u5728\u4E0B\u8F7D\u65B0\u7248\u672C v${n.version}\u2026`,!0);try{let[y,h]=await Promise.all([W(n.app),W(n.ui)]);if(!h.includes(`v${n.version}`))throw new Error("\u754C\u9762\u6587\u4EF6\u4E0E\u7248\u672C\u53F7\u4E0D\u7B26");m({type:"upd:store",pkg:{version:n.version,app:y,ui:h}})}catch(y){console.warn("[\u70ED\u66F4\u65B0] \u4E0B\u8F7D\u65B0\u7248\u672C\u5931\u8D25",y),g()}}}window.addEventListener("message",u=>{let n=u.data?.pluginMessage;!n||typeof n.type!="string"||!n.type.startsWith("upd:")||(n.type==="upd:env"?(n.env.fallback&&f("warning",`\u65B0\u7248\u672C v${n.env.fallback} \u542F\u52A8\u5931\u8D25\uFF0C\u5DF2\u9000\u56DE v${n.env.running}`),a||(a=!0,w(n.env))):n.type==="upd:stored"?f("ready",`\u65B0\u7248\u672C v${n.version} \u5DF2\u5C31\u7EEA\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`):n.type==="upd:store-failed"&&(console.warn("[\u70ED\u66F4\u65B0]",n.message),g()))}),o.addEventListener("click",()=>m({type:"upd:restart"})),s.href=nt,l.addEventListener("click",g),m({type:"upd:hello"})}function ot(t){let e=new DataView(t.buffer,t.byteOffset,t.byteLength),r=-1;for(let a=t.length-22;a>=Math.max(0,t.length-65557);a--)if(e.getUint32(a,!0)===101010256){r=a;break}if(r<0)throw new Error("\u4E0D\u662F\u6709\u6548\u7684 .xlsx \u6587\u4EF6\uFF08\u53EF\u80FD\u662F\u65E7\u7248 .xls\uFF0C\u8BF7\u5728 Excel \u91CC\u53E6\u5B58\u4E3A .xlsx\uFF09");let o=e.getUint16(r+10,!0),s=e.getUint32(r+16,!0),l=new TextDecoder,c=new Map;for(let a=0;a<o&&e.getUint32(s,!0)===33639248;a++){let m=e.getUint16(s+10,!0),f=e.getUint32(s+20,!0),g=e.getUint16(s+28,!0),w=e.getUint16(s+30,!0),u=e.getUint16(s+32,!0),n=e.getUint32(s+42,!0),d=l.decode(t.subarray(s+46,s+46+g));c.set(d,{name:d,method:m,compSize:f,offset:n}),s+=46+g+w+u}return c}async function it(t){if(typeof DecompressionStream>"u")throw new Error("\u5F53\u524D Figma \u7248\u672C\u4E0D\u652F\u6301\u89E3\u538B .xlsx\uFF0C\u8BF7\u628A\u8868\u683C\u53E6\u5B58\u4E3A .csv \u518D\u5BFC\u5165");let e=new Blob([t]).stream().pipeThrough(new DecompressionStream("deflate-raw"));return new Uint8Array(await new Response(e).arrayBuffer())}var F=class{constructor(e){this.buf=e;this.entries=ot(e)}has(e){return this.entries.has(e)}async bytes(e){let r=this.entries.get(e);if(!r)return null;let o=new DataView(this.buf.buffer,this.buf.byteOffset,this.buf.byteLength),s=r.offset+30+o.getUint16(r.offset+26,!0)+o.getUint16(r.offset+28,!0),l=this.buf.subarray(s,s+r.compSize);if(r.method===0)return l;if(r.method===8)return it(l);throw new Error(`\u4E0D\u652F\u6301\u7684\u538B\u7F29\u65B9\u5F0F\uFF08${r.method}\uFF09`)}async xml(e){let r=await this.bytes(e);return r?new DOMParser().parseFromString(new TextDecoder().decode(r),"application/xml"):null}},b=(t,e)=>t?Array.from(t.getElementsByTagNameNS("*",e)):[],x=(t,e)=>b(t,e)[0]||null,at="http://schemas.openxmlformats.org/officeDocument/2006/relationships",R=(t,e)=>t.getAttributeNS(at,e)||t.getAttribute("r:"+e)||"";function K(t){return t.slice(0,t.lastIndexOf("/")+1)}function ct(t,e){if(e.startsWith("/"))return e.slice(1);let r=(K(t)+e).split("/"),o=[];for(let s of r)s===".."?o.pop():s!=="."&&s!==""&&o.push(s);return o.join("/")}function ut(t){return K(t)+"_rels/"+t.slice(t.lastIndexOf("/")+1)+".rels"}async function S(t,e){let r=await t.xml(ut(e)),o=new Map;for(let s of b(r,"Relationship"))s.getAttribute("TargetMode")!=="External"&&o.set(s.getAttribute("Id")||"",{target:ct(e,s.getAttribute("Target")||""),type:s.getAttribute("Type")||""});return o}function X(t){return t?b(t,"t").filter(e=>!(e.parentElement&&e.parentElement.localName==="rPh")).map(e=>e.textContent||"").join(""):""}function lt(t){let e=/^([A-Z]+)/.exec(t||"");if(!e)return-1;let r=0;for(let o of e[1])r=r*26+(o.charCodeAt(0)-64);return r-1}function ft(t){if(!t||t.length<4)return!1;let e=t[0]===137&&t[1]===80&&t[2]===78&&t[3]===71,r=t[0]===255&&t[1]===216,o=t[0]===71&&t[1]===73&&t[2]===70;return e||r||o}async function dt(t){let e=new Map,r="xl/cellimages.xml";if(!t.has(r))return e;let o=await t.xml(r),s=await S(t,r);for(let l of b(o,"pic")){let c=x(l,"cNvPr")?.getAttribute("name")||"",a=x(l,"blip"),m=a&&s.get(R(a,"embed"));c&&m&&e.set(c,m.target)}return e}async function mt(t){let e=[];if(!t.has("xl/richData/rdrichvalue.xml"))return e;let r="xl/richData/richValueRel.xml",o=await t.xml(r),s=await S(t,r),l=b(o,"rel").map(n=>s.get(R(n,"id"))?.target||""),c=await t.xml("xl/richData/rdrichvaluestructure.xml"),a=b(c,"s").map(n=>b(n,"k").findIndex(d=>d.getAttribute("n")==="_rvRel:LocalImageIdentifier")),m=b(await t.xml("xl/richData/rdrichvalue.xml"),"rv").map(n=>{let d=a[Number(n.getAttribute("s")||0)],y=b(n,"v"),h=Number(y[d>=0?d:0]?.textContent);return Number.isFinite(h)&&l[h]||""}),f=await t.xml("xl/metadata.xml");if(!f)return m;let g=b(f,"futureMetadata").find(n=>n.getAttribute("name")==="XLRICHVALUE"),w=g?b(g,"bk").map(n=>Number(x(n,"rvb")?.getAttribute("i"))):[];return b(x(f,"valueMetadata"),"bk").forEach(n=>{let d=Number(x(n,"rc")?.getAttribute("v")),y=w[d];e.push(Number.isFinite(y)&&m[y]||"")}),e}async function gt(t,e,r,o,s){let l=await t.xml(e),c=[],a=new Map;for(let f of b(l,"row")){let g=Number(f.getAttribute("r"))-1;g>=0||(g=c.length);let w=[],u=0;for(let n of b(f,"c")){let d=n.getAttribute("r")||"",y=d?lt(d):u;u=y+1;let h=n.getAttribute("t")||"n",v=x(n,"v")?.textContent??"",D=x(n,"f")?.textContent??"",E="";h==="s"?E=r[Number(v)]??"":h==="inlineStr"?E=X(x(n,"is")):h==="b"?E=v==="1"?"TRUE":"FALSE":h==="e"?E="":E=v;let I=/DISPIMG\(\s*"([^"]+)"/i.exec(D)||/DISPIMG\(\s*"([^"]+)"/i.exec(E);if(I){E="";let U=o.get(I[1]);U&&!a.has(g)&&a.set(g,U)}let T=Number(n.getAttribute("vm"));T>0&&s[T-1]&&(h==="e"&&(E=""),a.has(g)||a.set(g,s[T-1])),w[y]=E}for(let n=0;n<w.length;n++)w[n]===void 0&&(w[n]="");c[g]=w}for(let f=0;f<c.length;f++)c[f]||(c[f]=[]);let m=await S(t,e);for(let f of m.values()){if(!/\/drawing$/.test(f.type))continue;let g=await t.xml(f.target),w=await S(t,f.target),u=[];for(let n of["twoCellAnchor","oneCellAnchor"])for(let d of b(g,n)){let y=x(d,"from"),h=x(d,"blip"),v=h&&w.get(R(h,"embed"))?.target;!y||!v||u.push({row:Number(x(y,"row")?.textContent),col:Number(x(y,"col")?.textContent),target:v})}u.sort((n,d)=>n.row-d.row||n.col-d.col);for(let n of u)n.row>=0&&!a.has(n.row)&&a.set(n.row,n.target)}return{rows:c,imagePaths:a}}async function pt(t){let e=new F(t),r="xl/workbook.xml";if(!e.has(r))throw new Error("\u4E0D\u662F\u6709\u6548\u7684 .xlsx \u6587\u4EF6");let o=b(await e.xml("xl/sharedStrings.xml"),"si").map(g=>X(g)),s=await dt(e),l=await mt(e),c=await e.xml(r),a=await S(e,r),m=new Map,f=[];for(let g of b(c,"sheet")){let w=a.get(R(g,"id"));if(!w||!e.has(w.target))continue;let{rows:u,imagePaths:n}=await gt(e,w.target,o,s,l),d={};for(let[y,h]of n){m.has(h)||m.set(h,await e.bytes(h));let v=m.get(h)||null;ft(v)&&(d[y]=v)}f.push({name:g.getAttribute("name")||"",rows:u,images:d})}return f}function ht(t){let e=new TextDecoder("utf-8").decode(t).replace(/^﻿/,"");if(!e.includes("\uFFFD"))return e;try{return new TextDecoder("gbk").decode(t)}catch{return e}}function wt(t){let e=(t.split(`
+  <script>"use strict";(()=>{var C="https://rako.im/api/plugin";var I=class extends Error{constructor(n,o){super(n);this.status=o}};async function H(t,e={}){let n=new AbortController,o=setTimeout(()=>n.abort(),15e3),s={};e.body!==void 0&&(s["Content-Type"]="application/json"),e.token&&(s.Authorization=`Bearer ${e.token}`);let u;try{u=await fetch(C+t,{method:e.method||"GET",headers:s,body:e.body===void 0?void 0:JSON.stringify(e.body),signal:n.signal})}catch{throw new I("\u65E0\u6CD5\u8FDE\u63A5 rako.im\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5",0)}finally{clearTimeout(o)}let c={};try{c=await u.json()}catch{}if(!u.ok)throw new I(c.error||`rako.im \u6682\u65F6\u65E0\u6CD5\u8BBF\u95EE\uFF08${u.status}\uFF09`,u.status);return c}function q(){let t=a=>document.getElementById(a),e=t("app"),n=t("auth-checking"),o=t("auth-forms"),s=t("auth-title"),u=t("auth-sub"),c=t("auth-form"),i=t("auth-username"),d=t("auth-password"),f=t("auth-confirm"),m=t("auth-invite"),y=t("auth-error"),l=t("auth-error-text"),r=t("auth-submit"),g=t("auth-submit-label"),h=t("auth-spinner"),w=t("acct-chip"),x=t("acct-avatar"),U=t("acct-name"),v=t("acct-logout"),M=t("auth-gate"),T=t("upd-bar"),S="login",$=null,G=!1,B=a=>parent.postMessage({pluginMessage:a},"*");function P(a){e.dataset.auth=a,n.hidden=a!=="checking",o.hidden=a!=="out",w.hidden=a!=="in"}function k(a){l.textContent=a,y.hidden=!a}function N(a){S=a;let p=S==="register";c.querySelectorAll("[data-register]").forEach(A=>A.hidden=!p),d.autocomplete=p?"new-password":"current-password",s.textContent=p?"\u6CE8\u518C Rako \u8D26\u53F7":"\u767B\u5F55 Rako \u8D26\u53F7",u.textContent=p?"\u6CE8\u518C\u9700\u8981\u9080\u8BF7\u7801\uFF0C\u6CE8\u518C\u540E\u7F51\u7AD9\u548C\u63D2\u4EF6\u90FD\u80FD\u7528":"\u4F7F\u7528 rako.im \u7684\u8D26\u53F7\u767B\u5F55\u540E\u5373\u53EF\u4F7F\u7528\u63D2\u4EF6",g.textContent=p?"\u6CE8\u518C\u5E76\u767B\u5F55":"\u767B\u5F55",k("")}function Z(a){G=a,r.disabled=a,r.classList.toggle("is-loading",a),h.hidden=!a,c.querySelectorAll("input").forEach(p=>p.disabled=a)}function O(a,p=!0){$=a,p&&B({type:"acct:save",account:a});let A=a.user;U.textContent=A.username,w.title=`rako.im \u8D26\u53F7\uFF1A${A.username}`,x.textContent=Array.from(A.username.trim())[0]?.toUpperCase()||"?",P("in")}function V(a=""){let p=$?.token;$=null,B({type:"acct:clear"}),p&&H("/logout",{method:"POST",body:{},token:p}).catch(()=>{}),d.value="",f.value="",N("login"),P("out"),k(a),(i.value?d:i).focus()}function Y(){if(!i.value.trim()||!d.value)return"\u8BF7\u8F93\u5165\u7528\u6237\u540D\u548C\u5BC6\u7801";if(S==="register"){if(d.value.length<6)return"\u5BC6\u7801\u81F3\u5C11 6 \u4F4D";if(d.value!==f.value)return"\u4E24\u6B21\u8F93\u5165\u7684\u5BC6\u7801\u4E0D\u4E00\u81F4";if(!m.value.trim())return"\u8BF7\u8F93\u5165\u9080\u8BF7\u7801"}return""}async function tt(a){if(a.preventDefault(),G)return;let p=Y();if(p)return k(p);k(""),Z(!0);try{let A=S==="login"?{username:i.value,password:d.value}:{username:i.value,password:d.value,confirm:f.value,invite:m.value.trim()},nt=await H(S==="login"?"/login":"/register",{method:"POST",body:A});d.value="",f.value="",m.value="",O(nt)}catch(A){k(A instanceof Error?A.message:String(A)),d.focus()}finally{Z(!1)}}async function et(a){if(!a){P("out"),i.focus();return}try{let p=await H("/me",{token:a.token});O({...a,user:p.user},!0)}catch(p){p instanceof I&&p.status===401?V(p.message):O(a,!1)}}document.querySelectorAll('input[name="auth-mode"]').forEach(a=>a.addEventListener("change",()=>a.checked&&N(a.value))),c.addEventListener("submit",tt),v.addEventListener("click",()=>V()),window.addEventListener("keydown",a=>{if(e.dataset.auth==="in")return;if((a.metaKey||a.ctrlKey)&&a.key==="Enter"){a.preventDefault(),a.stopImmediatePropagation(),o.hidden||c.requestSubmit();return}let p=a.target instanceof Node?a.target:null;p&&(M.contains(p)||T.contains(p))||a.stopImmediatePropagation()},!0),window.addEventListener("message",a=>{let p=a.data?.pluginMessage;p?.type==="acct:state"&&et(p.account)}),N("login"),P("checking"),B({type:"acct:load"})}function F(t,e){let n=t.replace(/^v/,"").split(".").map(s=>parseInt(s,10)||0),o=e.replace(/^v/,"").split(".").map(s=>parseInt(s,10)||0);for(let s=0;s<Math.max(n.length,o.length);s++){let u=(n[s]||0)-(o[s]||0);if(u)return u}return 0}var rt="product-image",st="https://rako.im/figma-product",ot=6e4;async function W(t){let e=new AbortController,n=setTimeout(()=>e.abort(),ot);try{let o=await fetch(t,{signal:e.signal,cache:"no-store"});if(!o.ok)throw new Error(`HTTP ${o.status}`);return o}finally{clearTimeout(n)}}async function it(t){let e=globalThis.crypto?.subtle;if(!e)return null;let n=await e.digest("SHA-256",t);return Array.from(new Uint8Array(n),o=>o.toString(16).padStart(2,"0")).join("")}async function j(t){let n=await(await W(new URL(t.url,C).href)).arrayBuffer();if(n.byteLength!==t.size)throw new Error("\u6587\u4EF6\u5927\u5C0F\u4E0D\u5BF9\uFF0C\u53EF\u80FD\u6CA1\u6709\u4E0B\u8F7D\u5B8C\u6574");let o=await it(n);if(o!==null&&o!==t.sha256.toLowerCase())throw new Error("\u6587\u4EF6\u6821\u9A8C\u5931\u8D25");return new TextDecoder("utf-8",{fatal:!0}).decode(n)}function K(){let t=l=>document.getElementById(l),e=t("upd-bar"),n=t("upd-text"),o=t("upd-action"),s=t("upd-link"),u=t("upd-close"),c=t("upd-spinner"),i=!1,d=l=>parent.postMessage({pluginMessage:l},"*");function f(l,r,g=!1){e.dataset.kind=l,n.textContent=r,c.hidden=!g,o.hidden=l!=="ready",s.hidden=l!=="reinstall",u.hidden=g,e.hidden=!1}function m(){e.hidden=!0}async function y(l){let r;try{r=await(await W(`${C}/update/${rt}`)).json()}catch{return}if(!r||typeof r.version!="string")return;let g=l.cached&&F(l.cached,l.running)>0?l.cached:l.running;if(F(r.version,g)<=0){g!==l.running&&f("ready",`\u65B0\u7248\u672C v${g} \u5DF2\u4E0B\u8F7D\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`);return}if(r.version!==l.fallback){if(r.manifest_sha256!==l.manifest||(r.min_loader||1)>l.loader){f("reinstall",`\u65B0\u7248\u672C v${r.version} \u9700\u8981\u91CD\u65B0\u4E0B\u8F7D\u5B89\u88C5`);return}f("info",`\u6B63\u5728\u4E0B\u8F7D\u65B0\u7248\u672C v${r.version}\u2026`,!0);try{let[h,w]=await Promise.all([j(r.app),j(r.ui)]);if(!w.includes(`v${r.version}`))throw new Error("\u754C\u9762\u6587\u4EF6\u4E0E\u7248\u672C\u53F7\u4E0D\u7B26");d({type:"upd:store",pkg:{version:r.version,app:h,ui:w}})}catch(h){console.warn("[\u70ED\u66F4\u65B0] \u4E0B\u8F7D\u65B0\u7248\u672C\u5931\u8D25",h),m()}}}window.addEventListener("message",l=>{let r=l.data?.pluginMessage;!r||typeof r.type!="string"||!r.type.startsWith("upd:")||(r.type==="upd:env"?(r.env.fallback&&f("warning",`\u65B0\u7248\u672C v${r.env.fallback} \u542F\u52A8\u5931\u8D25\uFF0C\u5DF2\u9000\u56DE v${r.env.running}`),i||(i=!0,y(r.env))):r.type==="upd:stored"?f("ready",`\u65B0\u7248\u672C v${r.version} \u5DF2\u5C31\u7EEA\uFF0C\u4E0B\u6B21\u6253\u5F00\u63D2\u4EF6\u81EA\u52A8\u4F7F\u7528`):r.type==="upd:store-failed"&&(console.warn("[\u70ED\u66F4\u65B0]",r.message),m()))}),o.addEventListener("click",()=>d({type:"upd:restart"})),s.href=st,u.addEventListener("click",m),d({type:"upd:hello"})}var at="http://www.w3.org/2000/svg";function ct(t,e,n){let o=document.createElement("canvas");o.width=t,o.height=e;let s=o.getContext("2d");if(!s)return"";let u=s.createImageData(t,e),c=Math.min(n,t/2,e/2);for(let i=0;i<e;i++)for(let d=0;d<t;d++){let f=d+.5-t/2,m=i+.5-e/2,y=Math.abs(f)-(t/2-c),l=Math.abs(m)-(e/2-c),r=Math.max(y,0),g=Math.max(l,0),h=Math.hypot(r,g),w=c-h-Math.min(Math.max(y,l),0),x=Math.pow(1-Math.min(Math.max(w/14,0),1),2),U=h>0?r/h:y>l?1:0,v=h>0?g/h:y>l?0:1,M=(i*t+d)*4;u.data[M]=128-Math.sign(f)*U*x*127,u.data[M+1]=128-Math.sign(m)*v*x*127,u.data[M+2]=128,u.data[M+3]=255}return s.putImageData(u,0,0),o.toDataURL()}function R(t,e){let n=document.createElementNS(at,t);for(let o of Object.keys(e))n.setAttribute(o,e[o]);return n}function X(){if(!/Chrome\//.test(navigator.userAgent)||typeof ResizeObserver!="function")return;let t=R("svg",{width:"0",height:"0","aria-hidden":"true",style:"position:absolute"});document.body.appendChild(t),document.querySelectorAll("[data-glass-lens]").forEach((e,n)=>{let o="",s=()=>{let u=Math.round(e.offsetWidth),c=Math.round(e.offsetHeight);if(!u||!c||o===`${u}x${c}`)return;o=`${u}x${c}`;let i=ct(u,c,parseFloat(getComputedStyle(e).borderTopLeftRadius)||0);if(!i)return;let d=`glass-lens-${n}-${o}`,f={x:"0",y:"0",width:String(u),height:String(c)},m=R("filter",{id:d,filterUnits:"userSpaceOnUse","color-interpolation-filters":"sRGB",...f});m.appendChild(R("feImage",{href:i,result:"map",preserveAspectRatio:"none",...f})),m.appendChild(R("feDisplacementMap",{in:"SourceGraphic",in2:"map",scale:String(36),xChannelSelector:"R",yChannelSelector:"G"})),t.querySelector(`[id^="glass-lens-${n}-"]`)?.remove(),t.appendChild(m),e.style.setProperty("--glass-filter",`blur(5px) url(#${d}) saturate(1.7)`)};new ResizeObserver(s).observe(e),s()})}function ut(t){let e=new DataView(t.buffer,t.byteOffset,t.byteLength),n=-1;for(let i=t.length-22;i>=Math.max(0,t.length-65557);i--)if(e.getUint32(i,!0)===101010256){n=i;break}if(n<0)throw new Error("\u4E0D\u662F\u6709\u6548\u7684 .xlsx \u6587\u4EF6\uFF08\u53EF\u80FD\u662F\u65E7\u7248 .xls\uFF0C\u8BF7\u5728 Excel \u91CC\u53E6\u5B58\u4E3A .xlsx\uFF09");let o=e.getUint16(n+10,!0),s=e.getUint32(n+16,!0),u=new TextDecoder,c=new Map;for(let i=0;i<o&&e.getUint32(s,!0)===33639248;i++){let d=e.getUint16(s+10,!0),f=e.getUint32(s+20,!0),m=e.getUint16(s+28,!0),y=e.getUint16(s+30,!0),l=e.getUint16(s+32,!0),r=e.getUint32(s+42,!0),g=u.decode(t.subarray(s+46,s+46+m));c.set(g,{name:g,method:d,compSize:f,offset:r}),s+=46+m+y+l}return c}async function lt(t){if(typeof DecompressionStream>"u")throw new Error("\u5F53\u524D Figma \u7248\u672C\u4E0D\u652F\u6301\u89E3\u538B .xlsx\uFF0C\u8BF7\u628A\u8868\u683C\u53E6\u5B58\u4E3A .csv \u518D\u5BFC\u5165");let e=new Blob([t]).stream().pipeThrough(new DecompressionStream("deflate-raw"));return new Uint8Array(await new Response(e).arrayBuffer())}var _=class{constructor(e){this.buf=e;this.entries=ut(e)}has(e){return this.entries.has(e)}async bytes(e){let n=this.entries.get(e);if(!n)return null;let o=new DataView(this.buf.buffer,this.buf.byteOffset,this.buf.byteLength),s=n.offset+30+o.getUint16(n.offset+26,!0)+o.getUint16(n.offset+28,!0),u=this.buf.subarray(s,s+n.compSize);if(n.method===0)return u;if(n.method===8)return lt(u);throw new Error(`\u4E0D\u652F\u6301\u7684\u538B\u7F29\u65B9\u5F0F\uFF08${n.method}\uFF09`)}async xml(e){let n=await this.bytes(e);return n?new DOMParser().parseFromString(new TextDecoder().decode(n),"application/xml"):null}},b=(t,e)=>t?Array.from(t.getElementsByTagNameNS("*",e)):[],E=(t,e)=>b(t,e)[0]||null,ft="http://schemas.openxmlformats.org/officeDocument/2006/relationships",D=(t,e)=>t.getAttributeNS(ft,e)||t.getAttribute("r:"+e)||"";function J(t){return t.slice(0,t.lastIndexOf("/")+1)}function dt(t,e){if(e.startsWith("/"))return e.slice(1);let n=(J(t)+e).split("/"),o=[];for(let s of n)s===".."?o.pop():s!=="."&&s!==""&&o.push(s);return o.join("/")}function mt(t){return J(t)+"_rels/"+t.slice(t.lastIndexOf("/")+1)+".rels"}async function L(t,e){let n=await t.xml(mt(e)),o=new Map;for(let s of b(n,"Relationship"))s.getAttribute("TargetMode")!=="External"&&o.set(s.getAttribute("Id")||"",{target:dt(e,s.getAttribute("Target")||""),type:s.getAttribute("Type")||""});return o}function z(t){return t?b(t,"t").filter(e=>!(e.parentElement&&e.parentElement.localName==="rPh")).map(e=>e.textContent||"").join(""):""}function gt(t){let e=/^([A-Z]+)/.exec(t||"");if(!e)return-1;let n=0;for(let o of e[1])n=n*26+(o.charCodeAt(0)-64);return n-1}function pt(t){if(!t||t.length<4)return!1;let e=t[0]===137&&t[1]===80&&t[2]===78&&t[3]===71,n=t[0]===255&&t[1]===216,o=t[0]===71&&t[1]===73&&t[2]===70;return e||n||o}async function ht(t){let e=new Map,n="xl/cellimages.xml";if(!t.has(n))return e;let o=await t.xml(n),s=await L(t,n);for(let u of b(o,"pic")){let c=E(u,"cNvPr")?.getAttribute("name")||"",i=E(u,"blip"),d=i&&s.get(D(i,"embed"));c&&d&&e.set(c,d.target)}return e}async function yt(t){let e=[];if(!t.has("xl/richData/rdrichvalue.xml"))return e;let n="xl/richData/richValueRel.xml",o=await t.xml(n),s=await L(t,n),u=b(o,"rel").map(r=>s.get(D(r,"id"))?.target||""),c=await t.xml("xl/richData/rdrichvaluestructure.xml"),i=b(c,"s").map(r=>b(r,"k").findIndex(g=>g.getAttribute("n")==="_rvRel:LocalImageIdentifier")),d=b(await t.xml("xl/richData/rdrichvalue.xml"),"rv").map(r=>{let g=i[Number(r.getAttribute("s")||0)],h=b(r,"v"),w=Number(h[g>=0?g:0]?.textContent);return Number.isFinite(w)&&u[w]||""}),f=await t.xml("xl/metadata.xml");if(!f)return d;let m=b(f,"futureMetadata").find(r=>r.getAttribute("name")==="XLRICHVALUE"),y=m?b(m,"bk").map(r=>Number(E(r,"rvb")?.getAttribute("i"))):[];return b(E(f,"valueMetadata"),"bk").forEach(r=>{let g=Number(E(r,"rc")?.getAttribute("v")),h=y[g];e.push(Number.isFinite(h)&&d[h]||"")}),e}async function wt(t,e,n,o,s){let u=await t.xml(e),c=[],i=new Map;for(let f of b(u,"row")){let m=Number(f.getAttribute("r"))-1;m>=0||(m=c.length);let y=[],l=0;for(let r of b(f,"c")){let g=r.getAttribute("r")||"",h=g?gt(g):l;l=h+1;let w=r.getAttribute("t")||"n",x=E(r,"v")?.textContent??"",U=E(r,"f")?.textContent??"",v="";w==="s"?v=n[Number(x)]??"":w==="inlineStr"?v=z(E(r,"is")):w==="b"?v=x==="1"?"TRUE":"FALSE":w==="e"?v="":v=x;let M=/DISPIMG\(\s*"([^"]+)"/i.exec(U)||/DISPIMG\(\s*"([^"]+)"/i.exec(v);if(M){v="";let S=o.get(M[1]);S&&!i.has(m)&&i.set(m,S)}let T=Number(r.getAttribute("vm"));T>0&&s[T-1]&&(w==="e"&&(v=""),i.has(m)||i.set(m,s[T-1])),y[h]=v}for(let r=0;r<y.length;r++)y[r]===void 0&&(y[r]="");c[m]=y}for(let f=0;f<c.length;f++)c[f]||(c[f]=[]);let d=await L(t,e);for(let f of d.values()){if(!/\/drawing$/.test(f.type))continue;let m=await t.xml(f.target),y=await L(t,f.target),l=[];for(let r of["twoCellAnchor","oneCellAnchor"])for(let g of b(m,r)){let h=E(g,"from"),w=E(g,"blip"),x=w&&y.get(D(w,"embed"))?.target;!h||!x||l.push({row:Number(E(h,"row")?.textContent),col:Number(E(h,"col")?.textContent),target:x})}l.sort((r,g)=>r.row-g.row||r.col-g.col);for(let r of l)r.row>=0&&!i.has(r.row)&&i.set(r.row,r.target)}return{rows:c,imagePaths:i}}async function bt(t){let e=new _(t),n="xl/workbook.xml";if(!e.has(n))throw new Error("\u4E0D\u662F\u6709\u6548\u7684 .xlsx \u6587\u4EF6");let o=b(await e.xml("xl/sharedStrings.xml"),"si").map(m=>z(m)),s=await ht(e),u=await yt(e),c=await e.xml(n),i=await L(e,n),d=new Map,f=[];for(let m of b(c,"sheet")){let y=i.get(D(m,"id"));if(!y||!e.has(y.target))continue;let{rows:l,imagePaths:r}=await wt(e,y.target,o,s,u),g={};for(let[h,w]of r){d.has(w)||d.set(w,await e.bytes(w));let x=d.get(w)||null;pt(x)&&(g[h]=x)}f.push({name:m.getAttribute("name")||"",rows:l,images:g})}return f}function xt(t){let e=new TextDecoder("utf-8").decode(t).replace(/^﻿/,"");if(!e.includes("\uFFFD"))return e;try{return new TextDecoder("gbk").decode(t)}catch{return e}}function vt(t){let e=(t.split(`
 `)[0].match(/\t/g)||[]).length>(t.split(`
-`)[0].match(/,/g)||[]).length?"	":",",r=[],o=[],s="",l=!1;for(let c=0;c<t.length;c++){let a=t[c];l?a==='"'?t[c+1]==='"'?(s+='"',c++):l=!1:s+=a:a==='"'?l=!0:a===e?(o.push(s),s=""):a===`
-`||a==="\r"?(a==="\r"&&t[c+1]===`
-`&&c++,o.push(s),r.push(o),o=[],s=""):s+=a}return(s!==""||o.length)&&(o.push(s),r.push(o)),r}async function J(t){let e=new Uint8Array(await t.arrayBuffer()),r=t.name.toLowerCase();if(/\.(csv|tsv|txt)$/.test(r))return[{name:t.name.replace(/\.[^.]+$/,""),rows:wt(ht(e)),images:{}}];if(/\.xls$/.test(r)||e[0]===208&&e[1]===207)throw new Error("\u6682\u4E0D\u652F\u6301\u65E7\u7248 .xls\uFF1A\u8BF7\u5728 Excel / WPS \u91CC\u53E6\u5B58\u4E3A .xlsx \u518D\u5BFC\u5165");return pt(e)}window.rakoReadSpreadsheet=J;j();G();})();
+`)[0].match(/,/g)||[]).length?"	":",",n=[],o=[],s="",u=!1;for(let c=0;c<t.length;c++){let i=t[c];u?i==='"'?t[c+1]==='"'?(s+='"',c++):u=!1:s+=i:i==='"'?u=!0:i===e?(o.push(s),s=""):i===`
+`||i==="\r"?(i==="\r"&&t[c+1]===`
+`&&c++,o.push(s),n.push(o),o=[],s=""):s+=i}return(s!==""||o.length)&&(o.push(s),n.push(o)),n}async function Q(t){let e=new Uint8Array(await t.arrayBuffer()),n=t.name.toLowerCase();if(/\.(csv|tsv|txt)$/.test(n))return[{name:t.name.replace(/\.[^.]+$/,""),rows:vt(xt(e)),images:{}}];if(/\.xls$/.test(n)||e[0]===208&&e[1]===207)throw new Error("\u6682\u4E0D\u652F\u6301\u65E7\u7248 .xls\uFF1A\u8BF7\u5728 Excel / WPS \u91CC\u53E6\u5B58\u4E3A .xlsx \u518D\u5BFC\u5165");return bt(e)}window.rakoReadSpreadsheet=Q;q();K();X();})();
 </script>
 </body>
 </html>

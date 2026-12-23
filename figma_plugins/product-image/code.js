@@ -219,7 +219,7 @@ function __rakoBuiltinApp(__html__) {
   function _classCallCheck(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
   }
-  var PLUGIN_VERSION = "v1.4.2";
+  var PLUGIN_VERSION = "v1.5.0";
   figma.showUI(__html__, {
     width: 420,
     height: 680,
@@ -1528,7 +1528,7 @@ function __rakoBuiltinApp(__html__) {
       safe(storage.getAsync(PKG_KEY), void 0),
       safe(storage.getAsync(BOOT_KEY), void 0)
     ]);
-    let pkg = isPackage(stored) && compareVersions(stored.version, "1.4.2") > 0 ? stored : null;
+    let pkg = isPackage(stored) && compareVersions(stored.version, "1.5.0") > 0 ? stored : null;
     let fallback;
     if (pkg && bootRec && bootRec.version === pkg.version && bootRec.ok === false) {
       fallback = pkg.version;
@@ -1540,8 +1540,8 @@ function __rakoBuiltinApp(__html__) {
     }
     const env = {
       loader: LOADER_VERSION,
-      builtin: "1.4.2",
-      running: "1.4.2",
+      builtin: "1.5.0",
+      running: "1.5.0",
       source: "builtin",
       cached: pkg ? pkg.version : null,
       manifest: "0eaaadd841adbff170c58407cd9b0edb0806abe59f52252dd5430cd03119562b",
