@@ -62,9 +62,6 @@ class PageTests(unittest.TestCase):
         # 首页每个章节都有标题，并带粒子脚本
         self.assertEqual([h.value for h in app.header], ["浣客 :rainbow[AI]", "Claude / ChatGPT 检测", "浣客生图", "图片压缩", "智能扩图",
                                                        "Figma 插件", "作品集", "表格转化", "品牌字体", "数据统计"])
-        # 第二屏「Rako 工作台」的按钮进独立的工作台站点
-        links = {e.proto.label: e.proto.page for e in app.get("page_link")}
-        self.assertEqual(links["开始使用"], "https://work.rako.im")
 
 
 class PcAccessTests(unittest.TestCase):
@@ -99,6 +96,41 @@ class PcAccessTests(unittest.TestCase):
 
     def test_guest_only_gets_login(self):
         self.assertEqual(self._pc_pages(None), [("电脑开关", False, "hidden")])
+
+
+class WorkEntryTests(unittest.TestCase):
+    """工作台入口（导航「Rako 工作台」和首页第二屏「开始使用」）只有 longhui 登录后才看得到"""
+
+    def _entries(self, username):
+        """返回 (导航里指向工作台的项, 首页上指向工作台的按钮)"""
+        user = {"username": username} if username else None
+        script = (
+            "from unittest import mock\n"
+            "import streamlit as st\n"
+            "from modules import auth\n"
+            "from modules.baozun_dam import app as dam\n"
+            "real = st.navigation\n"
+            "def nav(pages, **kw):\n"
+            "    st.session_state['work'] = [(g, p.title) for g, ps in pages.items()\n"
+            "                                for p in ps if p.is_external and 'work.rako.im' in p.external_url]\n"
+            "    return real(pages, **kw)\n"
+            f"with mock.patch.object(auth, 'current_user', return_value={user!r}), \\\n"
+            "     mock.patch.object(dam, 'get_dam_api', return_value=None), mock.patch.object(st, 'navigation', nav):\n"
+            f"    exec(compile(open({APP!r}, encoding='utf-8').read(), {APP!r}, 'exec'),"
+            f" {{'__file__': {APP!r}, '__name__': '__main__'}})\n"
+        )
+        app = AppTest.from_string(script).run(timeout=30)
+        self.assertEqual(len(app.exception), 0, app.exception)
+        self.assertEqual(app.title[0].value, "Rako 工作台")  # 第二屏标题对所有人保留
+        buttons = [e.proto.label for e in app.get("page_link") if "work.rako.im" in e.proto.page]
+        return app.session_state["work"], buttons
+
+    def test_owner_sees_it(self):
+        self.assertEqual(self._entries("longhui"), ([("", "Rako 工作台")], ["开始使用"]))
+
+    def test_others_do_not(self):
+        for name in ("MR WANG", "longhui2", "Longhui", None):
+            self.assertEqual(self._entries(name), ([], []), name)
 
 
 class CvEntryTests(unittest.TestCase):
