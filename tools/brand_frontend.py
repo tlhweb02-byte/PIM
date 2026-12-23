@@ -5,6 +5,7 @@ pim.service 每次启动前运行（ExecStartPre），所以升级 / 重装 Stre
 页面源码里的 Apache 2.0 版权声明按许可证要求保留，不要删。
 结构变化导致某处替换不上时只打印提示、跳过该处，不影响网站启动。
 """
+import base64
 import html
 import sys
 from pathlib import Path
@@ -49,14 +50,20 @@ def brand(page: str, js: str, title: str = HOME_TITLE, splash: str = ""):
   return page, missed
 
 
+def scripts(assets: Path):
+  """全站脚本拼成一段；加载动画里的 Logo 图片直接带上，加载时不用再等一次下载"""
+  js = "\n".join((assets / name).read_text(encoding="utf-8") for name in SCRIPTS)
+  logo = base64.b64encode((assets / "logo-wide.svg").read_bytes()).decode()
+  return js.replace("__LOGO_WIDE__", f"data:image/svg+xml;base64,{logo}")
+
+
 def apply(static: Path, assets: Path):
   """static: Streamlit 的 static 目录。可重复运行，每次都从原始文件重新生成。"""
   index, backup = static / "index.html", static / "index.html.orig-streamlit"
   current = index.read_text(encoding="utf-8")
   if MARK not in current:  # 首次运行，或 Streamlit 升级后换成了新文件
     backup.write_text(current, encoding="utf-8")
-  js = "\n".join((assets / name).read_text(encoding="utf-8") for name in SCRIPTS)
-  page, missed = brand(backup.read_text(encoding="utf-8"), js, splash=(assets / "splash.html").read_text(encoding="utf-8"))
+  page, missed = brand(backup.read_text(encoding="utf-8"), scripts(assets), splash=(assets / "splash.html").read_text(encoding="utf-8"))
   if page != current:
     index.write_text(page, encoding="utf-8")
   icon, icon_backup = static / "favicon.png", static / "favicon.png.orig-streamlit"

@@ -1,10 +1,13 @@
-// 首页 Logo 开场：小浣熊敲键盘把「rako.im」一个字母一个字母敲出来，再缩回原位变成黑白 Logo（用户要求，2026-12-23）。
-// 由 tools/brand_frontend.py 写进 <head>。每次打开首页播一次（约 3.6 秒）；其他页面、站内切换、系统设了减少动态效果时不播。
-// 真正的 Logo 一直在原处、照常能点，播放时只是透明；动画层盖在上面不接收点击，出任何意外都会撤掉并显示原 Logo。
+// 首页加载动画（用户要求，2026-12-23）：打开首页时，小浣熊在屏幕中间敲键盘，把「rako.im」循环敲出来；
+// 内容准备好后缩到左上角、变成黑白 Logo，页面同时淡入。由 tools/brand_frontend.py 写进 <head>，assets/splash.html 调用 start / leave。
+// 只在整页打开首页时播；其他页面、站内切换、系统设了减少动态效果时不播。
+// 真正的 Logo 一直在原处，播放时只是透明；动画层不接收点击，出任何意外都会撤掉并显示原 Logo。
 (() => {
   if (window.__rakoIntro) return;
-  window.__rakoIntro = true;
   const root = document.documentElement, HOME = /^\/(home\/?)?$/;
+  const WORD = "__LOGO_WIDE__"; // 写进入口页时换成 logo-wide.svg 的 data URI：加载时页面里还没有 Logo 图片
+  const off = { start() {}, leave: (show) => show() };
+  window.__rakoIntro = off;
   if (!HOME.test(location.pathname) || !Element.prototype.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const css = document.createElement("style");
   css.textContent = `html[data-logo-intro] [data-testid="stHeaderLogo"] { opacity: 0; }
@@ -15,40 +18,38 @@
     .rako-intro .tile { transform-box: fill-box; transform-origin: 50% 50%; }`;
   document.head.append(css);
   root.setAttribute("data-logo-intro", "");
-  let box = null, logo = null, done = false;
+  const POP = 520, WAIT = 620, KEY = 170, HOLD = 1200, BACK = 60, REST = 260, SHIFT = 46; // 出场、开始敲、每个字、敲完停留、每个字退格、重来前停顿（毫秒）；敲字时字往右让的距离
+  let box = null, done = false, born = 0, loops = [], n = 0, edge, at = null;
+  const $ = (s) => box.querySelector(s), $$ = (s) => [...box.querySelectorAll(s)];
+  const run = (el, frames, delay, duration, easing = "ease", more) => el.animate(frames, { delay, duration, easing, fill: "both", ...more });
+  const clip = (i) => `inset(-20% ${(100 - ((i === n ? 960 : edge(i)) - 32) / 9.28).toFixed(2)}% -20% ${(((340 - 32) / 928) * 100).toFixed(2)}%)`;
+  const caretAt = (i) => `translateX(${(edge(i) + SHIFT + 8).toFixed(1)}px)`;
+  const SEATED = "translate(42px,-29.7px) scale(.3026)"; // 头缩进蓝底里
+  const slid = `translateX(${(SHIFT / 9.28).toFixed(3)}%)`;
+
   function finish() {
     if (done) return;
     done = true;
     root.removeAttribute("data-logo-intro");
     removeEventListener("rako-theme", finish);
+    removeEventListener("resize", center);
     // 等原 Logo 画出来再撤动画层，交接时不闪
     requestAnimationFrame(() => requestAnimationFrame(() => { if (box) box.remove(); css.remove(); }));
   }
-  addEventListener("rako-theme", finish); // 播放中切换深浅：直接换成原 Logo
-  // Streamlit 连上服务器后 Logo 才出现，样式加载完还会挪一次位置：等它停稳再开始
-  const born = performance.now();
-  const room = (at) => Math.min(innerWidth, ...[...document.querySelectorAll('header :is([data-testid="stTopNavLink"], [data-testid="stTopNavSection"], [data-testid="stExpandSidebarButton"])')]
-    .map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.left > at.left).map((r) => r.left)) - at.left - 16; // Logo 右边到导航的空位
-  let last = "", still = 0;
-  (function wait() {
-    if (done) return;
-    if (!HOME.test(location.pathname) || performance.now() - born > 40000) return finish();
-    logo = document.querySelector('[data-testid="stHeaderLogo"]');
-    const r = logo && logo.complete && logo.getBoundingClientRect(), late = performance.now() - born > 20000;
-    // --edge 来自 layout.css：没有它说明布局还没生效，导航还挤在 Logo 旁边
-    const ready = r && r.width && (late || getComputedStyle(root).getPropertyValue("--edge")), key = ready ? [r.left, r.top, r.width, room(r)].join() : "";
-    still = key && key === last && !document.hidden ? still + 1 : 0;
-    last = key;
-    if (still < 15 || root.dataset.splash === "on") return requestAnimationFrame(wait); // 首页还藏着时（splash.html）只量位置，不单独先播
-    try { play(); } catch (e) { finish(); }
-  })();
 
-  function play() {
-    // 坐标沿用 logo-wide.svg 的 viewBox（32 54 928 212），这样收尾时与原 Logo 逐像素重合
-    const dark = root.dataset.theme === "dark", ink = dark ? "#fff" : "#000";
+  // 坐标沿用 logo-wide.svg 的 viewBox（32 54 928 212），这样收尾时与原 Logo 重合。整幅画面（蓝底 + 字）约 974×330，摆在窗口正中
+  function center() {
+    if (done || !box) return;
+    if (at) return finish(); // 正在缩回去时窗口变了：直接换成原 Logo
+    const u = Math.min(400, innerWidth * 0.72) / 974;
+    Object.assign(box.style, { left: innerWidth / 2 - 487 * u + "px", top: innerHeight / 2 - 106 * u + "px", width: 928 * u + "px", height: 212 * u + "px" });
+  }
+
+  function start() {
     box = document.createElement("div");
     box.className = "rako-intro";
-    box.setAttribute("aria-hidden", "true");
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-label", "正在加载");
     box.innerHTML = `<svg viewBox="32 54 928 212" fill="none">
       <defs><linearGradient id="rakoTile" x1="72" y1="-5" x2="322" y2="325" gradientUnits="userSpaceOnUse"><stop stop-color="#3cd3fe"/><stop offset="1" stop-color="#0088ff"/></linearGradient></defs>
       <text x="348" y="216" visibility="hidden" font-family="'Inter', 'Plus Jakarta Sans', 'SF Pro Display', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="168" letter-spacing="-4"><tspan font-weight="800">rako</tspan><tspan font-weight="500">.im</tspan></text>
@@ -66,59 +67,106 @@
       </g>
       <rect class="caret" x="0" y="84" width="11" height="146" rx="5.5" fill="#0a84ff"/>
     </svg><img alt="">`;
-    const $ = (s) => box.querySelector(s), $$ = (s) => [...box.querySelectorAll(s)], word = $("img"), svg = $("svg");
-    word.src = logo.src; // 字用原 Logo 图片裁切显示，字体与原来完全一样
+    $("img").src = WORD;
     document.body.append(box);
-
-    // 播放时整体放大，右边放不下（导航挨得近）就少放大一些
-    const at = logo.getBoundingClientRect(), u = at.width / 928;
-    const S = Math.max(1, Math.min(1.7, room(at) / (1010 * u)));
-    const down = Math.max((at.height - at.height * S) / 2, 8 - at.top + 59 * u * S); // 顶边离窗口至少 8px
-    const place = () => {
-      if (done) return;
-      const r = logo.isConnected ? logo.getBoundingClientRect() : null;
-      if (!r || !r.width || !HOME.test(location.pathname)) return finish();
-      Object.assign(box.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
-      requestAnimationFrame(place);
-    };
-    place();
-
-    const text = $("text"), n = text.getNumberOfChars(), SHIFT = 46;
-    const edge = (i) => (i ? text.getEndPositionOfChar(i - 1).x : 340); // 敲出 i 个字后的右边界
-    const TYPE = 750, KEY = 170, OUT = TYPE + n * KEY + 380, MOVE = 850, END = OUT + MOVE;
-    const SPRING = "cubic-bezier(.34,1.56,.64,1)", GLIDE = "cubic-bezier(.65,0,.15,1)";
-    const run = (el, frames, delay, duration, easing = "ease", more) => el.animate(frames, { delay, duration, easing, fill: "both", ...more });
-
-    // 出场
+    center();
+    addEventListener("resize", center);
+    const text = $("text");
+    n = text.getNumberOfChars();
+    const ends = [...Array(n)].map((_, i) => text.getEndPositionOfChar(i).x);
+    edge = (i) => (i ? ends[i - 1] : 340); // 敲出 i 个字后的右边界
+    born = performance.now();
     $(".pop").style.transformOrigin = "197px 160px";
-    run($(".pop"), [{ transform: "scale(.4)", opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: "none", opacity: 1 }], 0, 520, SPRING);
-    // 敲字：每个字一下，左右爪轮流
-    const jump = (i) => [{ transform: "none" }, { transform: "translateY(-24px)", offset: 0.45 }, { transform: "translateY(3px)", offset: 0.8 }, { transform: "none" }];
-    const clip = (i) => `inset(-20% ${(100 - ((i === n ? 960 : edge(i)) - 32) / 9.28).toFixed(2)}% -20% ${(((340 - 32) / 928) * 100).toFixed(2)}%)`;
-    const total = n * KEY, step = [], caret = [];
-    for (let i = 0; i <= n; i++) {
-      step.push({ clipPath: clip(i), offset: i / n, easing: "steps(1, end)" });
-      caret.push({ transform: `translateX(${(edge(i) + SHIFT + 8).toFixed(1)}px)`, offset: i / n, easing: "steps(1, end)" });
-      if (i < n) $$(".paw")[i % 2].animate(jump(), { delay: TYPE + i * KEY - 20, duration: KEY + 60, easing: "ease-out" });
-    }
-    run(word, step, TYPE + KEY * 0.4, total, "linear");
-    run($(".caret"), caret, TYPE + KEY * 0.4, total, "linear", { composite: "add" });
-    run($(".caret"), [{ opacity: 0 }, { opacity: 1 }], 420, 120);
-    $(".caret").animate([{ opacity: 1 }, { opacity: 0 }], { delay: OUT - 60, duration: 160, fill: "forwards" });
-    // 点头、眨眼
     $(".nod").style.transformOrigin = "512px 560px";
-    $(".nod").animate([{ transform: "rotate(-3deg)" }, { transform: "translateY(-22px) rotate(3deg)" }], { duration: 340, iterations: Math.ceil((OUT - 100) / 680) * 2, direction: "alternate", easing: "ease-in-out" });
-    for (const lid of $$(".lid")) {
-      run(lid, [{ transform: "scaleY(0)", visibility: "hidden" }, { transform: "scaleY(0)", visibility: "visible", offset: 0.01 }, { transform: "scaleY(1.05)", offset: 0.5 }, { transform: "scaleY(0)", visibility: "visible", offset: 0.99 }, { transform: "scaleY(0)", visibility: "hidden" }], OUT - 330, 240, "ease-in-out");
+    run($(".pop"), [{ transform: "scale(.4)", opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: "none", opacity: 1 }], 0, POP, "cubic-bezier(.34,1.56,.64,1)");
+    run($(".caret"), [{ opacity: 0 }, { opacity: 1 }], 420, 120);
+    $("img").style.transform = slid;
+    $(".head").style.transform = SEATED;
+    $(".ink").style.color = "#000"; // 深色下脸上的黑斑也是黑的，缩回时才变白
+
+    // 一轮：逐字敲出来 → 停留、眨眼 → 退格 → 重来
+    const total = n * KEY + HOLD + n * BACK + REST, word = [], caret = [], paws = [[{ transform: "none", offset: 0 }], [{ transform: "none", offset: 0 }]];
+    const step = (i, t) => {
+      word.push({ clipPath: clip(i), offset: t / total, easing: "steps(1, end)" });
+      caret.push({ transform: caretAt(i), offset: t / total, easing: "steps(1, end)" });
+    };
+    step(0, 0);
+    for (let i = 1; i <= n; i++) {
+      step(i, i * KEY - KEY * 0.6);
+      const hit = (i - 1) * KEY, paw = paws[i % 2];
+      paw.push({ transform: "none", offset: hit / total }, { transform: "translateY(-24px)", offset: (hit + 50) / total }, { transform: "translateY(3px)", offset: (hit + 110) / total }, { transform: "none", offset: (hit + 150) / total });
     }
-    // 收尾：键盘和蓝底退场，脸的白底淡掉，整体缩回 Logo 原来的位置
-    run($(".kit"), [{ transform: "none", opacity: 1 }, { transform: "translateY(70px)", opacity: 0 }], OUT, 320, "cubic-bezier(.5,0,.9,.4)");
-    run($(".tile"), [{ transform: "none", opacity: 1 }, { transform: "scale(.72)", opacity: 0 }], OUT + 80, 480, "ease-in-out");
-    run($(".face"), [{ opacity: 1 }, { opacity: 0 }], OUT + 200, 420, "ease-in-out");
-    run($(".ink"), [{ color: "#000" }, { color: ink }], OUT + 200, 420, "ease-in-out");
-    run($(".head"), [{ transform: "translate(42px,-29.7px) scale(.3026)" }, { transform: "translate(-18.9px,-23.1px) scale(.358)" }], OUT, MOVE, GLIDE);
-    run(word, [{ transform: `translateX(${(SHIFT / 9.28).toFixed(3)}%)` }, { transform: "none" }], OUT, MOVE, GLIDE);
-    run(box, [{ transform: `translateY(${down.toFixed(2)}px) scale(${S.toFixed(4)})` }, { transform: "none" }], OUT, MOVE, GLIDE).finished.then(finish, finish);
-    setTimeout(finish, END + 3000); // 保底：动画被浏览器挂起也不会一直盖着
+    for (let i = n - 1; i >= 0; i--) step(i, n * KEY + HOLD + (n - i) * BACK);
+    step(0, total);
+    const loop = (el, frames, more) => loops.push(run(el, frames, WAIT, total, "linear", { iterations: Infinity, ...more }));
+    loop($("img"), word);
+    loop($(".caret"), caret, { composite: "add" });
+    $$(".paw").forEach((el, i) => loop(el, [...paws[i], { transform: "none", offset: 1 }]));
+    const blink = (n * KEY + HOLD * 0.45) / total, shut = 120 / total;
+    for (const lid of $$(".lid")) {
+      loop(lid, [{ transform: "scaleY(0)", visibility: "hidden", offset: 0 }, { transform: "scaleY(0)", visibility: "visible", offset: blink }, { transform: "scaleY(1.05)", offset: blink + shut }, { transform: "scaleY(0)", visibility: "visible", offset: blink + shut * 2 }, { transform: "scaleY(0)", visibility: "hidden", offset: blink + shut * 2 + 0.001 }, { transform: "scaleY(0)", visibility: "hidden", offset: 1 }]);
+    }
+    loops.push($(".nod").animate([{ transform: "rotate(-3deg)" }, { transform: "translateY(-22px) rotate(3deg)" }], { duration: 340, iterations: Infinity, direction: "alternate", easing: "ease-in-out" }));
   }
+
+  // 现在敲到第几个字
+  function typed() {
+    const t = performance.now() - born - WAIT, total = n * KEY + HOLD + n * BACK + REST;
+    if (t < 0) return 0;
+    const x = t % total;
+    if (x < n * KEY + HOLD) return Math.min(n, Math.floor((x + KEY * 0.6) / KEY));
+    return Math.max(0, n - Math.floor((x - n * KEY - HOLD) / BACK));
+  }
+
+  // 页面准备好了：把剩下的字快速敲完，再缩到左上角。show()：放出页面内容
+  function leave(show) {
+    if (done || !box) { show(); return finish(); }
+    addEventListener("rako-theme", finish); // 播放中切换深浅：直接换成原 Logo
+    const from = typed(), QUICK = 45, left = (n - from) * QUICK, nod = getComputedStyle($(".nod")).transform;
+    loops.forEach((a) => a.cancel());
+    const word = [], caret = [];
+    for (let i = from; i <= n; i++) {
+      const offset = left ? (i - from) / (n - from) : 0;
+      word.push({ clipPath: clip(i), offset, easing: "steps(1, end)" });
+      caret.push({ transform: caretAt(i), offset, easing: "steps(1, end)" });
+    }
+    if (!left) { word.push({ ...word[0], offset: 1 }); caret.push({ ...caret[0], offset: 1 }); }
+    run($("img"), word, 0, left || 1, "linear");
+    run($(".caret"), caret, 0, left || 1, "linear", { composite: "add" });
+    $(".nod").animate([{ transform: nod }, { transform: "none" }], { duration: 220, easing: "ease-out" });
+
+    // 等 Logo 停稳（样式加载完它还会挪一次位置）；--edge 来自 layout.css，没有它说明布局还没生效。最多等 1 秒
+    const asked = performance.now();
+    let last = "", still = 0;
+    (function wait() {
+      if (done) return show();
+      const logo = document.querySelector('[data-testid="stHeaderLogo"]'), r = logo && logo.complete && logo.getBoundingClientRect(), spent = performance.now() - asked;
+      const key = r && r.width && getComputedStyle(root).getPropertyValue("--edge") ? [r.left, r.top, r.width].join() : "";
+      still = key && key === last ? still + 1 : 0;
+      last = key;
+      if (spent < 1000 && (still < 6 || spent < left + 80)) return requestAnimationFrame(wait);
+      show();
+      if (!key || !HOME.test(location.pathname)) return finish(); // 没有 Logo 可去（出错页等）
+      try { dock(r); } catch (e) { finish(); }
+    })();
+  }
+
+  function dock(r) {
+    at = r;
+    const b = box.getBoundingClientRect(), ink = root.dataset.theme === "dark" ? "#fff" : "#000", MOVE = 850, GLIDE = "cubic-bezier(.65,0,.15,1)";
+    box.setAttribute("aria-hidden", "true");
+    run($(".caret"), [{ opacity: 1 }, { opacity: 0 }], 0, 120);
+    // 键盘和蓝底退场，脸的白底淡掉，整体缩到 Logo 的位置
+    run($(".kit"), [{ transform: "none", opacity: 1 }, { transform: "translateY(70px)", opacity: 0 }], 0, 320, "cubic-bezier(.5,0,.9,.4)");
+    run($(".tile"), [{ transform: "none", opacity: 1 }, { transform: "scale(.72)", opacity: 0 }], 80, 480, "ease-in-out");
+    run($(".face"), [{ opacity: 1 }, { opacity: 0 }], 200, 420, "ease-in-out");
+    run($(".ink"), [{ color: "#000" }, { color: ink }], 200, 420, "ease-in-out");
+    run($(".head"), [{ transform: SEATED }, { transform: "translate(-18.9px,-23.1px) scale(.358)" }], 0, MOVE, GLIDE);
+    run($("img"), [{ transform: slid }, { transform: "none" }], 0, MOVE, GLIDE);
+    run(box, [{ transform: "none" }, { transform: `translate(${(r.left - b.left).toFixed(2)}px, ${(r.top - b.top).toFixed(2)}px) scale(${(r.width / b.width).toFixed(5)})` }], 0, MOVE, GLIDE).finished.then(finish, finish);
+    setTimeout(finish, MOVE + 2000); // 保底：动画被浏览器挂起也不会一直盖着
+  }
+
+  const safe = (fn) => (show) => { try { fn(show); } catch (e) { if (show) show(); finish(); } };
+  window.__rakoIntro = { start: safe(start), leave: safe(leave) };
 })();

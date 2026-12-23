@@ -323,11 +323,11 @@
   - 测试：`test_zg4`（离线）。
 - 模型指纹检测是第三方网站（`mod_ai.FINGERPRINT_URL`，用户要求），只在导航「更多」→「AI 服务」的二级菜单和 `/ai` 顶部放跳转，新标签页打开，不嵌入、不搬内容。
 - 导航在页顶透明，滚动后过渡成毛玻璃（用户要求，参考 91ais.com）：`assets/nav.js` 由 `tools/brand_frontend.py` 写进入口页，滚动时给 `<html>` 加 `data-scrolled`；样式在 `motion.css` 的 `stHeader::before`；「更多」下拉菜单（`stTopNavPopoverBody`）同样是毛玻璃。改 `nav.js` 后要重启才会写进入口页。
-- **首页 Logo 开场动画**（用户要求，2026-12-23）：`assets/logo-intro.js`，由 `tools/brand_frontend.py` 写进入口页。小浣熊（蓝底、敲键盘）把「rako.im」逐字敲出来，再缩回原位变成黑白 Logo，约 3.2 秒。只在整页打开首页时播一次；其他页面、站内切换、系统设了减少动态效果时不播。
+- **首页加载动画**（用户要求，2026-12-23）：`assets/logo-intro.js`，由 `tools/brand_frontend.py` 写进入口页，`assets/splash.html` 调用它的 `start()` / `leave(show)`。打开首页时小浣熊（蓝底、敲键盘）在屏幕正中循环敲「rako.im」；内容准备好后把剩下的字快速敲完，缩到左上角变成黑白 Logo，页面同时淡入。只在整页打开首页时播；其他页面、站内切换、系统设了减少动态效果时不播。Logo 图片以 data URI 直接写进脚本（`__LOGO_WIDE__` 占位），加载时不用再等下载。
   - 真正的 Logo 播放时只是透明（`html[data-logo-intro]`），动画层 `.rako-intro` 盖在上面、不接收点击；切换深浅、换页、出错或超时都会立即撤掉。坐标沿用 `logo-wide.svg` 的 viewBox，字是用原 Logo 图片裁切的，所以**换 Logo 时要同步改脚本里的浣熊路径**。
-  - 要等 `layout.css` 的 `--edge` 生效再开始播，否则导航还挤在 Logo 旁边、放不大；放大倍数按 Logo 右边的空位算（最多 1.7 倍），手机上不放大。
+  - 缩回前要等 Logo 停稳（`layout.css` 的 `--edge` 生效、位置连续几帧不变，最多等 1 秒），否则会缩到错的位置。加载时头的位置（`SEATED`）和黑斑颜色要先设好，不能只写在缩回动画里；改完要看加载中的截图，不能只看收尾。
   - 改完运行 `sudo -u tlhweb .venv/bin/python tools/brand_frontend.py` 就会写进入口页，不用重启。
-- **首页准备好再一起出现**（用户要求，2026-12-23）：`assets/splash.html` 由 `tools/brand_frontend.py` 写进入口页。打开首页时给 `<html>` 加 `data-splash="on"`，整个 `#root` 和深浅开关先 `visibility: hidden`，第一屏的按钮和 `home.css` 都到了再放开（最多等 30 秒）；`logo-intro.js` 也等它放开才播。
+- **首页准备好再一起出现**（用户要求，2026-12-23）：`assets/splash.html` 由 `tools/brand_frontend.py` 写进入口页。打开首页时给 `<html>` 加 `data-splash="on"`，整个 `#root` 和深浅开关先 `visibility: hidden`，屏幕上只有加载动画；第一屏的按钮和 `home.css` 都到了再放开（最多等 30 秒）。
   - **不要提前显示任何内容**：做过先显示第一屏文案的静态首屏，用户明确不要；Streamlit 的灰色骨架占位块、样式没到位的正文同样不能露出来。不要改成 `display: none`（开场动画和导航要量尺寸）。
 - **搜索和分享信息**（用户同意，2026-12-23）：描述、分享卡片、首页标题 `HOME_TITLE` 在 `tools/brand_frontend.py`，其他页面标题仍是「Rako 工作台」。所有网址共用一个入口页，**不要写 canonical / og:url**，否则其他页面不被收录。`robots.txt`、`sitemap.xml`、`og.png`（1200×630，首页截图）在 `seo/`，由 nginx 直接提供；网站地图只列公开页面，要登录或口令的（含 `/cv`）不写，增减公开页面时同步改。
 - **液态玻璃**（用户要求，2026-12-23，参考 `github.com/zminbo1/liquid-glass-ui`）：导航（滚动后变成浮起的胶囊，页顶仍透明）、下拉菜单、弹窗、首页按钮。`assets/glass.js` 按元素尺寸算出折射位移贴图，做成 SVG 滤镜写到 `--lg-lens`；颜色、亮边、退路在 `assets/glass.css`。

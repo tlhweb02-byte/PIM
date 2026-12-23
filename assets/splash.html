@@ -1,19 +1,26 @@
 <style>
-  /* 打开首页时先什么都不显示，等第一屏准备好再一起出现（用户要求，2026-12-23：不要提前透出任何内容，包括第一屏文案）。
-     由 tools/brand_frontend.py 写进入口页。用 visibility 不用 display，尺寸照常能量，开场动画和导航才排得对 */
+  /* 打开首页时，内容先藏着，屏幕中间播加载动画（assets/logo-intro.js），第一屏准备好再一起出现（用户要求，2026-12-23：不要提前透出文案、占位块）。
+     由 tools/brand_frontend.py 写进入口页。用 visibility 不用 display，尺寸照常能量，动画才知道要缩到哪里 */
   html[data-splash="on"] :is(#root, #root *, .rako-theme) { visibility: hidden !important; }
 </style>
 <script>
 (() => {
-  const root = document.documentElement, home = () => /^\/(home\/?)?$/.test(location.pathname);
+  const root = document.documentElement, intro = window.__rakoIntro, home = () => /^\/(home\/?)?$/.test(location.pathname);
   if (!home()) return;
   root.dataset.splash = "on";
+  const show = () => {
+    if (!root.dataset.splash) return;
+    delete root.dataset.splash;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.getElementById("root").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: "ease-out" });
+  };
+  if (intro) intro.start();
   const born = performance.now();
   (function wait() {
     // --ai-1 来自 home.css：有它说明第一屏的样式也到了；最多等 30 秒，出错提示不会一直被挡
     const ready = document.querySelector(".st-key-home-sec-0 a") && getComputedStyle(root).getPropertyValue("--ai-1");
     if (home() && !ready && performance.now() - born < 30000) return setTimeout(wait, 50);
-    delete root.dataset.splash;
+    if (intro) intro.leave(show); else show();
+    setTimeout(show, 2000); // 保底：动画出意外也要放出内容
   })();
 })();
 </script>
