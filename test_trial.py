@@ -276,6 +276,7 @@ class SiteTests(Base):
     self.assertEqual(len(at.exception), 0)
     from modules import mod_home
     self.assertEqual(len(at.header), len(mod_home.SECTIONS))  # 首页每个工具章节一个标题（网站标题屏是 h1，不算）
+    self.assertIn(mod_home.TRIAL[1], [e.proto.label for e in at.get("page_link")])  # 第一屏「免费试用生图」
     self.assertFalse(at.text_input)
     warm.assert_not_called()  # 访客打开首页不预热宝尊
 

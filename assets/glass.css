@@ -45,9 +45,11 @@ html body [class*="st-key-home-sec-"] [data-testid="stPageLink"] a:hover { borde
 html body [class*="st-key-home-sec-"] [data-testid="stPageLink"] a:active { scale: 1.05; }
 html body :is(.st-key-home-sec-0, .st-key-home-sec-1) [data-testid="stPageLink"] a { border-color: transparent; background: var(--lg-main); box-shadow: var(--lg-main-rim), var(--lg-drop); }
 html body :is(.st-key-home-sec-0, .st-key-home-sec-1) [data-testid="stPageLink"] a:hover { background: var(--lg-main-hover); }
+html body .st-key-home-sec-0 .st-key-home-cta > :nth-child(2) [data-testid="stPageLink"] a { border-color: transparent; background: var(--lg-btn); box-shadow: var(--lg-rim), var(--lg-drop); }
+html body .st-key-home-sec-0 .st-key-home-cta > :nth-child(2) [data-testid="stPageLink"] a:hover { background: var(--lg-btn-hover); }
 
 /* 入场动画 rise（motion.css）播完会留下 blur(0px)，看不出来，但会让按钮取不到背后的粒子：首页改成播完就放开 */
-html body [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > :is([class*="st-key-home-sec-"] > *, :has(> [class*="st-key-home-sec-"])) { animation-fill-mode: backwards; }
+html body [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > :is([class*="st-key-home-sec-"] > *, .st-key-home-cta > *, :has(> [class*="st-key-home-sec-"])) { animation-fill-mode: backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   html body [class*="st-key-home-sec-"] [data-testid="stPageLink"] a { transition: none; }

@@ -39,6 +39,7 @@ CTA = {
     "品牌字体": "查看字体",
     "数据统计": "查看数据",
 }
+TRIAL = ("素材生成", "免费试用生图")  # 第一屏的次按钮（用户要求，2026-12-23）：访客本来就能免费体验一次（modules/trial.py）
 
 
 def _section(i, section, pages):
@@ -47,7 +48,13 @@ def _section(i, section, pages):
         st.header(DISPLAY.get(title, title), anchor=False)
         st.write(desc)
         # 网址（作品集是 nginx 的静态页）在新标签页打开
-        st.page_link(target if target.startswith("https://") else pages[target], label=CTA.get(title, "打开"), icon=":material/arrow_forward:")
+        link = lambda: st.page_link(target if target.startswith("https://") else pages[target], label=CTA.get(title, "打开"), icon=":material/arrow_forward:")
+        if i:
+            link()
+        else:  # 第一屏两个按钮并排，窄到放不下才换行；静态首屏 assets/splash.html 里有同样两个，要一起改
+            with st.container(key="home-cta", horizontal=True):
+                link()
+                st.page_link(pages[TRIAL[0]], label=TRIAL[1], icon=":material/arrow_forward:")
 
 
 def render_ui(pages):
