@@ -1,9 +1,12 @@
-"""作品集 /cv 的访问口令（用户要求，2026-12-07，做法借鉴 /vpn）。
+"""作品集 /cv 和 /cv2 的访问口令（用户要求，2026-12-07，做法借鉴 /vpn）。
 
 /cv 是 nginx 直接提供的静态网页，不经过 Streamlit，所以口令门放在 nginx：
 - 每个 /cv 请求先由 `auth_request` 问 plugin_api.py（pim-api，127.0.0.1:8502）的 /_cv/check：
   204 放行，401 时 nginx 转到口令页（同一服务的 gate_html）；
 - 口令页的表单 POST /cv/unlock，口令对了写 Cookie `pim_cv` 并跳回原网址。
+
+/cv2（作品集第二版，2026-12-24）共用同一个口令、检查接口和口令页；Cookie 按路径 /cv、/cv2 各写一份，
+输一次两个网址都能看，也不会把 Cookie 发给主站的其他页面。
 
 放行条件（任一即可）：
 1. 没有配置口令（secrets.toml 的 [cv] password 为空）—— 作品集对所有人公开，和加口令前一样；
@@ -38,6 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SECRETS_PATH = ROOT / ".streamlit" / "secrets.toml"
 KEY_PATH = ROOT / "data" / "cv_cookie.key"  # Cookie 签名密钥，不入库
 COOKIE = "pim_cv"
+PATHS = ("/cv", "/cv2")  # 用同一个口令的网址，Cookie 每个路径写一份
 UNLOCK_DAYS = 30  # 输对口令后，同一浏览器多少天内不用再输
 MAX_FAILS, LOCK_SECONDS = 5, 600  # 同一 IP 连续输错 5 次锁 10 分钟
 OWNER = "longhui"  # 免口令的网站账号，与 mod_pc.OWNER 相同（test_cv_gate 会核对）
@@ -47,7 +51,7 @@ _fails = {}  # IP -> [失败次数, 第一次失败时间]，只存内存
 _lock = threading.Lock()
 _secrets_cache = [None, ""]  # [(mtime_ns, size, 读取时间), 口令]
 SECRETS_TTL = 10  # 修改时间和大小都没变时（同一瞬间改成等长口令），最多 10 秒也会重新读
-NEXT_RE = re.compile(r"/cv(?:/[A-Za-z0-9._~/-]*)?")
+NEXT_RE = re.compile(r"/cv2?(?:/[A-Za-z0-9._~/-]*)?")
 
 
 # ---------------------------------------------------------------- 口令与签名 Cookie
@@ -104,9 +108,14 @@ def check_token(token, pw: str, now=None) -> bool:
   return ok and expires > (time.time() if now is None else now)
 
 
-def set_cookie_header(token: str) -> str:
-  # 只发给 /cv 下的请求；HttpOnly：页面脚本用不到它
-  return f"{COOKIE}={token}; Path=/cv; Max-Age={UNLOCK_DAYS * 86400}; SameSite=Lax; Secure; HttpOnly"
+def covers(path: str) -> bool:
+  """是不是作品集的网址：/cv、/cv2 和它们下面的文件（/cvx 之类不算）"""
+  return any(path == p or path.startswith(p + "/") for p in PATHS)
+
+
+def set_cookie_header(token: str, path: str = "/cv") -> str:
+  # 只发给该路径下的请求（Path=/cv 不包含 /cv2，所以要各写一份）；HttpOnly：页面脚本用不到它
+  return f"{COOKIE}={token}; Path={path}; Max-Age={UNLOCK_DAYS * 86400}; SameSite=Lax; Secure; HttpOnly"
 
 
 def parse_cookies(header: str) -> dict:
@@ -155,7 +164,7 @@ def try_password(pw: str, ip: str, now=None) -> str:
 
 
 def safe_next(value) -> str:
-  """跳回的地址只能是 /cv 下的路径，防止被拿来跳到别的网站"""
+  """跳回的地址只能是 /cv、/cv2 下的路径，防止被拿来跳到别的网站"""
   path = urlsplit(value if isinstance(value, str) else "").path
   if NEXT_RE.fullmatch(path) and "//" not in path and ".." not in path and path != "/cv/unlock":
     return path

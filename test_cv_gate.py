@@ -1,4 +1,4 @@
-"""作品集 /cv 访问口令的离线测试：python -m unittest test_cv_gate
+"""作品集 /cv、/cv2 访问口令的离线测试：python -m unittest test_cv_gate
 
 口令、签名密钥、账号库都换成临时文件；在本机随机端口起真实的 plugin_api 服务，
 模拟 nginx 的 auth_request 子请求、口令页和解锁表单。
@@ -114,6 +114,16 @@ class CvGateTests(unittest.TestCase):
       self.assertIn(part, cookie)
     self.assertEqual(204, self.check(cookie.split(";")[0]))
 
+  def test_一次解锁两个版本都能看(self):
+    status, _, headers = self.unlock(PW, "/cv2")
+    self.assertEqual(303, status)
+    self.assertEqual("/cv2", headers["Location"])
+    cookies = headers.get_all("Set-Cookie")
+    self.assertEqual(["/cv", "/cv2"], [re.search(r"; Path=([^;]+);", c)[1] for c in cookies])  # 不能是 /，免得发给主站
+    for c in cookies:
+      self.assertTrue(c.endswith("; Secure; HttpOnly"))
+      self.assertEqual(204, self.check(c.split(";")[0]))
+
   def test_改口令后旧Cookie失效(self):
     token = cv_gate.make_token(PW)
     self.assertEqual(204, self.check(f"pim_cv={token}"))
@@ -143,6 +153,10 @@ class CvGateTests(unittest.TestCase):
     self.assertIsNone(headers["Access-Control-Allow-Origin"])  # 作品集不加 CORS
     self.assertNotIn(PW, text)
     self.assertEqual(401, self.call("HEAD", "/cv")[0])
+    status, text, _ = self.call("GET", "/cv2/img/x.webp")  # 第二版用同一个口令页
+    self.assertEqual(401, status)
+    self.assertIn('action="/cv/unlock"', text)
+    self.assertIn('name="next" value="/cv2/img/x.webp"', text)
 
   def test_输错提示与锁定(self):
     status, text, _ = self.unlock("123456")
@@ -156,9 +170,11 @@ class CvGateTests(unittest.TestCase):
     self.assertEqual(303, self.unlock(PW, ip="5.6.7.8")[0])  # 别的 IP 不受影响
 
   def test_跳回地址只能是作品集(self):
-    for bad in ("https://evil.com/cv", "//evil.com", "/cv/../account", "/cvx", "/cv//evil.com", "/cv/unlock", "/"):
+    for bad in ("https://evil.com/cv", "//evil.com", "/cv/../account", "/cvx", "/cv//evil.com", "/cv/unlock", "/",
+                "/cv2x", "/cv22", "/cv3", "/cv2//evil.com", "/cv2/../account"):
       self.assertEqual("/cv", cv_gate.safe_next(bad), bad)
     self.assertEqual("/cv/cv.css", cv_gate.safe_next("/cv/cv.css?v=1"))
+    self.assertEqual("/cv2", cv_gate.safe_next("/cv2"))
     _, text, _ = self.call("GET", '/cv/"><script>alert(1)')
     self.assertNotIn("<script>alert", text)
     self.assertIn('name="next" value="/cv"', text)
@@ -167,7 +183,8 @@ class CvGateTests(unittest.TestCase):
     status, _, headers = self.call("GET", plugin_api.PREFIX + "/health")
     self.assertEqual(200, status)
     self.assertEqual("*", headers["Access-Control-Allow-Origin"])
-    self.assertEqual(404, self.call("GET", "/cvx")[0])
+    for path in ("/cvx", "/cv2x", "/cv3"):
+      self.assertEqual(404, self.call("GET", path)[0], path)
 
   def test_口令写坏时不放行(self):
     self.secrets.write_text("[cv\npassword=", encoding="utf-8")
@@ -181,6 +198,15 @@ class CvTemplateTests(unittest.TestCase):
     self.assertIn("internal;", conf)
     self.assertNotIn('"public', conf)
     self.assertTrue(re.search(r"location = /cv/unlock \{[^}]*proxy_pass http://127\.0\.0\.1:8502;", conf))
+
+
+  def test_第二版nginx模板(self):
+    conf = (Path(__file__).parent / "deploy" / "nginx-pim-cv2.conf").read_text(encoding="utf-8")
+    self.assertEqual(2, conf.count("auth_request /_cv_auth;"))  # /cv2 和 /cv2/ 下的文件都要检查
+    self.assertEqual(2, conf.count("error_page 401 = @cv_gate;"))
+    self.assertNotIn('"public', conf)
+    self.assertNotRegex(conf, r"location (= /_cv_auth|@cv_gate)")  # 这两个在 nginx-pim-cv.conf 里，重复定义 nginx 起不来
+    self.assertEqual({"/opt/pim/cv2/", "/opt/pim/cv2/index.html"}, set(re.findall(r"alias (\S+);", conf)))
 
 
 if __name__ == "__main__":
