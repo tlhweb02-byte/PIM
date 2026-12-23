@@ -171,6 +171,7 @@
 - nginx 配置 `/etc/nginx/sites-available/pim`：443 块由 certbot 写入（含 Streamlit 的 websocket 代理头，`X-Forwarded-Proto $scheme` 让 Streamlit 识别为 https、走 wss）；80 块对 `rako.im`/`www.rako.im` 返回 301 跳转到 https，其它 Host（含裸 IP 访问）返回 404。
 - **自动续期**：`certbot.timer`（systemd）每天检查，临近到期自动续并 reload nginx，无需手动干预。手动验证续期：`certbot renew --dry-run`。
 - 443 开了 HTTP/2（`listen 443 ssl http2`，备份 `pim.bak-h2`）；Streamlit 的 WebSocket 由浏览器另开 HTTP/1.1 连接，不受影响。
+- 压缩和搜索文件：`/etc/nginx/snippets/pim-web.conf`（模板 `deploy/nginx-pim-web.conf`，443 块 include，备份 `pim.bak-web`，2026-12-23）。nginx 默认只压 HTML，Streamlit 的 JS、CSS 要靠这里的 `gzip_types`，不要删。
 - TCP 拥塞控制用 BBR（`/etc/sysctl.d/60-pim-bbr.conf`、`/etc/modules-load.d/pim-bbr.conf`）：到国内电信、联通丢包多，cubic 一丢包就大幅降速。要还原就删这两个文件并 `sysctl -w net.ipv4.tcp_congestion_control=cubic`。
 - 改 nginx 配置前先备份（已有 `pim.bak-https-*`）；`nginx -t` 通过再 `systemctl reload nginx`（reload 不断连接，比 restart 温和）。
 
@@ -227,7 +228,7 @@
     - v1.3.0（2026-12-21 用户要求，按「天猫 NAV」分区的稿子：每个画板画一个 TAB 的状态）：选中分区（Section）或多个画板批量预览、批量应用；默认**不展开 TAB**（不复制面板、active_ 与 inactive_ 重叠放原位、不改裁剪），面板按当前选中的 TAB 命名；「展开 TAB」选项（默认关）勾上才是 v1.2.0 的横向展开。介绍页文案和三张截图已同步改。截图是在 Windows 本机用 Chrome 拍的：Windows 上无头 Chrome 窗口最窄约 500px，要把页面固定 420px 宽、开宽窗口再裁回 840 像素，否则右边被裁掉。
     - 切图规范来自用户的《教学手册》（插件仓库里 `.gitignore` 排除，不要放进任何仓库）；介绍页只写通用规则，不抄手册原文。
     - 介绍页示意图是 `figma_page._vis_rename` / `_vis_tabs` / `_vis_report` / `_canvas_slices`，样式在 `figma.css`「浣客·切图命名」一段（只用变量）；截图脚本注入虚构的登录状态、命名预览和检查结果（`SLICE_*`），图层名都是虚构的。
-    - 首页「Figma 插件」那一屏的说明文字没改（仍只写图层搬家、妙笔排图，与加表格转稿时一致）。
+    - 首页「Figma 插件」那一屏的说明四款都写（2026-12-23 用户同意，原来只写图层搬家、妙笔排图）；增减插件时同步改 `mod_home.SECTIONS`。
     - 介绍页示意图是 `figma_page._vis_rules` / `_vis_table` / `_canvas_table`，颜色变量 `--fg-hl-*`、`--fg-flag-*`、`--fg-table-head*` 在 `figma.css` 顶部两段；三个插件时页尾标题自动变成「浣客的其他插件」，卡片两列。
 - **`/excel` 表格转化有两个入口**（2026-12-15 用户要求）：标题下方两个带 logo 的按钮「Nike 奥莱」「Nike Jordan」（2026-12-16 用户要求乔丹按钮显示英文 Jordan），默认奥莱，选中项写进网址 `?brand=outlet|jordan`（`mod_07_excel.BRANDS`）。
   - 奥莱就是原来那一套规则（`mod_07_excel.py`）；乔丹是独立规则 `modules/mod_07_excel_jordan.py`（2026-12-15 从奥莱复制，**2026-12-16 用户要求按乔丹店运营表改写**，v261216.1），改乔丹不影响奥莱。下载文件名「M月D日乔丹线框提取.xlsx」。版本号那行显示所选入口的版本。
@@ -326,6 +327,10 @@
   - 真正的 Logo 播放时只是透明（`html[data-logo-intro]`），动画层 `.rako-intro` 盖在上面、不接收点击；切换深浅、换页、出错或超时都会立即撤掉。坐标沿用 `logo-wide.svg` 的 viewBox，字是用原 Logo 图片裁切的，所以**换 Logo 时要同步改脚本里的浣熊路径**。
   - 要等 `layout.css` 的 `--edge` 生效再开始播，否则导航还挤在 Logo 旁边、放不大；放大倍数按 Logo 右边的空位算（最多 1.7 倍），手机上不放大。
   - 改完运行 `sudo -u tlhweb .venv/bin/python tools/brand_frontend.py` 就会写进入口页，不用重启。
+- **静态首屏**（用户同意，2026-12-23）：`assets/splash.html` 由 `tools/brand_frontend.py` 写进入口页、放在 `#root` 外面。Streamlit 要下载完脚本、连上服务器才有内容，这段时间先显示首页第一屏的标题、说明和按钮，正式内容就绪后淡出（最多等 30 秒）；只在打开首页时显示。
+  - 位置、字号照 `home.css` / `layout.css` 算好，与正式第一屏重合（375～1920 宽 6 种窗口实测）。**改第一屏的文案、版式要同步改它**，文案由 `test_brand` 核对，改后要重启。
+  - 不放 Logo：开场动画会把 Logo 从无到有敲出来，先放一个会闪两次。`<html data-splash="out">` 淡出后要留着，删掉第一屏会重播入场动画。
+- **搜索和分享信息**（用户同意，2026-12-23）：描述、分享卡片、首页标题 `HOME_TITLE` 在 `tools/brand_frontend.py`，其他页面标题仍是「Rako 工作台」。所有网址共用一个入口页，**不要写 canonical / og:url**，否则其他页面不被收录。`robots.txt`、`sitemap.xml`、`og.png`（1200×630，首页截图）在 `seo/`，由 nginx 直接提供；网站地图只列公开页面，要登录或口令的（含 `/cv`）不写，增减公开页面时同步改。
 - **液态玻璃**（用户要求，2026-12-23，参考 `github.com/zminbo1/liquid-glass-ui`）：导航（滚动后变成浮起的胶囊，页顶仍透明）、下拉菜单、弹窗、首页按钮。`assets/glass.js` 按元素尺寸算出折射位移贴图，做成 SVG 滤镜写到 `--lg-lens`；颜色、亮边、退路在 `assets/glass.css`。
   - **没有直接引入原库，不要改回去**：它用一张不透明画布盖住并重画整页，不显示 iframe、阴影、渐变、系统控件，表格、上传框、标题「AI」流光和首页粒子都会坏。这里只移植了折射公式和材质参数（MIT，声明在 `glass.js` 开头和 `assets/glass.LICENSE.txt`，要保留）。
   - 折射只有 Chromium（Chrome、Edge）有；Safari、Firefox 自动退回毛玻璃加亮边。只给浮在内容上面的东西加，正文、表格、输入框不加，玻璃不叠玻璃。

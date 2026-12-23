@@ -3,6 +3,7 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 from PIL import Image
 
@@ -27,10 +28,14 @@ class BrandTests(unittest.TestCase):
   def test_installed_version_fully_replaced(self):
     self.assertEqual(bf.apply(self.dir, ASSETS), [])  # 当前安装的 Streamlit 每一处都能替换上
     page = self.page()
-    self.assertIn("<title>Rako 工作台</title>", page)
+    self.assertIn(f"<title>{bf.HOME_TITLE}</title>", page)
     self.assertNotIn("<title>Streamlit</title>", page)
     self.assertIn("Copyright (c) Streamlit", page)  # 许可证要求保留的版权声明
     self.assertIn('<div id="root"></div>', page)
+    self.assertIn('<meta name="description"', page)
+    self.assertIn('content="https://rako.im/og.png"', page)
+    self.assertNotIn("canonical", page)  # 所有网址共用入口页，写死首页会让其他页面不被收录
+    self.assertLess(page.index('id="rako-splash"'), page.index('<div id="root">'))
     self.assertIn("__pimZhDialog", page)
     self.assertIn("__rakoTheme", page)  # 深色 / 浅色开关
     self.assertIn('=== "light" ? "light" : "dark"', page)  # 默认深色（用户要求）
@@ -59,6 +64,22 @@ class BrandTests(unittest.TestCase):
     page, missed = bf.brand("<html><head></head></html>", "1")
     self.assertIn(bf.MARK, page)
     self.assertIn("<title>Streamlit</title>", missed)
+
+  def test_splash_matches_home(self):
+    from modules import mod_home
+    splash = (ASSETS / "splash.html").read_text(encoding="utf-8")
+    self.assertIn(mod_home.SECTIONS[0][2], splash)  # 静态首屏的文案与正式第一屏一致，换过去才不跳
+    self.assertIn(mod_home.CTA["AI 服务"], splash)
+
+  def test_seo_files(self):
+    seo = bf.ROOT / "seo"
+    self.assertIn("Sitemap: https://rako.im/sitemap.xml", (seo / "robots.txt").read_text(encoding="utf-8"))
+    urls = [e.text for e in ElementTree.parse(seo / "sitemap.xml").iter() if e.tag.endswith("loc")]
+    self.assertIn("https://rako.im/", urls)
+    for private in ("/pc", "/vpn", "/gen-log", "/cv", "/stats", "/account"):  # 要登录或要口令的不写进去
+      self.assertNotIn("https://rako.im" + private, urls)
+    with Image.open(seo / "og.png") as im:
+      self.assertEqual((im.format, im.size), ("PNG", (1200, 630)))
 
   def test_icon_is_png(self):
     with Image.open(ASSETS / "favicon.png") as im:

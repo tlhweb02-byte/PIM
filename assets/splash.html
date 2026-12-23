@@ -1,0 +1,45 @@
+<style>
+  /* 静态首屏：Streamlit 加载完之前先显示首页第一屏的文案（assets/splash.html，由 tools/brand_frontend.py 写进入口页）。
+     位置、字号照 home.css / layout.css 算好，与正式内容重合；改首页第一屏的文案或版式要同步改这里 */
+  #rako-splash { display: none; }
+  html[data-splash] #rako-splash {
+    --g: 1rem; --ink: #111111; --sub: #52525B; --on: #FFFFFF;
+    display: block; position: fixed; z-index: 5; box-sizing: border-box; pointer-events: none; color: var(--ink);
+    left: max(var(--g), calc((100vw - 80rem) / 2)); top: calc(50vh + 26px); translate: 0 -50%; width: min(520px, calc((min(100vw, 80rem + 2 * var(--g)) - 2 * var(--g)) * 0.46));
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Microsoft YaHei", sans-serif; transition: opacity 0.3s ease;
+  }
+  html[data-splash][data-theme="dark"] #rako-splash { --ink: #F4F4F5; --sub: #C4C4CC; --on: #111111; }
+  html[data-splash="out"] #rako-splash { opacity: 0; }
+  #rako-splash strong { display: block; font-size: clamp(min(2.6rem, 13vw), 5vw, 4.25rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
+  #rako-splash strong b { font-weight: 700; }
+  #rako-splash p { margin: 12px 0 16px; font-size: 1.05rem; line-height: 1.6; color: var(--sub); text-wrap: balance; }
+  #rako-splash a {
+    display: inline-flex; align-items: center; gap: 0.5rem; box-sizing: border-box; height: 2.75rem; padding: 0 1.1rem 0 1.4rem; border: 1.5px solid transparent; border-radius: 999px;
+    background: var(--ink); color: var(--on); font-size: 0.98rem; font-weight: 600; text-decoration: none; pointer-events: auto; vertical-align: top;
+  }
+  html[data-splash="out"] #rako-splash a { pointer-events: none; }
+  #rako-splash a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  @media (min-width: 864px) { html[data-splash] #rako-splash { --g: clamp(2rem, calc((100vw - 60rem) / 6), 5rem); } }
+  @media (max-width: 768px) { html[data-splash] #rako-splash { top: calc(8rem + clamp(0px, calc(20vh - 6.8rem), 7vh)); translate: none; width: calc(100vw - 2rem - 22px); } }
+  /* 文案已经在屏幕上了，正式的第一屏不再播入场动画，免得消失又浮现一次（其余各屏照旧） */
+  html[data-splash] [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > :is(.st-key-home-sec-0, .st-key-home-sec-0 > *, :has(> .st-key-home-sec-0)) { animation: none !important; }
+</style>
+<div id="rako-splash"><strong>浣客 <b>AI</b></strong><p>AI 生图、智能扩图，Claude / ChatGPT 配置，一站搞定。</p><a href="/ai">了解 AI 服务 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a></div>
+<script>
+(() => {
+  const root = document.documentElement, box = document.getElementById("rako-splash");
+  const home = () => /^\/(home\/?)?$/.test(location.pathname);
+  if (!home()) return box.remove();
+  root.dataset.splash = "on";
+  const born = performance.now();
+  const drop = () => { box.remove(); };
+  (function wait() {
+    if (!home()) { delete root.dataset.splash; return drop(); }
+    // --ai-1 来自 home.css：有它说明第一屏的样式也到了；最多等 30 秒，出错提示不会一直被挡
+    const ready = document.querySelector(".st-key-home-sec-0 a") && getComputedStyle(root).getPropertyValue("--ai-1");
+    if (!ready && performance.now() - born < 30000) return setTimeout(wait, 50);
+    root.dataset.splash = "out"; // 属性留着：删掉的话第一屏会重新播入场动画
+    setTimeout(drop, 350);
+  })();
+})();
+</script>

@@ -6,6 +6,7 @@ from modules import auth, carry, expand_api, trial, mod_home, mod_07_excel, mod_
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 from modules.baozun_dam import tools as mod_dam_tools
+from tools import brand_frontend
 
 st.set_page_config(page_title="Rako 工作台", page_icon="assets/logo.svg", layout="wide")
 st.logo("assets/logo-wide.svg", size="large")
@@ -80,6 +81,7 @@ work = st.Page(mod_home.WORK_URL, title="Rako 工作台", icon=":material/space_
 
 
 def home():
+  st.set_page_config(page_title=brand_frontend.HOME_TITLE)  # 只有首页用带关键词的标题
   mod_home.render_ui({p.title: p for p in (ai, claude, dam, compress, expand, figma_psd, excel, fonts, stats)}, show_work=is_owner)
 
 
