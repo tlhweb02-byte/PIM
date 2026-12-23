@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, carry, expand_api, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_gen_log, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, mod_claude_accounts, users_sheet, site_footer
+from modules import auth, carry, expand_api, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_gen_log, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, mod_kuaixiatu, mod_claude_accounts, users_sheet, site_footer
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 from modules.baozun_dam import tools as mod_dam_tools
@@ -51,6 +51,8 @@ figma_psd = st.Page(mod_figma.render_psd, title=mod_figma.PLUGINS["figma2psd"]["
 figma_product = st.Page(mod_figma.render_product, title=mod_figma.PLUGINS["product-image"]["nav"], icon=":material/grid_view:", url_path="figma-product")
 figma_table = st.Page(mod_figma.render_table, title=mod_figma.PLUGINS["table-to-figma"]["nav"], icon=":material/table_view:", url_path="figma-table")
 figma_slice = st.Page(mod_figma.render_slice, title=mod_figma.PLUGINS["slice-naming"]["nav"], icon=":material/label:", url_path="figma-slice")
+# 桌面软件（安踏网盘图片下载），不是 Figma 插件；用户要求入口放在「Figma 插件」菜单里（2026-12-24）
+kuaixiatu = st.Page(mod_kuaixiatu.render, title=mod_kuaixiatu.NAME, icon=":material/download:", url_path=mod_kuaixiatu.URL)
 # Orca 插件，不是 Figma 插件；用户要求入口暂时放在「Figma 插件」菜单最后
 claude_accounts = st.Page(mod_claude_accounts.render, title=mod_claude_accounts.NAME, icon=":material/switch_account:", url_path=mod_claude_accounts.URL)
 fonts = st.Page(members_only(mod_fonts.render_ui), title="品牌字体", icon=":material/text_fields:", url_path="fonts")
@@ -93,7 +95,7 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
 main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), work, excel, account]  # 表格转化放顶层、作品集收进「更多」（2026-12-16 用户要求对调）
 services = [ai, claude, claude_lower, gpt, split, fingerprint]  # AI 服务和检测类页面：收进「更多」最前面（2026-12-23 用户要求，原来是单独的「AI 服务」下拉菜单）
 create = [expand, dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单（智能扩图排第一，用户要求）：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
-plugins = [figma_psd, figma_product, figma_table, figma_slice, claude_accounts]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（没有自己的页面）
+plugins = [figma_psd, figma_product, figma_table, figma_slice, kuaixiatu, claude_accounts]  # 「Figma 插件」下拉菜单：悬停展开，点按钮保持展开（没有自己的页面）
 more = [*services, cv, fonts, stats, *([gen_log, pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单
 # 导航图标统一用线性（描边）风格、互不重复（用户要求）：不要用 hd、font_download 这类实心字块图标
 st.navigation({"": main, ":material/photo_library: 浣客生图": create, ":material/extension: Figma 插件": plugins, ":material/apps: 更多": more}, position="top").run()

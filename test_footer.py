@@ -15,8 +15,8 @@ class FooterTests(unittest.TestCase):
         # 页脚里的站内网址都要是 app.py 里真有的页面
         app = (ROOT / "app.py").read_text(encoding="utf-8")
         paths = set(re.findall(r'url_path="([^"]+)"', app))
-        from modules import mod_claude_accounts, mod_figma
-        paths |= {p["url"] for p in mod_figma.PLUGINS.values()} | {mod_claude_accounts.URL}
+        from modules import mod_claude_accounts, mod_figma, mod_kuaixiatu
+        paths |= {p["url"] for p in mod_figma.PLUGINS.values()} | {mod_claude_accounts.URL, mod_kuaixiatu.URL}
         for _, links in site_footer.COLUMNS:
             for text, url in links:
                 if url.startswith("/"):
