@@ -17,12 +17,12 @@
 2. **改之前备份**，命名为 `原文件名.bak-简短说明`（例如 `dam_api.py.bak-net`）。`.gitignore` 已经忽略 `*.bak-*`。
 3. **改完跑测试**，全部通过才算完成：
    ```bash
-   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_auth test_trial test_plugin_api test_cv_gate test_expand_api test_scene_store test_scene_uploader
+   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_dam_flow test_auth test_trial test_plugin_api test_cv_gate test_expand_api test_scene_store test_scene_uploader
    ```
    `test_pages`、`test_expand` 等会连真实接口，比较慢，按需运行。
 4. **改完要手动重启**才会生效：`systemctl restart pim`。
    - **不要**在启动参数里加回 `--server.runOnSave=true`。线上开着保存即重载时，保存文件的瞬间正在使用网站的人会看到 `KeyError` / `ImportError` 报错页。
-   - 重启会断开所有人的页面，正在出图的任务要到「最近生成」里找回。重启前先看一下有没有人在用：`ss -tnH state established "( sport = :8501 )" | wc -l`。
+   - 重启会断开所有人的页面，正在出图的素材生成任务要本人到页面上点「继续查询」找回。重启前先看一下有没有人在用：`ss -tnH state established "( sport = :8501 )" | wc -l`。
 5. **在服务器上用 `pkill -f` / `pgrep -f` 时要小心**：`ssh pim '...'` 这条命令自身的命令行里就包含匹配串，会把自己的 SSH 会话也杀掉。
 6. 不要提交、也不要在对话里贴出 `.streamlit/secrets.toml` 里的任何内容（宝尊账号、QQ 邮箱授权码、设备令牌、邀请码等）。
 
@@ -43,7 +43,7 @@
 - **不登录也能浏览网站**（用户要求，不能一进网站就让人登录）。访客可看首页；表格转化、图片压缩、智能扩图、素材生成各免费体验一次，用完后提示用邀请码注册登录（`modules/trial.py`）。
   - 品牌字体、数据统计、账号仍要登录（`/pc` 只限站长，见「其他页面」）：显示登录 / 注册页，原网址不变，登录后直接进入。`/vpn` 只凭口令，见「其他页面」。
   - 用量按访客 Cookie（`pim_trial`）记在 `data/trials.db`（不入库）。防刷：同一 IP 每项 30 天最多 5 次；智能扩图、素材生成花宝尊额度，全站 24 小时各最多 30 次（`IP_LIMIT` / `DAILY_LIMIT`）。失败会退还访客，但仍计入这两个上限。
-  - 访客每次只出 1 张；看不到「最近生成」（里面是所有人的图）、宝尊验证码框和内部报错。上传有文件数、解压大小、像素限制（服务器内存小）。这些限制不要去掉。
+  - 访客每次只出 1 张；看不到「我的生成记录」、技能（名字里有合作品牌）、「接着改」、宝尊验证码框和内部报错。上传有文件数、解压大小、像素限制（服务器内存小）。这些限制不要去掉。
   - 宝尊预热（`get_dam_api()`）只在有人登录时由 `app.py` 触发；访客打开素材生成页时才会用到。
 - 用户名 2～20 位，中文、字母、数字、下划线，中间可以有空格（用户要求）；注册和登录都先经 `normalize_username` 去首尾空格、合并连续空格。
 - 注册需要邀请码，配置在 `secrets.toml` 的 `INVITE_CODE`。清空就关闭注册；改完要重启服务。
@@ -96,9 +96,13 @@
 - 生成结果只显示缩略图（用户嫌原来撑满整页太大）：单张最大 420×420，多张每张最大 240×300、一行 4 张，放不下自动换行；细节点「查看大图」在弹窗里看，下载的仍是原图（`_result_gallery`、`assets/dam.css`）。不要改回 `width="stretch"`。
 - 等待出图上限 18 分钟（`WAIT_TIMEOUT`）：宝尊自己约 15 分钟判「任务运行超时」，要比它多等才能显示真正的原因，不要调回 15 分钟。失败后要清掉进度条。
 - GPT 图片模型带参考图时，「自动」或大尺寸容易在宝尊卡到超时（2026-12-01 连续两次，原因在宝尊一侧，样本少），页面只提醒不拦截（`slow_hint`）。
-- 与智能扩图共用同一个宝尊账号（`modules/baozun_expand/baozun_api.py` 的 `BaozunExpandAPI`）。所有人共用这个账号，「最近生成」能看到所有人的生成记录。
+- 与智能扩图共用同一个宝尊账号（`modules/baozun_expand/baozun_api.py` 的 `BaozunExpandAPI`）。所有人共用这个账号，所以页面**不能直接列平台历史**（会看到别人的图）。
 - 页面不再提供「质量」选择项（用户要求，2026-12-07），一律按「标准」（DAM 的 `low`）出图；不要加回高 / 超高。
-- 测试：`test_dam.py`（离线，不连宝尊）。
+- **技能**（2026-12-23）：`DamAPI.skills()` / `skill_options`，选中的代码放进 `skillCodes`；平台强制的不列，由 DAM 自动附加。同名技能只留一个，优先内置的那份（代码不是 `skill_` 开头）。说明来自 `/api/ai/skills`，缓存在 `dam_options.json` 的 `caps._skills`。最多选 5 个是本站自己定的。
+- **接着改**（2026-12-23）：结果图可「当参考图」、送去抠图 / 放大 / 扩图（`modules/carry.py`，目标页面由 `app.py` 的 `carry.register` 登记）。「再来一张」用同样设置再出 1 张，会扣额度，`_start_again` 防连点，不要去掉。
+- **任务不丢**（2026-12-23，`jobs.py`，`stats.db` 的 `dam_jobs` 表）：提交成功后立刻登记，页面刷新或等超时后本人可「继续查询」，只查不重发。只有 `JobFailed`（平台明确说失败）才算失败；断网、超时、下载中断都保留任务，这时不记统计，等有结论再记。`jobs.finish` 保证两个标签页同时查也只记一次。访客不登记，失败照旧退还次数。
+- **历史按用户分开**（2026-12-23）：「我的生成记录」读本站存档（`gallery` 表，按用户名过滤），不读平台历史；「访客」「历史日志」两个名字下的图不给任何人列。
+- 测试：`test_dam.py`、`test_dam_flow.py`（离线，不连宝尊）。
 
 ## 数据统计（`/stats`，`modules/mod_stats.py` + `modules/usage.py`）
 
@@ -136,7 +140,7 @@
 
 - 只给 `longhui`（`mod_pc.OWNER`）看：素材生成有谁在用、每天出多少图、图片本身。入口在「更多」，权限规则与 `/pc` 相同，页面内部再核对一次身份（里面是所有人的图和描述，不要放开）。
 - 次数、张数来自 `stats.db` 的 `events`；图片存档在同一个库的 `gallery` 表和 `data/gallery/`（`modules/gallery.py`，最长边 1024 的预览图，不入库）。原图不存，按编号从 DAM 取。
-- 素材生成页成功出图后调用 `_archive` 存档，失败只打印。页面中途断开的任务没有记录，也就没有存档。
+- 素材生成页成功出图后调用 `_archive` 存档，失败只打印。页面中途断开的任务，要等本人回来点「继续查询」取到图后才有记录和存档。
 - 上线前的图用 `tools/backfill_gallery.py` 从 DAM 历史补录（只读、复用缓存登录、不触发验证码，可重复运行）。
 - 测试：`test_gen_log`（离线）。
 

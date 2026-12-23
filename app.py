@@ -2,7 +2,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from modules import auth, expand_api, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_gen_log, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, users_sheet, site_footer
+from modules import auth, carry, expand_api, trial, mod_home, mod_07_excel, mod_05_compress, mod_fonts, mod_stats, mod_pc, mod_gen_log, mod_vpn, mod_ai, mod_claude, mod_gpt, mod_split, mod_figma, users_sheet, site_footer
 from modules.baozun_expand import app as mod_baozun_expand
 from modules.baozun_dam import app as mod_baozun_dam
 from modules.baozun_dam import tools as mod_dam_tools
@@ -44,6 +44,7 @@ dam = st.Page(mod_baozun_dam.render_ui, title="素材生成", icon=":material/im
 cutout = st.Page(members_only(mod_dam_tools.render_cutout), title="一键抠图", icon=":material/content_cut:", url_path="cutout")
 layer_split = st.Page(members_only(mod_dam_tools.render_layers), title="图层拆分", icon=":material/layers:", url_path="layers")
 upscale = st.Page(members_only(mod_dam_tools.render_upscale), title="高清放大", icon=":material/zoom_in:", url_path="upscale")
+carry.register({"cutout": cutout, "upscale": upscale, "expand": expand})  # 素材生成的结果可以直接送去这几页接着改
 # Figma 插件介绍和下载页是公开页，不需要登录；收在导航「Figma 插件」下拉菜单
 figma_psd = st.Page(mod_figma.render_psd, title=mod_figma.PLUGINS["figma2psd"]["nav"], icon=":material/drive_file_move:", url_path="figma")
 figma_product = st.Page(mod_figma.render_product, title=mod_figma.PLUGINS["product-image"]["nav"], icon=":material/grid_view:", url_path="figma-product")

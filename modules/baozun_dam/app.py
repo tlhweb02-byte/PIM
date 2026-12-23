@@ -1,8 +1,9 @@
 """素材生成页面（宝尊 DAM）：输入描述（可选参考图）→ 选模型 / 尺寸 / 格式 / 张数（质量固定「标准」） → 直接出图。
 
 与智能扩图共用同一个宝尊账号。会话 id 和消息 id 一拿到就存进 session_state，
-页面中途被打断只会继续查结果，不会重复提交扣费。
+页面中途被打断只会继续查结果，不会重复提交扣费；登录用户的任务编号还会存盘（jobs.py），刷新后也能继续查询。
 """
+import datetime
 import json
 import statistics
 import time
@@ -14,11 +15,12 @@ import io
 
 from PIL import Image
 
-from modules import gallery, trial, usage
+from modules import auth, carry, gallery, trial, usage
 from modules.baozun_expand.app import get_api, prepare_image, public
 from modules.baozun_expand.baozun_api import LoginRequired
 
-from .dam_api import API_VERSION, MAX_N, check_custom_size, content_type, custom_size_rule, MAX_PROMPT, QUALITIES, DamAPI, build_payload, fit_custom_size, resize_to, size_options, slow_hint, validate
+from . import jobs
+from .dam_api import API_VERSION, MAX_N, JobFailed, check_custom_size, content_type, custom_size_rule, MAX_PROMPT, QUALITIES, DamAPI, build_payload, fit_custom_size, resize_to, size_options, skill_error, slow_hint, validate
 
 FORMAT_LABELS = {"jpeg": "JPG", "png": "PNG"}
 REF_TYPES = ["jpg", "jpeg", "png", "webp", "bmp"]
@@ -32,6 +34,9 @@ CARD_MIN = 240  # 卡片最小宽度，细长图下面的两个按钮也放得�
 TIMINGS_FILE = Path(__file__).resolve().parents[2] / "data" / "dam_timings.json"
 DEFAULT_ESTIMATE = 90  # 没有历史数据时的预计秒数
 KEEP_TIMINGS = 20  # 每个模型保留最近多少次耗时
+KEEP_RESULTS = 8  # 「再来一张」时页面上最多同时留几张原图（服务器内存小）
+MAX_SKILLS = 5  # 平台没有上限；选太多要求会互相冲突
+HISTORY_PAGE = 8  # 「我的生成记录」一次显示几张
 
 
 def _load_timings() -> dict:
@@ -59,7 +64,7 @@ def estimate_seconds(model: str, quality: str | None = None) -> int:
   if not values and quality:
     return DEFAULT_ESTIMATES.get(quality, DEFAULT_ESTIMATE)
   values = values or timings.get(model) or [v for vs in timings.values() for v in vs]
-  return int(statistics.median(values)) if values else DEFAULT_ESTIMATE
+  return max(1, int(statistics.median(values))) if values else DEFAULT_ESTIMATE
 
 
 def record_timing(model: str, seconds: float, quality: str | None = None):
@@ -115,6 +120,7 @@ def _run_job(job, status):
     status.write("提交生成任务...")
     job["message"] = dam.send(job["conversation"], job["payload"])
     job["submitted_at"] = time.time()
+    jobs.add(job)  # 要紧跟在提交之后：再往下任何一步都可能因为页面断开而停住
   status.write(f"{job['model_name']} 生成中...")
   model, quality = job["payload"]["model"], job["payload"].get("quality")
   estimate = job.setdefault("estimate", estimate_seconds(model, quality))
@@ -135,7 +141,8 @@ def _wait_and_download(dam, job, status, bar, model, quality, estimate):
   tick(0)
   images = dam.wait(job["message"], poll_interval=2, on_tick=tick)
   gen_seconds = time.time() - job["submitted_at"]
-  record_timing(model, gen_seconds, quality)
+  if not job.get("resumed"):  # 隔了一段时间才继续查询的，算不出真实耗时
+    record_timing(model, gen_seconds, quality)
   status.write("下载图片...")
   dl_start = time.time()
   ext = "jpg" if job["payload"]["outputFormat"] == "jpeg" else job["payload"]["outputFormat"]
@@ -166,8 +173,8 @@ def _wait_and_download(dam, job, status, bar, model, quality, estimate):
 
 def _record(job, ok, results=()):
   """记进数据统计（modules/usage.py）"""
-  sent = job.get("submitted_at")
-  usage.record("dam", ok, images=len(results), inputs=len(job.get("refs") or []),
+  sent = None if job.get("resumed") else job.get("submitted_at")
+  usage.record("dam", ok, images=len(results), inputs=job.get("inputs", len(job.get("refs") or [])),
                seconds=time.time() - sent if ok and sent else None, model=job.get("model_name", ""))
 
 
@@ -220,6 +227,7 @@ def render_ui():
     if st.button("重试"):
       st.rerun()
     return
+  user = None if guest else auth.current_user()["username"]
   names = {m["code"]: m["name"] for m in models}
   descs = {m["code"]: public(m.get("description") or "") for m in models}
   codes = list(names)
@@ -273,6 +281,7 @@ def render_ui():
     else:
       n = st.slider("生成数量", min_value=1, max_value=MAX_N, value=1, key="dam_n", help="按张数扣 DAM 额度")
     max_refs = min(int(caps.get("maxSourceImages") or 0), MAX_REFS_UI)
+    skills = [] if guest else _skill_picker(dam, state)  # 技能名里有合作品牌，不对访客显示
 
   with col_left:
     prompt = st.text_area("描述", key="dam_prompt", height=220, max_chars=MAX_PROMPT,
@@ -287,17 +296,26 @@ def render_ui():
       if files_error:
         st.error(files_error)
         files, error = [], files_error
-      for f in (files or [])[:max_refs]:
+      picked = [] if guest else state.get("dam_picked") or []  # 从生成结果里选来的，已经压缩过
+      refs = picked[:max_refs]
+      for f in (files or [])[:max_refs - len(refs)]:
         refs.append(prepare_reference(f.getvalue(), f.name))
-      if files and len(files) > max_refs:
+      if len(files or []) + len(picked) > max_refs:
         st.warning(f"当前模型最多 {max_refs} 张参考图，只会使用前 {max_refs} 张")
       if refs:
         st.image([d for d, _ in refs], width=72)
+      if picked:
+        st.button(f"移除从结果里选的 {len(picked)} 张", key="dam_unpick", icon=":material/close:",
+                  on_click=lambda: state.pop("dam_picked", None))
       hint = slow_hint(model, size_opt, bool(refs))
       if hint:
         st.info(hint)
     else:
       st.caption("当前模型不支持参考图")
+    conflict = skill_error(skills, bool(refs))
+    if conflict:
+      st.error(conflict)
+      error = error or conflict
     with st.container(key="dam-note"):
       st.caption("直接出图，不走 DAM 智能体反问；平台强制技能（如商品锁定）由 DAM 自动附加，"
                  "上传商品原图作参考图效果更好。")
@@ -312,21 +330,36 @@ def render_ui():
     banner.refresh()
     start = bool(trial_id)
   if start:
-    job = {"trial": trial_id, "prompt": prompt.strip(), "model_name": names.get(model, model),
+    job = {"trial": trial_id, "user": user, "skills": [s["name"] for s in skills], "prompt": prompt.strip(), "model_name": names.get(model, model),
            "payload": build_payload(prompt, model, caps, size_opt, quality, fmt, n),
            "refs": refs, "target": target, "conversation": None, "message": None}
+    job["payload"]["skillCodes"] = [s["code"] for s in skills]
     state["dam_job"] = job
     state.pop("dam_results", None)
 
+  notice = state.pop("dam_notice", None)
+  if notice and not job:
+    (st.success if notice[0] == "complete" else st.warning if notice[0] == "waiting" else st.error)(notice[1])
+
   if job:
     status = st.status("正在生成素材...", expanded=True)
+
+    def finish(kind, label):
+      state.pop("dam_job", None)
+      if start:
+        status.update(label=label, state="error" if kind == "waiting" else kind, expanded=False)
+      else:  # 继续查询、再来一张：画页面时任务还在，生成按钮是灰的，重画一次才能再点
+        state["dam_notice"] = (kind, label)
+        st.rerun()
+
     try:
       results = _run_job(job, status)
-      _record(job, True, results)
-      _archive(job, results)
-      state["dam_results"] = {"images": results, "prompt": job["prompt"], "model": job["model_name"]}
-      state.pop("dam_job", None)
-      status.update(label=f"生成完成 · {len(results)} 张", state="complete", expanded=False)
+      if jobs.finish(job, jobs.DONE):  # 另一个标签页已经取回过的，不重复记
+        _record(job, True, results)
+        _archive(job, results)
+      state["dam_results"] = {"images": (results + job.get("keep", []))[:KEEP_RESULTS], "prompt": job["prompt"],
+                              "model": job["model_name"], "skills": job.get("skills") or [], "again": _again(job)}
+      finish("complete", f"生成完成 · {len(results)} 张")
     except LoginRequired:
       if guest:
         _record(job, False)
@@ -334,24 +367,107 @@ def render_ui():
       else:
         status.update(label="需要邮箱验证码才能登录平台", state="running")
     except Exception as e:
-      _record(job, False)
+      if user and job.get("message") and not isinstance(e, JobFailed):
+        print(f"[素材生成] 任务 {job['message']} 暂时没拿到结果：{e}")
+        finish("waiting", f"暂时没拿到结果：{public(e)}。任务没有丢，点下面的「继续查询」，不会重复扣额度")
+      elif jobs.finish(job, jobs.FAILED):
+        _record(job, False)
       if guest:
         print(f"[素材生成] 访客体验失败：{e}")
         _guest_failed(state, job, status, banner)
-      else:
-        state.pop("dam_job", None)
-        status.update(label=f"生成失败：{public(e)}", state="error")
+      elif state.get("dam_job"):
+        finish("error", f"生成失败：{public(e)}")
 
   if not guest:
     _login_box(state)
+    _pending_section(state, user)
 
   result = state.get("dam_results")
   if result:
-    st.caption(f"{result['model']} · {result['prompt'][:80]}")
-    _result_gallery(result["images"])
+    skill_note = f" · 技能：{'、'.join(result['skills'])}" if result.get("skills") else ""
+    st.caption(f"{result['model']}{skill_note} · {result['prompt'][:80]}")
+    _result_gallery(result["images"], editable=not guest)
+    if result.get("again") and not guest:
+      st.button("再来一张", icon=":material/refresh:", key="dam_again", on_click=_start_again,
+                help="用同样的描述、参考图和设置再生成 1 张，会扣 1 张的额度")
 
-  if not guest:  # 历史里是所有人的图，不对访客开放
-    _recent_section(state)
+  if not guest:
+    _history_section(state, user)
+
+
+def _skill_picker(dam, state) -> list:
+  """技能多选，返回选中的项"""
+  options = {s["code"]: s for s in dam.skills()}
+  if not options:
+    return []
+  if "dam_skills" in state:  # 平台下架的技能要先去掉，不然选择框会报错
+    state["dam_skills"] = [c for c in state["dam_skills"] if c in options]
+  with st.container(gap="xsmall"):
+    codes = st.multiselect("技能（可选）", list(options), format_func=lambda c: options[c]["name"], key="dam_skills",
+                           max_selections=MAX_SKILLS, select_all=False, placeholder=f"不选也能生成，最多选 {MAX_SKILLS} 个",
+                           help="平台预设的出图要求，例如白底主图、大促海报。一般选 1～2 个，选多了要求可能互相冲突")
+    for c in codes:
+      if options[c]["desc"]:
+        st.caption(f"{options[c]['name']}：{public(options[c]['desc'])}")
+  return [options[c] for c in codes]
+
+
+def _again(job):
+  """「再来一张」要用的任务；继续查询找回的任务已经没有参考图原件，不能照原样再来"""
+  if job.get("resumed") and job.get("inputs"):
+    return None
+  return {**{k: job.get(k) for k in ("prompt", "model_name", "refs", "target", "skills", "user")},
+          "payload": {**job["payload"], "n": 1, "sourceReferences": []}}
+
+
+def _start_again():
+  state = st.session_state
+  result = state.get("dam_results") or {}
+  if state.get("dam_job") or not result.get("again"):  # 连点两下只算一次，免得重复扣额度
+    return
+  again = result["again"]
+  state["dam_job"] = {**again, "payload": dict(again["payload"]), "keep": result["images"],
+                      "conversation": None, "message": None}
+
+
+def _pick_reference(img):
+  """生成结果加进参考图"""
+  state = st.session_state
+  try:
+    ref = prepare_reference(img["bytes"], img["name"])
+  except Exception as e:
+    st.toast(f"加入参考图失败：{public(e)}")
+    return
+  picked = state.get("dam_picked") or []
+  if ref not in picked:
+    state["dam_picked"] = [*picked, ref][-MAX_REFS_UI:]
+  st.toast("已加入参考图，改好描述后点生成", icon=":material/check:")
+
+
+def _pending_section(state, user):
+  """还没拿到结果的任务：刷新、断开或等太久之后接着查"""
+  items = jobs.pending(user)
+  if not items or state.get("dam_job"):
+    return
+  with st.container(border=True, key="dam-pending"):
+    st.markdown(f"**有 {len(items)} 个任务还没取回结果**")
+    st.caption("只查结果，不会重复扣额度。如果另一个标签页正在生成，等那边完成就行。")
+    for item in items:
+      with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+        when = datetime.datetime.fromtimestamp(item["submitted_at"], usage.BEIJING).strftime("%m-%d %H:%M")
+        st.text(f"{when} · {item['model_name']} · {item['prompt'][:40]}", width="stretch")
+        st.button("继续查询", key=f"dam_resume_{item['message']}", icon=":material/sync:",
+                  on_click=_resume, args=(item,))
+        st.button("不要了", key=f"dam_drop_{item['message']}", on_click=_drop, args=(item,))
+
+
+def _resume(item):
+  st.session_state.setdefault("dam_job", item)
+
+
+def _drop(item):
+  if jobs.finish(item, jobs.FAILED):
+    _record(item, False)
 
 
 def preview_width(data: bytes, box: tuple[int, int]) -> int:
@@ -363,7 +479,7 @@ def preview_width(data: bytes, box: tuple[int, int]) -> int:
   return max(1, round(w * min(box[0] / w, box[1] / h, 1)))
 
 
-def _result_gallery(imgs):
+def _result_gallery(imgs, editable=False):
   """生成结果：图片限制在固定的框里，下载按钮不用滚动就能看到；要看细节点「查看大图」"""
   box = PREVIEW_ONE if len(imgs) == 1 else PREVIEW_MANY
   with st.container(horizontal=True, gap="small", key="dam-results"):  # 一行放不下时自动换行
@@ -376,6 +492,18 @@ def _result_gallery(imgs):
                              icon=":material/download:", on_click="ignore", key=f"dl_{img['name']}")
           if st.button("查看大图", width="stretch", icon=":material/zoom_in:", key=f"zoom_{img['name']}"):
             _zoom(img)
+        if editable:
+          _edit_menu(img)
+
+
+def _edit_menu(img):
+  """不用下载再上传，直接接着改"""
+  with st.popover("接着改", icon=":material/edit:", width="stretch", key=f"edit_{img['name']}"):
+    st.button("当参考图", key=f"ref_{img['name']}", icon=":material/add_photo_alternate:", width="stretch",
+              on_click=_pick_reference, args=(img,))
+    for target, label, icon in carry.targets():
+      if st.button(label, key=f"{target}_{img['name']}", icon=icon, width="stretch"):
+        carry.send(target, img["name"], img["bytes"])
 
 
 @st.dialog("查看大图", width="large")
@@ -393,27 +521,52 @@ def _guest_failed(state, job, status, banner):
   status.update(label="生成失败，本次体验未扣除，请稍后重试", state="error")
 
 
-def _recent_section(state):
-  """DAM 历史里最近生成的图：页面断开重连后找回结果（只读，不扣额度）"""
-  with st.container(key="dam-recent").expander("最近生成（DAM 历史）", expanded=bool(state.get("dam_recent"))):
-    st.caption("页面断开或刷新后，之前生成好的图可以在这里找回；这里只读取历史，不会扣额度。")
-    if st.button("加载最近 5 次", key="dam_recent_load"):
+def my_images(user) -> list:
+  """这个用户自己生成的图，新的在前（modules/gallery.py 的存档）"""
+  if not user or user in (usage.GUEST, usage.HISTORY):  # 这两个名字下是访客和早期不知道是谁的图
+    return []
+  return [r for r in gallery.load() if r["user"] == user]
+
+
+def _history_section(state, user):
+  """只列本人的图：平台账号是所有人共用的，不能直接列平台历史"""
+  with st.container(key="dam-recent").expander("我的生成记录"):
+    rows = my_images(user)
+    if not rows:
+      st.caption("还没有生成记录。生成成功的图会自动出现在这里。")
+      return
+    st.caption(f"共 {len(rows)} 张。其他用户看不到你的图，站长可以查看。")
+    limit = state.get("dam_history_limit", HISTORY_PAGE)
+    with st.container(horizontal=True, gap="small", key="dam-history"):
+      for row in rows[:limit]:
+        _history_card(state, row)
+    if len(rows) > limit and st.button("再看一些", key="dam_history_more"):
+      state["dam_history_limit"] = limit + HISTORY_PAGE
+      st.rerun()
+
+
+def _history_card(state, row):
+  key = row["image_id"]
+  with st.container(width=CARD_MIN, gap="small"):
+    path = gallery.image_path(row)
+    when = datetime.datetime.fromtimestamp(row["ts"], usage.BEIJING).strftime("%m-%d %H:%M")
+    if path.exists():
+      data = path.read_bytes()
+      st.image(data, width=preview_width(data, PREVIEW_MANY))
+    st.caption(f"{when} · {row['model']}")
+    st.text(row["prompt"][:40])
+    urls = state.setdefault("dam_history_urls", {})  # 图片编号 → (临时地址, 取到的时间)
+    url, got = urls.get(key, ("", 0))
+    if url and time.time() - got < 900:  # 地址约 20 分钟失效，15 分钟后重新取
+      st.link_button("打开原图", url, width="stretch")
+    elif st.button("获取原图", key=f"dam_orig_{key}", icon=":material/download:", width="stretch"):
       try:
-        dam = get_dam_api()
-        items = dam.recent(5)
-        for it in items:
-          for im in it["images"]:
-            im["url"] = dam.image_url(im["id"])
-        state["dam_recent"] = items
+        with st.spinner("正在获取..."):
+          url = get_dam_api().image_url(key)
+        if not url:
+          raise ValueError("平台没有返回地址，原图可能已被删除")
+        urls[key] = (url, time.time())
       except Exception as e:
-        st.error(f"读取历史失败：{public(e)}")
-    items = state.get("dam_recent")
-    if items == []:
-      st.caption("还没有生成记录")
-    for it in items or []:
-      st.markdown(f"**{it['created']}** · {it['title'][:60]}")
-      cols = st.columns(4)
-      for col, im in zip(cols, it["images"][:4]):
-        if im.get("url"):
-          col.image(im["url"], caption=f"{im.get('width')}×{im.get('height')}", width="stretch")
-          col.link_button("下载原图", im["url"], width="stretch")
+        st.error(f"获取失败：{public(e) or '平台需要重新登录'}")
+      else:
+        st.rerun()

@@ -98,6 +98,9 @@ class FakeDam:
   def capabilities(self, model):
     return {"outputFormats": ["jpeg"], "maxSourceImages": 0}
 
+  def skills(self):
+    return []
+
   def create_conversation(self, *a):
     if self.fail:
       raise RuntimeError("内部地址 10.0.0.1")

@@ -18,6 +18,7 @@ import hmac
 import io
 import json
 import math
+import re
 import threading
 import time
 from email.utils import formatdate
@@ -34,7 +35,7 @@ BASE = "https://ross-api.baozun.com/ddc-dam-backend"
 EXPERT = "DEFAULT"
 MAX_PROMPT = 1000
 # 改了 DamAPI 后加 1：页面的 st.cache_resource 会因此换用新对象（热重载不会清缓存）
-API_VERSION = 10
+API_VERSION = 11
 MAX_N = 4
 QUALITIES = {"标准": "low", "高": "medium", "超高": "high"}  # 与 DAM 前端档位一致
 NETWORK_ERRORS = (requests.ConnectionError, requests.Timeout)
@@ -47,6 +48,12 @@ MAX_POLL_ERRORS = 10
 # 宝尊自己约 15 分钟判「任务运行超时」（2026-12-01 实测在 15 分 06 秒～15 分 26 秒之间）。要比它多等一会儿，才能拿到真正的失败原因
 WAIT_TIMEOUT = 1080
 DONE, FAILED = "COMPLETED", "FAILED"
+SKILLS_KEY = "_skills"  # 技能说明借用 _caps 的磁盘缓存和后台刷新，不会和模型代码重名
+
+
+class JobFailed(ValueError):
+  """平台明确说任务失败了。等结果时的其他错误（断网、超时、下载中断）任务可能还在跑，可以继续查询"""
+
 # 模型列表 / 模型参数的磁盘缓存：服务重启后页面直接用它渲染，不必等登录宝尊和请求 DAM
 OPTIONS_CACHE = Path(__file__).resolve().parents[2] / "data" / "dam_options.json"
 ORIENTATION_NAMES = {"1024x1024": "方图", "1536x1024": "横版", "1024x1536": "竖版", "auto": "自动"}
@@ -167,6 +174,30 @@ def oss_put_headers(bucket, object_key, ctype, creds, date=None):
   sig = base64.b64encode(hmac.new(creds["accessKeySecret"].encode(), to_sign.encode(), hashlib.sha1).digest()).decode()
   return {"Date": date, "Content-Type": ctype, "x-oss-security-token": creds["securityToken"],
           "Authorization": f"OSS {creds['accessKeyId']}:{sig}"}
+
+
+def skill_options(skills: list, descs: dict) -> list:
+  """可以勾选的技能 [{code, name, desc, refs}]：去掉平台强制的；同名的只留一个，优先平台内置的那份（代码不是 skill_ 开头）。
+  refs：True 要有参考图才能用，False 只能在没有参考图时用，None 不限"""
+  usable = [s for s in skills or [] if s.get("code") and s.get("selectable") and not s.get("required")]
+  out, seen = [], set()
+  for s in sorted(usable, key=lambda s: s["code"].startswith("skill_")):  # 内置的排前面，其余保持平台的顺序
+    name = re.sub(r"\s*skill$", "", (s.get("name") or s["code"]).strip(), flags=re.I)
+    if name not in seen:
+      seen.add(name)
+      out.append({"code": s["code"], "name": name, "refs": s.get("whenHasSourceImages"),
+                  "desc": " ".join((descs.get(s["code"]) or "").replace("*", "").split())})
+  return out
+
+
+def skill_error(chosen: list, has_refs: bool) -> str:
+  """选中的技能和参考图是否冲突，chosen 为 skill_options 里的项；空串表示可用"""
+  for s in chosen:
+    if s["refs"] is True and not has_refs:
+      return f"技能「{s['name']}」需要先上传参考图"
+    if s["refs"] is False and has_refs:
+      return f"技能「{s['name']}」不能和参考图一起用"
+  return ""
 
 
 def slow_hint(model: str, size_opt: dict, has_refs: bool) -> str:
@@ -432,6 +463,15 @@ class DamAPI:
             "get", "/api/ai/models/capabilities", params={"model": c}, retries=2))
     return self._options.get("models") or [], self._options.get("defaultModelCode")
 
+  def skills(self) -> list:
+    """可以勾选的技能（见 skill_options）。说明在后台取，取到之前先只显示名字"""
+    if SKILLS_KEY not in self._caps:
+      with self._cache_lock:
+        self._stale.add(SKILLS_KEY)
+    self._refresh_later(SKILLS_KEY, lambda: {
+        s["code"]: s.get("description") or "" for s in self._request("get", "/api/ai/skills", retries=2) or []})
+    return skill_options((self._options or {}).get("skills"), self._caps.get(SKILLS_KEY) or {})
+
   def capabilities(self, model: str) -> dict:
     fetch = lambda: self._request("get", "/api/ai/models/capabilities", params={"model": model}, retries=2)
     if model not in self._caps:
@@ -511,35 +551,20 @@ class DamAPI:
         errors = 0
         status = data.get("status")
         if status == FAILED:
-          raise ValueError(data.get("errorMessage") or "DAM 返回生成失败")
+          raise JobFailed(data.get("errorMessage") or "DAM 返回生成失败")
         if status == DONE:
           images = data.get("images") or []
           if not images:
-            raise ValueError("生成完成，但没有返回图片（可能被审核拦截）")
+            raise JobFailed("生成完成，但没有返回图片（可能被审核拦截）")
           return images
       except NETWORK_ERRORS:
         errors += 1
         if errors >= MAX_POLL_ERRORS:
-          raise ValueError(f"连续 {errors} 次连不上 DAM，任务仍在生成，可稍后到 DAM「素材生成」历史里查看")
+          raise ValueError(f"连续 {errors} 次连不上平台")
       if on_tick:
         on_tick(int(time.time() - start))
       time.sleep(poll_interval)
-    raise TimeoutError(f"生成超时（{timeout // 60} 分钟），最新状态 {status}，可稍后到 DAM 历史里查看")
-
-  def recent(self, limit: int = 5) -> list:
-    """最近生成的结果（DAM 历史，只读）：[{title, created, images: [{id, width, height}]}]。
-    页面会话断开（例如浏览器标签页长时间在后台）后，用它找回已经生成好的图。"""
-    data = self._request("get", "/api/ai/conversations", retries=2, params={
-        "page": 1, "pageSize": limit, "expertCode": EXPERT, "sceneCode": "FREE_PLAY", "scope": "MINE"})
-    out = []
-    for c in (data or {}).get("list") or []:
-      msgs = self._request("get", f"/api/ai/conversations/{c['id']}/messages", retries=2) or []
-      images = [im for m in msgs if m.get("role") == "assistant" and m.get("status") == DONE
-                for im in m.get("images") or []]
-      if images:
-        out.append({"title": c.get("title") or "", "created": (c.get("createdAt") or "")[:16].replace("T", " "),
-                    "images": images})
-    return out
+    raise TimeoutError(f"等了 {timeout // 60} 分钟还没有结果（最新状态 {status}）")
 
   def image_url(self, image_id: int) -> str:
     """原图的临时签名地址（约 20 分钟有效），用于页面预览"""

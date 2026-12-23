@@ -9,7 +9,7 @@ import requests
 import streamlit as st
 from PIL import Image, ImageOps
 
-from modules import usage
+from modules import carry, usage
 from modules.baozun_expand.app import format_timing, public
 from modules.baozun_expand.baozun_api import LoginRequired
 
@@ -116,7 +116,7 @@ def _columns():
 def _uploader(key: str, multiple: bool = True):
   """上传框，返回 [(文件名, 字节)]"""
   up = st.file_uploader("图片", type=TYPES, accept_multiple_files=multiple, key=key, label_visibility="collapsed")
-  ups = (up or []) if multiple else ([up] if up else [])
+  ups = carry.received(key) + ((up or []) if multiple else ([up] if up else []))
   if len(ups) > MAX_FILES:
     st.warning(f"一次最多 {MAX_FILES} 张，只会处理前 {MAX_FILES} 张")
   files = []

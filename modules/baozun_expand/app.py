@@ -9,7 +9,7 @@ import time
 import streamlit as st
 from PIL import Image, ImageOps
 
-from modules import trial
+from modules import carry, trial
 
 from . import stage
 from .baozun_api import BaozunExpandAPI, LoginRequired
@@ -261,6 +261,8 @@ def render_ui():
     uploaded = st.file_uploader(
         "图片", type=["jpg", "jpeg", "png", "webp"], label_visibility="collapsed"
     )
+    if not uploaded and not guest:
+      uploaded = next(iter(carry.received("exp_file")), None)  # 从素材生成带过来的图
     canvas = image = None
     dam_error = ""
     files_error = trial.check_files([(uploaded.name, uploaded.getvalue())]) if guest and uploaded else ""

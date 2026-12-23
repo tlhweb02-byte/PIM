@@ -8,3 +8,5 @@
 /* 矮窗口、窄窗口里描述框矮一些，不占满首屏（仍可拖右下角调高） */
 @media (max-width: 640px) { .st-key-dam_prompt textarea { height: 10rem; } }
 @media (max-height: 500px) { .st-key-dam_prompt textarea { height: 7rem; } }
+/* 选中的技能标签：深色模式下 Streamlit 默认是白底白字，看不清 */
+.st-key-dam_skills [data-tag], .st-key-dam_skills [data-tag] button { color: var(--on-solid); }
