@@ -21,6 +21,9 @@
   #rako-splash a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   @media (min-width: 864px) { html[data-splash] #rako-splash { --g: clamp(2rem, calc((100vw - 60rem) / 6), 5rem); } }
   @media (max-width: 768px) { html[data-splash] #rako-splash { top: calc(8rem + clamp(0px, calc(20vh - 6.8rem), 7vh)); translate: none; width: calc(100vw - 2rem - 22px); } }
+  /* 静态首屏显示期间，网站主体整个先藏着（用户反馈，2026-12-23）：否则 Streamlit 的灰色占位块、样式没到位的正文会和它叠在一起。
+     用 visibility 不用 display，尺寸照常能量，开场动画和导航才排得对 */
+  html[data-splash="on"] :is(#root, #root *, .rako-theme) { visibility: hidden !important; }
   /* 文案已经在屏幕上了，正式的第一屏不再播入场动画，免得消失又浮现一次（其余各屏照旧） */
   html[data-splash] [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > :is(.st-key-home-sec-0, .st-key-home-sec-0 > *, :has(> .st-key-home-sec-0)) { animation: none !important; }
 </style>

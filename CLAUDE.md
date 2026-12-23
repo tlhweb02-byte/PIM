@@ -329,6 +329,7 @@
   - 改完运行 `sudo -u tlhweb .venv/bin/python tools/brand_frontend.py` 就会写进入口页，不用重启。
 - **静态首屏**（用户同意，2026-12-23）：`assets/splash.html` 由 `tools/brand_frontend.py` 写进入口页、放在 `#root` 外面。Streamlit 要下载完脚本、连上服务器才有内容，这段时间先显示首页第一屏的标题、说明和按钮，正式内容就绪后淡出（最多等 30 秒）；只在打开首页时显示。
   - 位置、字号照 `home.css` / `layout.css` 算好，与正式第一屏重合（375～1920 宽 6 种窗口实测）。**改第一屏的文案、版式要同步改它**，文案由 `test_brand` 核对，改后要重启。
+  - 静态首屏显示期间（`data-splash="on"`）整个 `#root` 和深浅开关都是 `visibility: hidden`，就绪后一起出现（用户反馈，2026-12-23）：否则 Streamlit 的灰色骨架占位块、样式没到位的正文会和它叠在一起。不要只藏骨架，也不要改成 `display: none`（开场动画和导航要量尺寸）。
   - 不放 Logo：开场动画会把 Logo 从无到有敲出来，先放一个会闪两次。`<html data-splash="out">` 淡出后要留着，删掉第一屏会重播入场动画。
 - **搜索和分享信息**（用户同意，2026-12-23）：描述、分享卡片、首页标题 `HOME_TITLE` 在 `tools/brand_frontend.py`，其他页面标题仍是「Rako 工作台」。所有网址共用一个入口页，**不要写 canonical / og:url**，否则其他页面不被收录。`robots.txt`、`sitemap.xml`、`og.png`（1200×630，首页截图）在 `seo/`，由 nginx 直接提供；网站地图只列公开页面，要登录或口令的（含 `/cv`）不写，增减公开页面时同步改。
 - **液态玻璃**（用户要求，2026-12-23，参考 `github.com/zminbo1/liquid-glass-ui`）：导航（滚动后变成浮起的胶囊，页顶仍透明）、下拉菜单、弹窗、首页按钮。`assets/glass.js` 按元素尺寸算出折射位移贴图，做成 SVG 滤镜写到 `--lg-lens`；颜色、亮边、退路在 `assets/glass.css`。

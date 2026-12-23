@@ -70,6 +70,7 @@ class BrandTests(unittest.TestCase):
     splash = (ASSETS / "splash.html").read_text(encoding="utf-8")
     self.assertIn(mod_home.SECTIONS[0][2], splash)  # 静态首屏的文案与正式第一屏一致，换过去才不跳
     self.assertIn(mod_home.CTA["AI 服务"], splash)
+    self.assertIn('html[data-splash="on"] :is(#root, #root *, .rako-theme) { visibility: hidden !important; }', splash)  # 加载中的占位块不能透出来
 
   def test_seo_files(self):
     seo = bf.ROOT / "seo"
