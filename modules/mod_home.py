@@ -51,7 +51,7 @@ def _section(i, section, pages):
         link = lambda: st.page_link(target if target.startswith("https://") else pages[target], label=CTA.get(title, "打开"), icon=":material/arrow_forward:")
         if i:
             link()
-        else:  # 第一屏两个按钮并排，窄到放不下才换行；静态首屏 assets/splash.html 里有同样两个，要一起改
+        else:  # 第一屏两个按钮并排，窄到放不下才换行
             with st.container(key="home-cta", horizontal=True):
                 link()
                 st.page_link(pages[TRIAL[0]], label=TRIAL[1], icon=":material/arrow_forward:")

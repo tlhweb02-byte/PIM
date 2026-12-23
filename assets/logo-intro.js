@@ -39,7 +39,7 @@
     const ready = r && r.width && (late || getComputedStyle(root).getPropertyValue("--edge")), key = ready ? [r.left, r.top, r.width, room(r)].join() : "";
     still = key && key === last && !document.hidden ? still + 1 : 0;
     last = key;
-    if (still < 15) return requestAnimationFrame(wait);
+    if (still < 15 || root.dataset.splash === "on") return requestAnimationFrame(wait); // 首页还藏着时（splash.html）只量位置，不单独先播
     try { play(); } catch (e) { finish(); }
   })();
 

@@ -50,7 +50,7 @@
 nav[aria-label="章节"] button::before { content: ""; position: absolute; inset: -5px -19px; }
 nav[aria-label="章节"] button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 
-/* 第一屏两个按钮并排（用户要求，2026-12-23）：第一个实心，第二个「免费试用生图」与其余各屏一样是描边 / 玻璃。尺寸与 splash.html 一致 */
+/* 第一屏两个按钮并排（用户要求，2026-12-23）：第一个实心，第二个「免费试用生图」与其余各屏一样是描边 / 玻璃 */
 .st-key-home-cta { flex-wrap: wrap; gap: 0.75rem; }
 .st-key-home-cta > * { width: auto !important; min-width: 0 !important; flex: none !important; }
 .st-key-home-sec-0 .st-key-home-cta > :nth-child(2) [data-testid="stPageLink"] a { background: transparent; border-color: var(--line-2); color: var(--ink); }

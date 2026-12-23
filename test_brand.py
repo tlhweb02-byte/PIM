@@ -35,7 +35,7 @@ class BrandTests(unittest.TestCase):
     self.assertIn('<meta name="description"', page)
     self.assertIn('content="https://rako.im/og.png"', page)
     self.assertNotIn("canonical", page)  # 所有网址共用入口页，写死首页会让其他页面不被收录
-    self.assertLess(page.index('id="rako-splash"'), page.index('<div id="root">'))
+    self.assertLess(page.index('html[data-splash="on"]'), page.index('<div id="root">'))
     self.assertIn("__pimZhDialog", page)
     self.assertIn("__rakoTheme", page)  # 深色 / 浅色开关
     self.assertIn('=== "light" ? "light" : "dark"', page)  # 默认深色（用户要求）
@@ -65,13 +65,12 @@ class BrandTests(unittest.TestCase):
     self.assertIn(bf.MARK, page)
     self.assertIn("<title>Streamlit</title>", missed)
 
-  def test_splash_matches_home(self):
+  def test_nothing_shows_before_home_ready(self):
     from modules import mod_home
     splash = (ASSETS / "splash.html").read_text(encoding="utf-8")
-    self.assertIn(mod_home.SECTIONS[0][2], splash)  # 静态首屏的文案与正式第一屏一致，换过去才不跳
-    self.assertIn(mod_home.CTA["AI 服务"], splash)
-    self.assertIn(f'<a href="/dam">{mod_home.TRIAL[1]}', splash)
-    self.assertIn('html[data-splash="on"] :is(#root, #root *, .rako-theme) { visibility: hidden !important; }', splash)  # 加载中的占位块不能透出来
+    self.assertIn('html[data-splash="on"] :is(#root, #root *, .rako-theme) { visibility: hidden !important; }', splash)
+    for text in (mod_home.SECTIONS[0][2], mod_home.CTA["AI 服务"], mod_home.TRIAL[1]):  # 不提前透出第一屏文案（用户要求）
+      self.assertNotIn(text, splash)
 
   def test_seo_files(self):
     seo = bf.ROOT / "seo"

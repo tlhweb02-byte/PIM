@@ -40,7 +40,7 @@ def brand(page: str, js: str, title: str = HOME_TITLE, splash: str = ""):
       ("<title>Streamlit</title>", f"<title>{html.escape(title)}</title>"),
       ("You need to enable JavaScript to run this app.", "请在浏览器中启用 JavaScript 后再访问本站。"),
       ("</head>", head),
-      ('<div id="root"></div>', f'{splash}<div id="root"></div>'),  # 静态首屏，放在 root 外面，React 不会动它
+      ('<div id="root"></div>', f'{splash}<div id="root"></div>'),  # 首页准备好之前先藏着，放在 root 外面，React 不会动它
   ):
     if page.count(old) == 1:
       page = page.replace(old, new)
