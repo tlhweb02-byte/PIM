@@ -17,7 +17,7 @@
 2. **改之前备份**，命名为 `原文件名.bak-简短说明`（例如 `dam_api.py.bak-net`）。`.gitignore` 已经忽略 `*.bak-*`。
 3. **改完跑测试**，全部通过才算完成：
    ```bash
-   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_dam_flow test_auth test_trial test_plugin_api test_cv_gate test_expand_api test_scene_store test_scene_uploader test_cv test_cv2
+   cd /opt/pim && sudo -u tlhweb .venv/bin/python -m unittest test_dam test_dam_flow test_auth test_trial test_plugin_api test_cv_gate test_expand_api test_scene_store test_scene_uploader test_cv test_cv2 test_cv3
    ```
    `test_pages`、`test_expand` 等会连真实接口，比较慢，按需运行。
 4. **改完要手动重启**才会生效：`systemctl restart pim`。
@@ -285,7 +285,7 @@
 - `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，有自己的深浅切换（见下）。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（模板在 `deploy/nginx-pim-cv.conf`，改模板后要拷过去再 `nginx -t` + reload）。
   - **访问口令**（2026-12-07 用户要求，做法借鉴 `/vpn`，`modules/cv_gate.py`）：口令在 `secrets.toml` 的 `[cv] password`（现为用户定的 666666），改了即时生效、不用重启；清空则对所有人公开（加口令前的状态）。**只有 `longhui` 账号登录后免口令**（用户选的，其他注册用户也要输；`cv_gate.OWNER` 与 `mod_pc.OWNER` 相同，测试会核对）。
     - 因为 `/cv` 不经过 Streamlit，口令门在 nginx：`/cv` 和 `/cv/` 下**每个文件**都先 `auth_request` 内部子请求 `/_cv/check` → pim-api（`plugin_api.py`）204 放行 / 401 转口令页（named location `@cv_gate`，同样由 pim-api 返回 HTML）；表单 `POST /cv/unlock` 输对后 303 跳回原网址（只允许 `/cv` 下的路径）。pim-api 停了时 auth_request 返回 500，不会放行。改 `cv_gate.py` / `plugin_api.py` 后 `systemctl restart pim-api`，不用重启 pim。
-    - 输对后 30 天免重输：Cookie `pim_cv`（`/cv`、`/cv2` 按路径各写一份，见 `cv_gate.PATHS`，不要改成 `Path=/`，免得发给主站；HttpOnly）存“到期时间 + HMAC 签名”，密钥 `data/cv_cookie.key`（不入库，600），口令参与签名，改口令所有人重输。同一 IP 连续输错 5 次锁 10 分钟（只存内存），不要去掉。
+    - 输对后 30 天免重输：Cookie `pim_cv`（`/cv`、`/cv2`、`/cv3` 按路径各写一份，见 `cv_gate.PATHS`，不要改成 `Path=/`，免得发给主站；HttpOnly）存“到期时间 + HMAC 签名”，密钥 `data/cv_cookie.key`（不入库，600），口令参与签名，改口令所有人重输。同一 IP 连续输错 5 次锁 10 分钟（只存内存），不要去掉。
     - 静态文件的缓存从 `public` 改成 `private`，只让访客自己的浏览器缓存。链接分享（微信等）的预览图拿不到 `og.jpg`，只显示口令页标题。
     - pim-api 不导入 `mod_pc`（会带上 paramiko，pim-api 限 200M 内存）。测试：`test_cv_gate`（离线，本机随机端口起真实服务）。
   - 内容来自 Figma「2026年度作品集」，文案逐字照搬。标题和手写签名是从 Figma 导出的 SVG 轮廓（原字体没有网页授权，不要换成字体文件），图片按图层导出成 WebP；只取画板里看得见的部分（图层里有超出画板的旧内容）。
@@ -328,6 +328,14 @@
   - 楼层红框的位置写在 `src/floors.json`（在 `nk_page1.webp` 里的 y 和高），换长图要一起改。
   - 内容照 Figma 第 18～22 页，**没有 Nike 的业绩数字，不要编**；商品价格 ¥686 是设计稿模板里的占位价。
   - 测试：`test_cv2`（离线）。
+- `/cv3`（作品集第三版，用户要求，2026-12-24：嫌 `/cv2` 整体太长，单独复制一份缩短，`/cv2` 保持不动；网址用户没指定，按顺序取的）：`/cv2` 的成品重新排版，桌面约 49 屏、手机约 55 屏（`/cv2` 是 89 和 71）。没有放进主站导航（用户没要求）。`/cv`、`/cv2` 的设计和动效规矩全部沿用，下面只写不同的地方。
+  - 篇幅按用户的意思分：**Nike 这样的大牌子要最多**，改版后仍要是最长的一章（`t_len.py` 可量）；TUMI、Ray-Ban、Oakley 合并成一章「高端配饰」（底栏叫「配饰」）；Arena 缩减，UGG 和 AI 提效也跟着收短。索引是四张卡（01～04）加「05 AI 提效」。
+  - **不要直接改 `cv3/`**：由 `tools/cv3_build/build.py` 从 `cv2/` + `tools/cv3_build/src/`、`img/` 生成（步骤见那里的 `README.md`）。文字、数字、图片都从 `/cv2` 的页面原样截取，不手抄；`/cv2` 改了内容要重新生成 `/cv3`，业绩数字是否一致由 `test_cv3` 核对。
+  - **`cv3/` 和 `tools/cv3_build/img/` 没有入库**（`.gitignore`）：成品和新增的 13 张图等用户确认后再提交，到时从 `.gitignore` 去掉那两行。生成目录在用户的电脑上，服务器上这一份不要随手删。
+  - 口令：和 `/cv` 同一个（`cv_gate.PATHS`）；以前解锁过的浏览器，第一次打开 `/cv3` 要再输一次。nginx 配置 `/etc/nginx/snippets/pim-cv3.conf`（模板 `deploy/nginx-pim-cv3.conf`），依赖 `pim-cv.conf` 里的 `/_cv_auth` 和 `@cv_gate`。
+  - 手机上成组的小卡片一律横滑（`src/cv3.css` 里 `.bento,.goal4 .g4,.hots,.duo,.ai-two`），新版会员页横滑说明时，上面的样机跟着滚到那一段。
+  - 从下往上展开的图要提前取（`src/cv3.js` 的 `soon`）：展开前是裁掉的，浏览器自带的懒加载会等动画开始才去取，网速慢时对着空框播。新加这类版块要把选择器补进去，`t_slow.py` 可核对。
+  - 测试：`test_cv3`（离线；没有 `cv3/` 目录时跳过）。
 - `/zg`（张歌 · 电商视觉设计作品集，用户要求，2026-12-06）：独立静态网页，**由 nginx 直接提供，不经过 Streamlit**，改文件不用重启 pim。文件在 `zg/`（`index.html`、`zg.css`、`zg.js`、`img/`、`svg/`、`font/`），`/zg/` 下公开访问，**不要放别的文件**。nginx 配置 `/etc/nginx/snippets/pim-zg.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里，备份 `pim.bak-zg`）。没有放进顶部导航和首页（用户没要求）。
   - 内容来自 Figma 文件 `5GGxePQcSRHtjkm26pS8yw` 的画板「张歌 · 电商视觉设计作品集 · 暖调编辑版」（node `114:1474`，24 屏，每屏 1920×1200），文案、坐标、颜色逐项照搬；页面上有电话、邮箱、二维码，所以 `noindex`。
   - 生成方式（`tools/zg_build/`，在本机跑，服务器上没有 Chromium）：Figma MCP 的 `get_design_context` 逐屏取代码 → `extract.py` 从会话记录抽出 → `convert.py` 把 Tailwind 换成内联样式 → `raster.py` 用无头 Chromium 把含位图的图层组按可见区域截成 2 倍 WebP（手机屏里的首页长图整张截，给滚动用；手机外框带透明）→ `build.py` 换图并按图层名挂动效钩子 → `page.py` 按页面用字做字体子集、加 `?v=` 内容哈希。改设计稿后整套重跑，不要手改 `index.html` 里的坐标。

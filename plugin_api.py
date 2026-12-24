@@ -25,10 +25,10 @@ Streamlit 不能提供普通的 HTTP 接口，所以单独起一个小服务（�
 插件界面跑在 Figma 的 iframe 里（Origin 为 null），带不了 Cookie，所以用 Bearer 令牌；
 令牌和网站登录一样存在 sessions 表（只存 SHA-256 摘要），30 天有效，改密码后失效。
 
-作品集 /cv、/cv2 的访问口令也由本服务处理（逻辑在 modules/cv_gate.py，nginx 配置见 deploy/nginx-pim-cv.conf、nginx-pim-cv2.conf）：
+作品集 /cv、/cv2、/cv3 的访问口令也由本服务处理（逻辑在 modules/cv_gate.py，nginx 配置见 deploy/nginx-pim-cv.conf、nginx-pim-cv2.conf、nginx-pim-cv3.conf）：
 - GET  /_cv/check    nginx auth_request 的内部子请求（外部访问不到）：204 放行 / 401 未解锁
-- GET  /cv... /cv2...  nginx 在 401 时转过来的原网址 → 口令页（HTML，状态 401）
-- POST /cv/unlock    口令页表单 → 对了 303 跳回并写 Cookie pim_cv（/cv、/cv2 各一份），错了重新显示口令页
+- GET  /cv... /cv2... /cv3...  nginx 在 401 时转过来的原网址 → 口令页（HTML，状态 401）
+- POST /cv/unlock    口令页表单 → 对了 303 跳回并写 Cookie pim_cv（/cv、/cv2、/cv3 各一份），错了重新显示口令页
 这几个不走 /api/plugin/ 前缀，也不加 CORS 头。
 """
 import hashlib

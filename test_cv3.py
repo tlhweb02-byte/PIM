@@ -1,0 +1,131 @@
+"""作品集第三版（/cv3，/cv2 的精简版）：静态文件齐全、版本号对得上、不混用 /cv 和 /cv2 的文件，合并章节后内容没有丢（离线）。
+
+cv3/ 没有放进代码仓库（原因见 .gitignore），没有这个目录的机器上整组跳过。"""
+import hashlib
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+CV2, CV3 = ROOT / "cv2", ROOT / "cv3"
+PAGES = ("index.html", "cv.css", "late.css", "cv.js", "ugg3d.js")
+NUM = re.compile(r"<b>(?:<svg.*?</svg>)?(?:<em[^>]*>)?([\d.,]+)(?:</em>)?<small>([^<]*)</small>")
+
+
+def part(html, start, end):
+    return html[html.index(f'id="{start}"'):html.index(f'id="{end}"')]
+
+
+@unittest.skipUnless((CV3 / "index.html").is_file(), "这台机器上没有 cv3/")
+class TestCv3(unittest.TestCase):
+    def setUp(self):
+        self.files = {n: (CV3 / n).read_text(encoding="utf-8") for n in PAGES}
+        self.text = "".join(self.files.values())
+        self.html, self.css, self.js = (self.files[n] for n in ("index.html", "cv.css", "cv.js"))
+        self.old = (CV2 / "index.html").read_text(encoding="utf-8")
+        self.nike, self.lux, self.ai = part(self.html, "nike", "arena"), part(self.html, "lux", "ai"), part(self.html, "ai", "end")
+
+    def test_资源都存在且版本号对得上(self):
+        refs = re.findall(r"(?<!rako\.im)/cv3/([\w./-]+\.(?:webp|svg|jpg|css|js|woff2))(\?v=\w+)?", self.text)
+        self.assertGreater(len(refs), 300)
+        for name, ver in sorted(set(refs)):  # 浏览器缓存 7 天，改了文件没换版本号会看到旧的
+            self.assertEqual(ver, "?v=" + hashlib.sha1((CV3 / name).read_bytes()).hexdigest()[:8], name)
+
+    def test_没有混用前两版的文件(self):  # 三个版本各用各的目录，改一个不影响别的
+        self.assertEqual([], re.findall(r'["\'(]/cv2?/[^"\')]*', self.text))
+        self.assertIn('content="https://rako.im/cv3"', self.html)
+
+    def test_没有多余文件(self):
+        names = {p.relative_to(CV3).as_posix() for p in CV3.rglob("*") if p.is_file() and ".bak-" not in p.name}
+        self.assertEqual([], sorted(n for n in names if "/cv3/" + n not in self.text and n not in ("index.html", "font/OFL.txt")))
+
+    def test_没有外部脚本和临时地址(self):
+        for bad in ("figd_", "figma.com/api", "s3-alpha"):
+            self.assertNotIn(bad, self.text)
+        self.assertFalse(re.findall(r'<script[^>]+src="https?:', self.html))
+        self.assertIn("noindex", re.search(r'<meta name="robots"[^>]+>', self.html)[0])  # 页面上有电话、邮箱
+
+    def test_导航和索引(self):
+        ids = re.findall(r' id="([\w-]+)"', self.html)
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual([], [a for a in re.findall(r'href="#([\w-]+)"', self.html) if a not in ids])
+        cards = re.findall(r'<a href="#(\w+)" class="icard .*?<i aria-hidden="true">(\d\d)</i>', self.html)
+        self.assertEqual([("ugg", "01"), ("nike", "02"), ("arena", "03"), ("lux", "04")], cards)
+        self.assertRegex(self.html, r'<a href="#ai" class="aigo[^>]*><i aria-hidden="true">05</i>')
+        self.assertIn('<a href="#ugg">UGG</a><a href="#nike">Nike</a><a href="#arena">Arena</a><a href="#lux">配饰</a><a href="#ai">AI</a>', self.html)
+
+    def test_三个配饰品牌合成一章(self):
+        self.assertEqual(5, self.html.count('<div class="chapter'))  # UGG、Nike、Arena、高端配饰、AI 提效
+        for b in ("tumi", "rayban", "oakley"):
+            self.assertIn(f'id="{b}"', self.lux)
+            self.assertIn(f'<a class="lx-go" href="#{b}"', self.lux)
+
+    def test_数字和第二版一致(self):  # 业绩数字不要在这里改；/cv2 改了数字，要重新生成 /cv3
+        a, b = set(NUM.findall(self.old)), set(NUM.findall(self.html))
+        self.assertGreater(len(a), 30)
+        self.assertEqual(a, b)
+
+    def test_Nike_只加不减(self):  # 用户要求大牌子篇幅多一点
+        old = part(self.old, "nike", "arena")
+        imgs = lambda s: set(re.findall(r"/((?:img|svg)/[\w.-]+\.(?:webp|svg))", s))
+        self.assertEqual(set(), imgs(old) - imgs(self.nike))
+        self.assertEqual([], [t for t in re.findall(r">([^<>]*[\u4e00-\u9fff][^<>]*)<", old) if t not in self.nike])
+        self.assertEqual(7, len(set(re.findall(r"/img/(kv_\w+)\.webp", self.nike))))
+        self.assertEqual(4, len(set(re.findall(r"/img/(nk_t\d)\.webp", self.nike))))
+        self.assertIn("nk-lay", self.nike)
+
+    def test_AI_章节的插件和六步对得上(self):
+        # 导航标签、插件、总览卡片一一对应；脚本按 data-k 切换，少一个就会错位
+        nav = re.findall(r'data-k="(\d)"><button type="button">([^<]+)</button>', self.ai)
+        art = re.findall(r'<article class="ai-art ai-\w" id="ai-p(\d)" data-k="(\d)" data-title="([^"]+)"', self.ai)
+        cards = re.findall(r'<a href="#ai-p(\d)" class="ai-cd.*?<b>([^<]+)</b>', self.ai)
+        self.assertEqual(["表格转稿", "妙笔排图", "切图命名", "图层搬家"], [t for _, t in nav])
+        self.assertEqual([(str(int(k) + 1), k, t) for k, t in nav], art)
+        self.assertEqual([(i, t) for i, _, t in art], cards)
+        flow = re.findall(r'<li data-k="(\d)" style="--c:[^"]+"><button type="button"><i>(\d)</i><b>([^<]+)</b>', self.ai)
+        self.assertEqual([(str(i), str(i + 1), t) for i, t in enumerate(("派单", "规划", "制作", "审核", "返工", "收货"))], flow)
+
+    def test_AI_章节的说明和出处(self):
+        for s in ("商品和订单均为虚构", "截图均为演示数据", "cloud-cat-quota（MIT 许可）", "也不是 Anthropic 官方产品", "非官方软件"):
+            self.assertIn(s, self.ai)
+        # 「Rako 工作台」只指 work.rako.im 的派单系统，主站上的叫「网页工具」
+        self.assertNotIn("设计与运营的自动化工具", self.html)
+        self.assertNotIn("Rako Workbench", self.html)
+
+    def test_楼层在长图里的位置(self):
+        # data-y / data-h 是楼层在 nk_page1.webp（750×4679）里的位置，红框和手机滚动都按它算
+        floors = [tuple(map(int, m)) for m in re.findall(r'<li data-k="(\d)" data-y="(\d+)" data-h="(\d+)">', self.nike)]
+        self.assertEqual(list(range(7)), [k for k, _, _ in floors])
+        self.assertIn('width="750" height="4679"', self.nike)
+        end = 0
+        for _, y, h in floors:
+            self.assertGreaterEqual(y, end)
+            end = y + h
+        self.assertLessEqual(end, 4679)
+
+    def test_不靠动画也能看全(self):
+        # 钉住、叠放、裁切的规则都要带 .js 前缀：没有脚本、打印时是普通排版
+        for rule in (".js .nk-ph figure{position:absolute", ".js .ai-plug .ai-art{grid-area:1/1", ".js .ai-fl figure{position:absolute", ".js .ra button{clip-path:"):
+            self.assertIn(rule, self.css)
+        self.assertNotRegex(self.css, r"(?m)^\.nk-(ph|fl) figure\{position:absolute")
+        self.assertNotRegex(self.css, r"(?m)^\.ai-(art|fl figure|nav)\{[^}]*(position:absolute|visibility:hidden)")
+        self.assertIn("const sweep = ", self.js)  # 漏掉「进入视口」通知时的兜底
+
+    def test_裁掉的图会提前取(self):
+        # 展开前被裁掉的图，浏览器要等动画开始才去取；soon 在版块离屏幕一屏半时先取。名单里的版块改了名要一起改
+        names = re.search(r'\$\$\("([^"]+)"\)\.forEach\(\(el\) => soon\.observe\(el\)\)', self.js)[1].split(",")
+        self.assertGreaterEqual(len(names), 7)
+        for n in names:
+            self.assertRegex(self.html, rf'class="[^"]*(?<![\w-]){re.escape(n[1:])}(?![\w-])', n)
+
+    def test_字体是子集且不含专有字体(self):
+        fonts = list((CV3 / "font").glob("*.woff2"))
+        self.assertGreater(len(fonts), 15)
+        self.assertLess(sum(f.stat().st_size for f in fonts), 420_000)
+        self.assertTrue((CV3 / "font" / "OFL.txt").is_file())
+        for f in fonts:  # 苹方、SF Pro、Gotham 和 Nike 品牌字体没有网页授权，不要上传
+            self.assertIsNone(re.search(r"pingfang|sfpro|sf-pro|gotham|futura|helvetica", f.name, re.I))
+
+
+if __name__ == "__main__":
+    unittest.main()

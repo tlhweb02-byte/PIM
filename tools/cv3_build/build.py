@@ -1,0 +1,207 @@
+"""生成 /cv3：/cv2 的精简版。TUMI、Ray-Ban、Oakley 合并成「高端配饰」一章，Arena、UGG、AI 收短，Nike 加三段。
+用法：python -X utf8 build.py <cv2 目录> <源文件目录 src> <新增图片目录 img> <输出目录>
+文字、数字、图片都用 cut() 从 /cv2 的页面里原样截取再重新排版，不手抄；/cv2 改版后截不到会直接报错。
+输出目录会整个重建。字体（src/font/*.woff2）按实际用字由 glyphs.py + font.py 生成。"""
+import hashlib, re, shutil, sys
+from pathlib import Path
+CV, SRC, IMG, OUT = map(Path, sys.argv[1:5])
+rd = lambda p: Path(p).read_text(encoding="utf-8")
+clean = lambda s: re.sub(r"\?v=\w{8}", "", s).replace("/cv2/", "/cv3/")
+def put(s, old, new, n=1):  # 原文必须正好出现 n 次，免得 /cv2 改版后悄悄插错位置
+    assert s.count(old) == n, f"找到 {s.count(old)} 处，应为 {n} 处：{old[:90]}"
+    return s.replace(old, new)
+def cut(s, a, b, k=0):  # 从第 k 个 a 开始，截到其后第一个 b（两头都含）
+    i = -1
+    for _ in range(k + 1): i = s.index(a, i + 1)
+    return s[i:s.index(b, i) + len(b)]
+def inner(s, a, b, k=0): return cut(s, a, b, k)[len(a):-len(b)]
+def secs(s): return re.findall(r"<section\b.*?</section>", s, re.S)
+def pick(s, key):  # 含 key 的那一个版块
+    r = [x for x in secs(s) if key in x[:x.index(">") + 1]]; assert len(r) == 1, (key, len(r)); return r[0]
+still = lambda s: s.replace(' class="rv"', "").replace(' rv"', '"')  # 去掉单独的出现动画，跟着整张卡片一起出现
+btns = lambda s, cls: re.findall(rf'<button class="{cls}".*?</button>', s, re.S)
+def one(s, pat): r = re.findall(pat, s, re.S); assert len(r) == 1, (pat, len(r)); return r[0]
+src = lambda n: rd(SRC / n)
+def fill(t, **k):
+    for a, b in k.items(): t = put(t, "{{" + a + "}}", b, t.count("{{" + a + "}}") or 1)
+    assert "{{" not in t, re.findall(r"\{\{\w+\}\}", t); return t
+
+h = clean(rd(CV / "index.html"))
+at = [m.start() for m in re.finditer('<div class="chapter[^"]*"', h)]; end = h.index('<section class="sec end" id="end"'); assert len(at) == 7
+UGG, NIKE, ARENA, TUMI, RB, OAK, AI = (h[a:b].rstrip() for a, b in zip(at, at[1:] + [end]))
+head, tail = h[:at[0]], h[end:]
+for n, s in dict(ugg=UGG, nike=NIKE, arena=ARENA, tumi=TUMI, rayban=RB, oakley=OAK, ai=AI).items(): assert f'id="{n}"' in s, n
+
+# ---- 几个反复用到的小块 ----
+def ratio(b): w, hh = map(int, re.search(r'width="(\d+)" height="(\d+)"', b).groups()); return f"{w / hh:.4f}"
+def row(s):  # 三张视觉图排成一行，等高
+    g = btns(s, "shot clip"); assert len(g) == 3
+    return '<section class="sec g-sec"><div class="g-row">' + "".join(b.replace("<button ", f'<button style="--ar:{ratio(b)}" ', 1) for b in g) + "</div></section>"
+def nums(s, k=0): return still(cut(s, '<div class="nums', "</div></div>", k))
+def pages(s, tag=""):  # 五列页面：比卡片宽，电脑端随滚动横移，手机上横滑
+    g = btns(s, "col"); assert len(g) == 5
+    g = [re.sub(r' data-drift="[^"]*"', "", b).replace('class="col"', 'class="tp-pg"') for b in g]
+    return f'<div class="tp-pages"{tag}>' + "".join(g) + "</div>"
+def longs(s):  # 三张长图的缩略图，点开看完整的
+    g = btns(s, "pil"); assert len(g) == 3
+    return '<div class="tp-lg">' + "".join(re.sub(r' data-(?:tip|drift)="[^"]*"', "", b).replace('class="pil"', 'class="tp-l"').replace("<button ", f'<button aria-label="看长图：{one(b, chr(34).join(["alt=", "(.*?)", ""]))}" ', 1) for b in g) + '<span aria-hidden="true">点击看长图</span></div>'
+def feats(s):  # 三个亮点：小圆图加名称
+    r = re.findall(r'<div class="feat rv"[^>]*><div>(<img .*?>)</div><span>(.*?)</span></div>', s); assert len(r) == 3
+    return '<ul class="tp-ft">' + "".join(f"<li>{im}{t}</li>" for im, t in r) + "</ul>"
+def sents(s, *k):  # 从正文里取第 k 句（保留加粗）；按句号切，标签不配对就报错
+    b = inner(s, '<p class="body rv">', "</p>").replace("<br>", ""); p = re.findall(r".*?。(?:</strong>)?", b); t = "".join(p[i] for i in k)
+    assert t.count("<strong>") == t.count("</strong>"), t; return f'<p class="body">{t}</p>'
+def phone(s, name, x, y, w, drift, mouse, z=1):
+    im = one(s, rf'(<img src="/cv3/img/{name}\.webp".*?>)')
+    return f'<div class="tp-p" style="--x:{x};--y:{y};--w:{w};z-index:{z}" data-drift="{drift}" data-mouse="{mouse}">{im}</div>'
+def bg(s, name): return '<div class="tp-bg">' + one(s, rf'(<img src="/cv3/img/{name}\.webp".*?>)') + "</div>"
+title = lambda s, svg: one(s, rf'(<h3 class="art wipe "><img src="/cv3/svg/{svg}\.svg".*?</h3>)')
+ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg>'
+
+# ---- 高端配饰：TUMI、Ray-Ban、Oakley 三个品牌一章 ----
+def brand(s, bid, name, kind, hero, pos):
+    t = still(inner(s, '<div class="brand-txt">', '<p class="note'))
+    im = one(s, rf'(<img src="/cv3/img/{hero}\.webp".*?>)')
+    return f'<article class="lx-i {bid}"><div class="lx-b">{im}</div><div class="lx-t rv" style="--d:{pos}"><p class="lx-k">{kind}</p>{t}</div><a class="lx-go" href="#{bid}" aria-label="看 {name} 的专题">{ARROW}</a></article>'
+kinds = dict(re.findall(r'class="icard tilt rv k-(\w+)".*?<small>(.*?)</small>', h))
+note = still(cut(TUMI, '<p class="note', "</p>"))
+assert note in still(RB) and note in still(OAK)  # 三家的注释是同一句
+strip = "".join(f'<li style="--ar:{ratio(b)}">' + b.replace("shot clip", "plain").replace("<img ", "<img draggable=false ") + "</li>" for s in (TUMI, RB, OAK) for b in btns(s, "shot clip"))
+strip = re.sub(r'data-lb="\w+_1"', 'data-lb="lux"', strip); assert strip.count('data-lb="lux"') == 9
+def wide(s, svg, *k):  # 宽卡：标题、一两句说明、数字、五列页面
+    ac = one(s, r'<section class="sec cols" style="(--ac:#\w+)"')
+    return f'<article class="tp tp-w rv" style="{ac}"><div class="tp-h"><div>{title(s, svg)}{sents(s, *k)}</div>{nums(s)}</div>{pages(s, " data-pan")}</article>'
+cols = pick(TUMI, "sec cols"); st = pick(TUMI, "stage inv")
+t1 = wide(cols, "t_618", 0, 2)
+t2 = ('<article class="tp tp-n rv" style="--d:1">' + bg(st, "bg_30") + phone(st, "p30a", 40, 232, 330, .05, 12) + phone(st, "p30b", 226, 96, 350, -.05, -16, 2) + longs(TUMI)
+      + '<div class="tp-logo">' + one(st, r'(<img src="/cv3/svg/logo_tumi_mc\.svg".*?>)') + '</div><div class="tp-t"><h3>' + one(st, r"<b>(TUMI × McLaren Campaign)</b>") + "</h3>" + sents(TUMI[TUMI.index("story night"):], 0) + nums(st) + feats(TUMI) + "</div></article>")
+rev = pick(RB, 'class="rev"'); r6 = pick(RB, "rb618")
+r1 = ('<article class="tp tp-n rev3 rv">' + bg(rev, "hero_rev") + longs(RB[RB.index('class="rev"'):]) + '<div class="lens" data-mouse="-20">' + one(rev, r'(<img src="/cv3/img/lens\.webp".*?>)') + "</div>"
+      + '<div class="tp-t">' + still(cut(rev, "<h3", "</h3>")) + sents(RB[RB.index("story night"):], 1) + nums(rev) + feats(RB) + "</div></article>")
+r2 = ('<article class="tp tp-w tp-red rv" style="--d:1">' + bg(r6, "bg_34") + '<div class="tp-h"><div>' + title(r6, "t_rb618") + '<p class="tp-tags">' + still(one(r6, r'<p class="rv">(.*?)</p>')) + "</p></div></div>"
+      + '<div class="tp-4">' + "".join(re.findall(r'<div class="bob".*?</div>', r6)) + '</div><div class="tp-foot">' + sents(RB[RB.index("story wide"):], 1) + longs(RB[:RB.index('class="rev"')]) + "</div></article>")
+ocol = pick(OAK, "sec cols"); ost = pick(OAK, "stage inv")
+o1 = wide(ocol, "t_oak", 0, 1)
+o2 = ('<article class="tp tp-n rv" style="--d:1">' + bg(ost, "bg_41") + phone(ost, "p41a", 46, 196, 190, .04, 8) + phone(ost, "p41b", 196, 150, 190, 0, -8, 2) + phone(ost, "p41c", 346, 104, 190, -.04, -16, 3) + longs(OAK)
+      + '<div class="tp-logo wh">' + one(ost, r'(<img src="/cv3/svg/logo_oakley\.svg".*?>)') + '</div><div class="tp-t"><h3>' + one(ost, r"<b>(BIKE Campaign)</b>") + "</h3>" + sents(OAK[OAK.index('class="sec story'):], 0) + nums(ost) + feats(OAK) + "</div></article>")
+rows = lambda bid, name, a, b, cls="": f'<section class="sec tps{cls}" id="{bid}" data-title="{name}"><div class="tp-row">{a}{b}</div></section>'
+LUX = ('<div class="chapter"><section class="brand lx" id="lux" data-title="高端配饰"><div class="lx-g">'
+       + brand(TUMI, "tumi", "TUMI", kinds["tumi"], "hero_tumi", 0) + brand(RB, "rayban", "Ray-Ban", kinds["rayban"], "hero_rb", 1) + brand(OAK, "oakley", "Oakley", kinds["oakley"], "hero_oakley", 2)
+       + f'</div>{note.replace("note", "note lx-n")}</section>\n<section class="sec lx-s"><div class="strip" data-rail><ul>{strip}</ul><ul aria-hidden="true">{strip}</ul></div></section>\n'
+       + rows("tumi", "TUMI", t1, t2) + "\n" + rows("rayban", "Ray-Ban", r1, r2, " flip") + "\n" + rows("oakley", "Oakley", o1, o2, " last") + "</div>")
+
+# ---- Arena：问题 → 方案 → 结果 ----
+slim = lambda s: s.replace('class="part ', 'class="part slim ', 1)
+def full(s, svg, *k):  # 通栏卡：左边文字，右边五列页面
+    ac = one(s, r'<section class="sec cols" style="(--ac:#\w+)"')
+    return f'<article class="tp tp-w tp-f rv" style="{ac}"><div class="tp-h"><div>{title(s, svg)}{sents(s, *k)}</div>{nums(s)}</div>{pages(s)}</article>'
+bgp, oldp, sv = pick(ARENA, "dark bgp"), pick(ARENA, "dark oldp"), pick(ARENA, "dark survey")
+mq = re.findall(r'<div class="mq" style="--s:\d+s;--dir:(?:normal|reverse);--o:-\.\d+"><ul>(.*?)</ul>', sv); assert len(mq) == 5
+def lane(sec, d, *k): u = "".join(mq[i] for i in k); return f'<div class="mq" style="--s:{sec}s;--dir:{d};--o:-.2"><ul>{u}</ul><ul aria-hidden="true">{u}</ul></div>'
+lanes = lane(104, "normal", 0, 2) + lane(122, "reverse", 1, 3, 4); assert lanes.count("<li>") == 36  # 18 条反馈都在，两行跑马灯
+AQ = ('<section class="dark nk-top aq"><div class="aq-g"><div class="aq-l">' + inner(bgp, "<section class=\"dark bgp\"><div>", '<p class="label">')
+      + '</div><div class="aq-r">' + cut(oldp, '<p class="label">', "</p>") + inner(oldp, '<div class="center">', "</div>") + cut(oldp, '<div class="olds">', "</figure></div>") + "</div></div>"
+      + '<div class="aq-s">' + cut(sv, "<h3", "</h3>").replace("<br>", "") + cut(sv, '<div class="whys">', "</b></div></div>") + f'</div><div class="mqs">{lanes}</div>' + cut(sv, "<footer>", "</footer>") + "</section>")
+newp, n = re.subn(r'(<div class="side(?: r)?"><h4 .*?</h4>)(.*?</button>)(?=</div>)', r'\1<div class="hots">\2</div>', pick(ARENA, "sec newp"), flags=re.S); assert n == 2 and newp.count('class="hot rv"') == 5
+ARENA3 = "\n".join(['<div class="chapter">' + pick(ARENA, "brand l"), row(ARENA), slim(pick(ARENA, "part blue")), AQ, newp, pick(ARENA, "dark data"),
+                    '<section class="sec nk-top tps one">' + full(pick(ARENA, "sec cols"), "t_88", 0, 1) + "</section></div>"])
+
+# ---- UGG ----
+g3, g4, jd, col, camp = pick(UGG, "sec goal3"), pick(UGG, "sec goal4"), pick(UGG, "sec cols"), pick(UGG, 'stage inv"'), pick(UGG, "stage inv dim low wall")
+aw, sc = pick(UGG, "award"), pick(UGG, 'class="scan"')
+aw = put(aw, "</p></div></section>", "</p>" + f'<div class="aw-q"><p class="rv">{one(sc, r't_scan[^>]*? alt="(.*?)"')}</p>' + cut(sc, '<div class="qrs">', "</figure></div>") + cut(sc, '<p class="dl rv">', "</p>") + "</div></div></section>")
+g3 = put(put(g3, '<div class="steps">', '<div class="g3-g"><div class="steps">'), "</div></section>", "</div></div></section>")
+g4 = put(g4, cut(g4, '<div class="g3-h">', "</div>") + cut(g4, '<p class="body rv">', "</p>"), '<div class="g4-h">' + title(g4, "t_goal4") + cut(g4, '<p class="body rv">', "</p>") + cut(g4, '<p class="label">', "</p>") + "</div>")
+tools = cut(g4, '<div class="bx tools rv">', "</div>")
+g4 = put(g4, "</div></div>" + tools, "</div>" + tools.replace("bx tools rv", "tools") + "</div>")
+g2 = put(pick(UGG, "sec goal2"), 'class="sec goal2"', 'class="sec nk-top goal2"')
+g2 = put(put(g2, '<div class="bx color rv">', '<div class="bx2"><div class="bx color rv">'), '<div class="bx space rv">', '</div><div class="bx space rv">')
+story = UGG[UGG.index('class="sec story'):]
+u1 = wide(jd, "t_jd", 0, 1)
+u2 = ('<article class="tp tp-n ug2 rv" style="--d:1">' + bg(col, "bg_13") + phone(col, "p13a", 20, 330, 390, .05, 12) + phone(col, "p13b", 270, 150, 460, -.05, -16, 2)
+      + '<div class="tp-logo">' + one(col, r'(<img src="/cv3/svg/logo_ugg\.svg".*?>)') + '</div><div class="tp-t"><h3>' + "<br>".join(re.findall(r"<b>(.*?)</b>", cut(col, '<div class="so b">', "</div>"))) + "</h3></div></article>")
+def cph(name, x, y, w, drift, mouse, z): return phone(camp, name, x, y, w, drift, mouse, z)
+CAMP = ('<section class="cf nk-top"><div class="stage-bg">' + one(camp, r'(<img src="/cv3/img/bg_16\.webp".*?>)') + '</div><div class="cf-v">' + cph("p16a", 60, 350, 456, .05, 10, 1) + cph("p16c", 627, 350, 456, .05, 10, 1) + cph("p16b", 174, 207, 960, -.03, -14, 2)
+        + '</div><div class="cf-t rv"><div class="cf-h">' + one(camp, r'(<img src="/cv3/svg/logo_ugg\.svg".*?>)') + cut(camp, '<p class="label">', "</p>") + "</div><h3>" + one(camp, r"<b>(UGG Campaign)</b>") + "</h3>" + sents(story, 0, 1)
+        + '<div class="nums">' + cut(camp, '<div class="num">', "</b></div>") + "</div>" + feats(UGG) + longs(UGG) + "</div></section>")
+UGG3 = "\n".join(['<div class="chapter">' + pick(UGG, "brand l"), row(UGG), slim(pick(UGG, "part gold")), pick(UGG, "goal1"), aw, g2, g3, g4,
+                  '<section class="sec tps last ugr"><div class="tp-row">' + u1 + u2 + "</div></section>", pick(UGG, "sec ips"), CAMP + "</div>"])
+
+# ---- Nike：原有内容全部保留，画廊排成一行，另加三段：暗场鞋款、七种比例、四套楼层模板 ----
+ruler = cut(pick(NIKE, "nk-show"), '<div class="nk-ruler"', "<i></i></div>")
+def im3(name, w, h, alt, more=""): return f'<img src="/cv3/img/{name}.webp" width="{w}" height="{h}" alt="{alt}" loading="lazy" decoding="async"{more}>'
+RA = [("2x1", 1800, 900), ("16x9", 1700, 954), ("1x1", 1116, 1116), ("5x2", 2200, 880), ("3x4", 837, 1116), ("9x16", 627, 1116), ("1x2", 558, 1116)]
+def ra(k, n, w, hh):  # 先露出正中的方图，再展开成自己的比例
+    t = n.replace("x", ":"); a = w / hh
+    return (f'<li class="rv" style="--ar:{a:.4f};--ix:{max(0, (1 - 1 / a) / 2) * 100:.1f}%;--iy:{max(0, (1 - a) / 2) * 100:.1f}%;--d:{k % 3 if k < 3 else k - 3}"><button type="button" data-lb="nike_ra" aria-label="看大图：{t}">'
+            + im3("kv_" + n, w, hh, f"Nike Revolution 8 跑步鞋主视觉，{t} 画幅") + f"</button><span><i></i>{t}</span></li>")
+TP = [("nk_t1", 1285, "鞋履趋势有备而来", "排行式", "01 放大，02-04 并排"), ("nk_t2", 1329, "NIKE 经典系列", "系列式", "胶囊标签切换系列"), ("nk_t3", 1402, "早冬新装备 礼遇升温", "场景式", "角标提示天气"), ("nk_t4", 1333, "男生清凉感穿搭", "穿搭式", "一大两小，其余横滑")]
+def tp(k, n, hh, name, b, t): return f'<figure class="nk-tp rv" style="--d:{k}"><figcaption><b>{b}</b><span>{t}</span></figcaption><button type="button" data-lb="nike_tp" aria-label="看大图：{name}">' + im3(n, 726, hh, "商品楼层模板：" + name) + "</button></figure>"
+nk = src("nike.html"); part = lambda k: re.search(rf"<!--@{k}-->\n(.*?)\n(?=<!--@|$)", nk, re.S)[1]
+LAY = fill(part("lay"), RULER=ruler)
+RATIO = fill(part("ratio"), LIST="".join(ra(k, *r) for k, r in enumerate(RA)))
+TPL = fill(part("tpl"), LIST="".join(tp(k, *r) for k, r in enumerate(TP)))
+gal = one(NIKE, r'(<section class="sec"><div class="gal g12">.*?</section>)')
+NIKE3 = put(put(NIKE, gal, row(gal) + "\n" + LAY), 'class="nk-pin nk-guide"', 'class="nk-pin nk-top nk-guide"')
+a = pick(NIKE, "nk-nodes"); NIKE3 = put(NIKE3, a, a + "\n" + RATIO)
+a = pick(NIKE, "nk-floors"); NIKE3 = put(NIKE3, a, a + "\n" + TPL)
+assert len(secs(NIKE3)) == len(secs(NIKE)) + 3
+
+# ---- AI：版面收紧（见 cv3.css），文字全留；「网页工具」卡片里的首页截图去掉，后面那一屏还会讲到 ----
+AI3 = put(AI, cut(AI, '<div class="st">', "</div>"), "")
+AI3 = put(put(AI3, '<div class="ai-dk"><h4>', '<div class="duo"><div class="ai-dk"><h4>', 4), "</article>", "</div></article>", 4)  # 四款插件：示意图加要点
+AI3 = put(put(AI3, '<div class="ai-lt b1 rv">', '<div class="duo"><div class="ai-lt b1 rv">'), '<div class="ai-o b3 rv">', '</div><div class="ai-o b3 rv">')
+a = cut(AI3, '<div class="ai-p b4 rv"', "</section>"); AI3 = put(AI3, a, '<div class="duo">' + put(a, '</div></div></div>\n<p class="ai-note', '</div></div></div></div>\n<p class="ai-note'))
+
+# ---- index.html ----
+h = head + UGG3 + "\n" + NIKE3 + "\n" + ARENA3 + "\n" + LUX + "\n" + AI3 + "\n" + tail
+h = put(h, '<a href="#tumi">TUMI</a><a href="#rayban">Ray-Ban</a><a href="#oakley">Oakley</a><a href="#ai">AI</a>', '<a href="#lux">配饰</a><a href="#ai">AI</a>')
+a = h.index('<a href="#tumi" class="icard'); b = h.index('<a href="#ai" class="aigo')
+h = h[:a] + '<a href="#lux" class="icard tilt rv k-lux" style="--d:3"><i aria-hidden="true">04</i><span><b>高端配饰</b><small>TUMI · Ray-Ban · Oakley</small></span></a>' + h[b:]
+h = put(h, 'class="aigo rv" style="--d:6"><i aria-hidden="true">07</i>', 'class="aigo rv" style="--d:4"><i aria-hidden="true">05</i>')
+h = h.replace('content="https://rako.im/cv2"', 'content="https://rako.im/cv3"')
+
+# ---- cv.css / late.css ----
+c = clean(rd(CV / "cv.css"))
+c = put(c, "/* 龙辉作品集第二版（/cv2，在 /cv 上加了 Nike 和 AI 提效两章）。", "/* 龙辉作品集第三版（/cv3，第二版的精简版：三个配饰品牌合成一章，其余章节收短，Nike 加长）。")
+c = put(c, ".dm,.d2 b,.d2 b i{corner-shape:superellipse(1.7)}", ".dm,.d2 b,.d2 b i,.tp,.tp-pg,.tp-l,.strip .plain,.nk-tp button{corner-shape:superellipse(1.7)}")
+c = put(c, ".chapter>.nk-rules:last-child){", ".chapter>.nk-rules:last-child,.chapter>.nk-top.one:last-child,.chapter>.cf:last-child){", 2)
+c = put(c, "grid-template-columns:repeat(6,1fr);gap:calc(20*var(--u))}", "grid-template-columns:repeat(4,1fr);gap:calc(20*var(--u))}")
+c, n = re.subn(r"\.ai-ben>\*(?!\+)", ".ai-ben :where(.b1,.b2,.b3,.b4,.b5)", c); assert n == 4, n  # 成对的卡片多包了一层
+x = src("cv3.css"); i = x.index("@media (max-width:820px){")
+m = "/* ---- 看大图 / 提示 ---- */"; c = put(c, m, x[:i] + m)
+m = "/* ---- 字体：逐段对应设计稿 ---- */"; c = put(c, m, "/* ---- 第三版：手机与桌面 ---- */\n" + x[i:] + m)
+l = clean(rd(CV / "late.css"))
+l, n = re.subn(r"@font-face\{[^}]*/nk-(?:ext|han)-\d+\.woff2[^}]*\}\n?", "", l); assert n == 6, n  # 补充子集已并进各字重的主文件（font.py）
+l, n = re.subn(r"/\* Nike、AI 提效两章新用到的字[^*]*\*/\n", "", l); assert n == 1
+
+# ---- cv.js ----
+j = clean(rd(CV / "cv.js"))
+j = put(j, "// 龙辉作品集第二版（/cv2）：", "// 龙辉作品集第三版（/cv3）：")
+j = put(j, '  const rail = $("[data-rail]");\n  if (rail) {', '  $$("[data-rail]").forEach((rail) => {')
+j = put(j, "requestAnimationFrame(run); };\n    requestAnimationFrame(run);\n  }\n\n  // 手机横滑区", "requestAnimationFrame(run); };\n    requestAnimationFrame(run);\n  });\n\n  // 手机横滑区")
+j = put(j, "seen = es[0].isIntersecting).observe(rail);", 'seen = es[0].isIntersecting).observe(rail);\n    // 快滚到时把整条的图都取好，免得横移时一张张冒出来\n    const pre = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; pre.disconnect(); $$("img", rail).forEach((im) => { im.loading = "eager"; }); }, { rootMargin: "60% 0px" }); pre.observe(rail);')
+j = put(j, ".ai-four,.ai-fl\").forEach", ".ai-four,.ai-fl,.tp-pages,.nk-tps,.bento,.goal4 .g4,.hots,.duo,.ai-two\").forEach")
+j = put(j, "\n  let cur = -1, lock = -1;", src("cv3.js") + "\n  let cur = -1, lock = -1;")
+j = put(j, "    acts.forEach(act);\n", "    acts.forEach(act);\n    pans.forEach(pan);\n")
+
+# ---- 写出：先写被引用的，再写引用它们的；按内容算 ?v= ----
+if OUT.exists(): shutil.rmtree(OUT)
+OUT.mkdir()
+for d in ("img", "svg", "font"): shutil.copytree(CV / d, OUT / d)
+for d, s in (("img", IMG), ("svg", SRC / "svg"), ("font", SRC / "font")):
+    for f in s.glob("*"):
+        if f.suffix != ".txt": shutil.copy2(f, OUT / d / f.name)
+def stamp(s):
+    def f1(m):
+        f = OUT / m[1]; assert f.is_file(), f"缺文件 {m[1]}"
+        return f"/cv3/{m[1]}?v={hashlib.sha1(f.read_bytes()).hexdigest()[:8]}"
+    return re.sub(r"(?<!rako\.im)/cv3/([\w./-]+\.(?:webp|svg|jpg|css|js|woff2))(?:\?v=\w+)?", f1, s)
+def out(n, s): (OUT / n).write_text(stamp(s), encoding="utf-8", newline="\n")
+out("ugg3d.js", clean(rd(CV / "ugg3d.js"))); out("late.css", l); out("cv.css", c); out("cv.js", j); out("index.html", h)
+t = "".join(rd(OUT / n) for n in ("index.html", "cv.css", "late.css", "cv.js", "ugg3d.js"))
+assert "/cv2" not in t.replace("tools/cv2_build", "").replace("（/cv2 新增）", ""), re.findall(r".{40}/cv2.{20}", t)
+used = set(re.findall(r"/cv3/([\w./-]+\.(?:webp|svg|jpg|css|js|woff2))", t))
+extra = sorted(x for x in (str(f.relative_to(OUT)).replace("\\", "/") for f in OUT.rglob("*") if f.is_file()) if x not in used and x not in ("index.html", "font/OFL.txt"))
+for x in extra: (OUT / x).unlink()  # 只删输出目录里没人引用的图
+print("引用", len(used), "个；去掉没被引用的", len(extra), "个；共", sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file()) // 1024, "KB")

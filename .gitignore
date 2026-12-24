@@ -23,3 +23,7 @@ data/
 # 服务器上改代码时留下的备份（如 app.py.bak-net）、密钥文件的各种备份
 *.bak-*
 .streamlit/secrets.toml*
+
+# 作品集第三版：成品和新增的图先不入库，等用户确认（说明见 CLAUDE.md 的 /cv3）
+/cv3/
+/tools/cv3_build/img/
