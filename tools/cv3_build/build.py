@@ -1,4 +1,5 @@
-"""生成 /cv3：/cv2 的精简版。TUMI、Ray-Ban、Oakley 合并成「高端配饰」一章，Arena、UGG、AI 收短，Nike 加三段。
+"""生成 /cv3：/cv2 的精简版，顺序是 Nike → UGG → AI 提效 → Arena → 高端配饰（TUMI、Ray-Ban、Oakley 合成一章）。Arena、UGG、AI 收短，Nike 加三段。
+去掉了用户在设计稿里移走的四处：UGG 的「目标一」、AI 大赛、扫码体验、结尾的培训。
 用法：python -X utf8 build.py <cv2 目录> <源文件目录 src> <新增图片目录 img> <输出目录>
 文字、数字、图片都用 cut() 从 /cv2 的页面里原样截取再重新排版，不手抄；/cv2 改版后截不到会直接报错。
 输出目录会整个重建。字体（src/font/*.woff2）按实际用字由 glyphs.py + font.py 生成。"""
@@ -29,7 +30,7 @@ def fill(t, **k):
 h = clean(rd(CV / "index.html"))
 at = [m.start() for m in re.finditer('<div class="chapter[^"]*"', h)]; end = h.index('<section class="sec end" id="end"'); assert len(at) == 7
 UGG, NIKE, ARENA, TUMI, RB, OAK, AI = (h[a:b].rstrip() for a, b in zip(at, at[1:] + [end]))
-head, tail = h[:at[0]], h[end:]
+head, tail = h[:at[0]], h[h.index('<section class="more" id="more"'):]
 for n, s in dict(ugg=UGG, nike=NIKE, arena=ARENA, tumi=TUMI, rayban=RB, oakley=OAK, ai=AI).items(): assert f'id="{n}"' in s, n
 
 # ---- 几个反复用到的小块 ----
@@ -107,9 +108,8 @@ ARENA3 = "\n".join(['<div class="chapter">' + pick(ARENA, "brand l"), row(ARENA)
                     '<section class="sec nk-top tps one">' + full(pick(ARENA, "sec cols"), "t_88", 0, 1) + "</section></div>"])
 
 # ---- UGG ----
+# 「目标一」、AI 大赛、扫码体验三屏不放
 g3, g4, jd, col, camp = pick(UGG, "sec goal3"), pick(UGG, "sec goal4"), pick(UGG, "sec cols"), pick(UGG, 'stage inv"'), pick(UGG, "stage inv dim low wall")
-aw, sc = pick(UGG, "award"), pick(UGG, 'class="scan"')
-aw = put(aw, "</p></div></section>", "</p>" + f'<div class="aw-q"><p class="rv">{one(sc, r't_scan[^>]*? alt="(.*?)"')}</p>' + cut(sc, '<div class="qrs">', "</figure></div>") + cut(sc, '<p class="dl rv">', "</p>") + "</div></div></section>")
 g3 = put(put(g3, '<div class="steps">', '<div class="g3-g"><div class="steps">'), "</div></section>", "</div></div></section>")
 g4 = put(g4, cut(g4, '<div class="g3-h">', "</div>") + cut(g4, '<p class="body rv">', "</p>"), '<div class="g4-h">' + title(g4, "t_goal4") + cut(g4, '<p class="body rv">', "</p>") + cut(g4, '<p class="label">', "</p>") + "</div>")
 tools = cut(g4, '<div class="bx tools rv">', "</div>")
@@ -124,8 +124,11 @@ def cph(name, x, y, w, drift, mouse, z): return phone(camp, name, x, y, w, drift
 CAMP = ('<section class="cf nk-top"><div class="stage-bg">' + one(camp, r'(<img src="/cv3/img/bg_16\.webp".*?>)') + '</div><div class="cf-v">' + cph("p16a", 60, 350, 456, .05, 10, 1) + cph("p16c", 627, 350, 456, .05, 10, 1) + cph("p16b", 174, 207, 960, -.03, -14, 2)
         + '</div><div class="cf-t rv"><div class="cf-h">' + one(camp, r'(<img src="/cv3/svg/logo_ugg\.svg".*?>)') + cut(camp, '<p class="label">', "</p>") + "</div><h3>" + one(camp, r"<b>(UGG Campaign)</b>") + "</h3>" + sents(story, 0, 1)
         + '<div class="nums">' + cut(camp, '<div class="num">', "</b></div>") + "</div>" + feats(UGG) + longs(UGG) + "</div></section>")
-UGG3 = "\n".join(['<div class="chapter">' + pick(UGG, "brand l"), row(UGG), slim(pick(UGG, "part gold")), pick(UGG, "goal1"), aw, g2, g3, g4,
+UGG3 = "\n".join(['<div class="chapter">' + pick(UGG, "brand l"), row(UGG), slim(pick(UGG, "part gold")), g2, g3, g4,
                   '<section class="sec tps last ugr"><div class="tp-row">' + u1 + u2 + "</div></section>", pick(UGG, "sec ips"), CAMP + "</div>"])
+# 剩下的三个目标顺成一、二、三。标题是转成轮廓的 svg，换了序号的在 src/svg（goals.py 生成，文件名沿用 /cv2 的）
+for k, (a, b) in enumerate((("二", "一"), ("三", "二"), ("四", "三")), 1): UGG3 = put(put(UGG3, f'alt="目标{a} ', f'alt="目标{b} '), f">target {k + 1}<", f">target {k}<")
+assert "目标四" not in UGG3 and UGG3.count("目标一") == UGG3.count("目标二") == UGG3.count("目标三") == 1
 
 # ---- Nike：原有内容全部保留，画廊排成一行，另加三段：暗场鞋款、七种比例、四套楼层模板 ----
 ruler = cut(pick(NIKE, "nk-show"), '<div class="nk-ruler"', "<i></i></div>")
@@ -154,19 +157,26 @@ AI3 = put(put(AI3, '<div class="ai-lt b1 rv">', '<div class="duo"><div class="ai
 a = cut(AI3, '<div class="ai-p b4 rv"', "</section>"); AI3 = put(AI3, a, '<div class="duo">' + put(a, '</div></div></div>\n<p class="ai-note', '</div></div></div></div>\n<p class="ai-note'))
 
 # ---- index.html ----
-h = head + UGG3 + "\n" + NIKE3 + "\n" + ARENA3 + "\n" + LUX + "\n" + AI3 + "\n" + tail
-h = put(h, '<a href="#tumi">TUMI</a><a href="#rayban">Ray-Ban</a><a href="#oakley">Oakley</a><a href="#ai">AI</a>', '<a href="#lux">配饰</a><a href="#ai">AI</a>')
-a = h.index('<a href="#tumi" class="icard'); b = h.index('<a href="#ai" class="aigo')
-h = h[:a] + '<a href="#lux" class="icard tilt rv k-lux" style="--d:3"><i aria-hidden="true">04</i><span><b>高端配饰</b><small>TUMI · Ray-Ban · Oakley</small></span></a>' + h[b:]
-h = put(h, 'class="aigo rv" style="--d:6"><i aria-hidden="true">07</i>', 'class="aigo rv" style="--d:4"><i aria-hidden="true">05</i>')
+h = "\n".join((head + NIKE3, UGG3, AI3, ARENA3, LUX, tail))
+h = put(h, '<a href="#ugg">UGG</a><a href="#nike">Nike</a><a href="#arena">Arena</a><a href="#tumi">TUMI</a><a href="#rayban">Ray-Ban</a><a href="#oakley">Oakley</a><a href="#ai">AI</a><a href="#end">培训</a>',
+        '<a href="#nike">Nike</a><a href="#ugg">UGG</a><a href="#ai">AI</a><a href="#arena">Arena</a><a href="#lux">配饰</a>')
+h = put(h, "UGG、Nike、Arena、TUMI、Ray-Ban、Oakley", "Nike、UGG、Arena、TUMI、Ray-Ban、Oakley", 2)  # 页面简介和分享简介
+CARDS = [(n, *one(h, rf'<a href="#{n}" class="icard[^>]*>.*?<b>(.*?)</b><small>(.*?)</small>')) if n in ("nike", "ugg", "arena") else (n, *t) for n, t in
+         (("nike", 0), ("ugg", 0), ("ai", ("AI 提效", "插件 · 工作台 · 桌面工具")), ("arena", 0), ("lux", ("高端配饰", "TUMI · Ray-Ban · Oakley")))]
+h = put(h, cut(h, '<a href="#ugg" class="icard', "</a></nav>"), "".join(f'<a href="#{n}" class="icard tilt rv k-{n}" style="--d:{k}"><i aria-hidden="true">0{k + 1}</i><span><b>{b}</b><small>{s}</small></span></a>' for k, (n, b, s) in enumerate(CARDS)) + "</nav>")
 h = h.replace('content="https://rako.im/cv2"', 'content="https://rako.im/cv3"')
+# 显示得小的图换成小图（thumbs.py 生成的 img/*-s.webp）。能点开的长图在 data-full 里留着原图，看大图时用
+for f in sorted(IMG.glob("*-s.webp")):
+    n = f.stem[:-2]; full = f' data-full="/cv3/img/{n}.webp"' if n[0] == "c" else ""
+    h = put(h, f'src="/cv3/img/{n}.webp"', f'src="/cv3/img/{n}-s.webp"{full}')
 
 # ---- cv.css / late.css ----
 c = clean(rd(CV / "cv.css"))
-c = put(c, "/* 龙辉作品集第二版（/cv2，在 /cv 上加了 Nike 和 AI 提效两章）。", "/* 龙辉作品集第三版（/cv3，第二版的精简版：三个配饰品牌合成一章，其余章节收短，Nike 加长）。")
+c = put(c, "/* 龙辉作品集第二版（/cv2，在 /cv 上加了 Nike 和 AI 提效两章）。", "/* 龙辉作品集第三版（/cv3，第二版的精简版：Nike 排第一并加长，三个配饰品牌合成一章，其余章节收短）。")
 c = put(c, ".dm,.d2 b,.d2 b i{corner-shape:superellipse(1.7)}", ".dm,.d2 b,.d2 b i,.tp,.tp-pg,.tp-l,.strip .plain,.nk-tp button{corner-shape:superellipse(1.7)}")
 c = put(c, ".chapter>.nk-rules:last-child){", ".chapter>.nk-rules:last-child,.chapter>.nk-top.one:last-child,.chapter>.cf:last-child){", 2)
-c = put(c, "grid-template-columns:repeat(6,1fr);gap:calc(20*var(--u))}", "grid-template-columns:repeat(4,1fr);gap:calc(20*var(--u))}")
+c = put(c, "grid-template-columns:repeat(6,1fr);gap:calc(20*var(--u))}", "grid-template-columns:repeat(5,1fr);gap:calc(20*var(--u))}")
+c = put(c, cut(c, "/* 索引页的入口条 */", "color:#cfd3f5}\n"), ""); c = put(c, cut(c, ".aigo{height:64px", "\n"), ""); assert "aigo" not in c  # AI 现在是五张卡里的一张
 c, n = re.subn(r"\.ai-ben>\*(?!\+)", ".ai-ben :where(.b1,.b2,.b3,.b4,.b5)", c); assert n == 4, n  # 成对的卡片多包了一层
 x = src("cv3.css"); i = x.index("@media (max-width:820px){")
 m = "/* ---- 看大图 / 提示 ---- */"; c = put(c, m, x[:i] + m)
@@ -178,11 +188,14 @@ l, n = re.subn(r"/\* Nike、AI 提效两章新用到的字[^*]*\*/\n", "", l); a
 # ---- cv.js ----
 j = clean(rd(CV / "cv.js"))
 j = put(j, "// 龙辉作品集第二版（/cv2）：", "// 龙辉作品集第三版（/cv3）：")
+j = put(j, "// 培训卡片：自动滚动，可拖动", "// 配饰的视觉图：自动滚动，可拖动")
 j = put(j, '  const rail = $("[data-rail]");\n  if (rail) {', '  $$("[data-rail]").forEach((rail) => {')
 j = put(j, "requestAnimationFrame(run); };\n    requestAnimationFrame(run);\n  }\n\n  // 手机横滑区", "requestAnimationFrame(run); };\n    requestAnimationFrame(run);\n  });\n\n  // 手机横滑区")
 j = put(j, "seen = es[0].isIntersecting).observe(rail);", 'seen = es[0].isIntersecting).observe(rail);\n    // 快滚到时把整条的图都取好，免得横移时一张张冒出来\n    const pre = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; pre.disconnect(); $$("img", rail).forEach((im) => { im.loading = "eager"; }); }, { rootMargin: "60% 0px" }); pre.observe(rail);')
 j = put(j, ".ai-four,.ai-fl\").forEach", ".ai-four,.ai-fl,.tp-pages,.nk-tps,.bento,.goal4 .g4,.hots,.duo,.ai-two\").forEach")
 j = put(j, 'tip.className = "swipe";', 'ahead.observe(row); tip.className = "swipe";')
+j = put(j, "    lock = marks.indexOf(t);\n", "    lock = marks.indexOf(t); first(el);\n")
+j = put(j, "    big.src = im.src; big.alt = im.alt;", "    big.src = im.src; sharp(im, big); big.alt = im.alt;")
 j = put(j, "\n  let cur = -1, lock = -1;", src("cv3.js") + "\n  let cur = -1, lock = -1;")
 j = put(j, "    acts.forEach(act);\n", "    acts.forEach(act);\n    pans.forEach(pan);\n")
 

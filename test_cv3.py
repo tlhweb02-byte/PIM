@@ -3,6 +3,7 @@
 cv3/ 没有放进代码仓库（原因见 .gitignore），没有这个目录的机器上整组跳过。"""
 import hashlib
 import re
+import struct
 import unittest
 from pathlib import Path
 
@@ -23,7 +24,8 @@ class TestCv3(unittest.TestCase):
         self.text = "".join(self.files.values())
         self.html, self.css, self.js = (self.files[n] for n in ("index.html", "cv.css", "cv.js"))
         self.old = (CV2 / "index.html").read_text(encoding="utf-8")
-        self.nike, self.lux, self.ai = part(self.html, "nike", "arena"), part(self.html, "lux", "ai"), part(self.html, "ai", "end")
+        self.nike, self.ugg = part(self.html, "nike", "ugg"), part(self.html, "ugg", "ai")
+        self.ai, self.arena, self.lux = part(self.html, "ai", "arena"), part(self.html, "arena", "lux"), part(self.html, "lux", "more")
 
     def test_资源都存在且版本号对得上(self):
         refs = re.findall(r"(?<!rako\.im)/cv3/([\w./-]+\.(?:webp|svg|jpg|css|js|woff2))(\?v=\w+)?", self.text)
@@ -50,12 +52,20 @@ class TestCv3(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual([], [a for a in re.findall(r'href="#([\w-]+)"', self.html) if a not in ids])
         cards = re.findall(r'<a href="#(\w+)" class="icard .*?<i aria-hidden="true">(\d\d)</i>', self.html)
-        self.assertEqual([("ugg", "01"), ("nike", "02"), ("arena", "03"), ("lux", "04")], cards)
-        self.assertRegex(self.html, r'<a href="#ai" class="aigo[^>]*><i aria-hidden="true">05</i>')
-        self.assertIn('<a href="#ugg">UGG</a><a href="#nike">Nike</a><a href="#arena">Arena</a><a href="#lux">配饰</a><a href="#ai">AI</a>', self.html)
+        order = ["nike", "ugg", "ai", "arena", "lux"]  # 用户定的：Nike 在 UGG 前面，AI 在 UGG 后面
+        self.assertEqual([(n, f"0{k}") for k, n in enumerate(order, 1)], cards)
+        self.assertEqual(order, re.findall(r'<section class="brand[^>]* id="(\w+)"', self.html))
+        self.assertIn('<a href="#index">索引</a><a href="#nike">Nike</a><a href="#ugg">UGG</a><a href="#ai">AI</a><a href="#arena">Arena</a><a href="#lux">配饰</a><a href="#contact">联系</a>', self.html)
+
+    def test_移走的内容没有再出现(self):  # 用户在设计稿里移走了：UGG 的「目标一」工具箱、AI 大赛、扫码下载、结尾的培训
+        for bad in ('id="end"', "goal1", "award", 'class="scan"', "工具箱", "入围", "决赛", "扫码", "lanzou", "使用密码", "培训现场照片", "培训教案"):
+            self.assertNotIn(bad, self.html)
+        # 剩下的三个目标顺成一、二、三（标题是 svg，序号在 alt 和小标签里各写一遍）
+        self.assertEqual(["一", "二", "三"], re.findall(r'alt="目标(.) ', self.ugg))
+        self.assertEqual(["1", "2", "3"], re.findall(r">target (\d)<", self.ugg))
 
     def test_三个配饰品牌合成一章(self):
-        self.assertEqual(5, self.html.count('<div class="chapter'))  # UGG、Nike、Arena、高端配饰、AI 提效
+        self.assertEqual(5, self.html.count('<div class="chapter'))  # Nike、UGG、AI 提效、Arena、高端配饰
         for b in ("tumi", "rayban", "oakley"):
             self.assertIn(f'id="{b}"', self.lux)
             self.assertIn(f'<a class="lx-go" href="#{b}"', self.lux)
@@ -63,7 +73,8 @@ class TestCv3(unittest.TestCase):
     def test_数字和第二版一致(self):  # 业绩数字不要在这里改；/cv2 改了数字，要重新生成 /cv3
         a, b = set(NUM.findall(self.old)), set(NUM.findall(self.html))
         self.assertGreater(len(a), 30)
-        self.assertEqual(a, b)
+        self.assertEqual({("30", "%"), ("0", "%")}, a - b)  # 工时和错误率，写在移走的「目标一」里
+        self.assertEqual(set(), b - a)
 
     def test_Nike_只加不减(self):  # 用户要求大牌子篇幅多一点
         old = part(self.old, "nike", "arena")
@@ -112,16 +123,32 @@ class TestCv3(unittest.TestCase):
         self.assertIn("const sweep = ", self.js)  # 漏掉「进入视口」通知时的兜底
 
     def test_裁掉的图会提前取(self):
-        # 展开前被裁掉的图，浏览器要等动画开始才去取；soon 在版块离屏幕一屏半时先取。名单里的版块改了名要一起改
+        # 展开前被裁掉的图，浏览器要等动画开始才去取；soon 在版块离屏幕三屏时先取。名单里的版块改了名要一起改
         names = re.search(r'\$\$\("([^"]+)"\)\.forEach\(\(el\) => soon\.observe\(el\)\)', self.js)[1].split(",")
         self.assertGreaterEqual(len(names), 7)
         for n in names:
             self.assertRegex(self.html, rf'class="[^"]*(?<![\w-]){re.escape(n[1:])}(?![\w-])', n)
-        # 五章封面、培训和结尾页的标题在首屏取完后先取好，从底栏直接跳过去时标志不会晚出来
-        self.assertIn('[".blogo[loading=lazy],.end-top .art img[loading=lazy],.bye img[loading=lazy]", ".brand img[loading=lazy],.end-top img[loading=lazy]"].forEach(', self.js)
+        self.assertIn('{ rootMargin: "150% 0px 300%" }', self.js)
+        # 从底栏跳转时目标那一章先取：浏览器自带的懒加载会顺带取上一章末尾的几十张图，不调优先级要排在它们后面
+        self.assertIn('lock = marks.indexOf(t); first(el);', self.js)
+        # 五章封面和结尾页的标题在首屏取完后先取好，从底栏直接跳过去时标志不会晚出来
+        self.assertIn("""[".blogo[loading=lazy],.bye img[loading=lazy]", ".brand img[loading=lazy]", '.art img[loading=lazy][src*=".svg"]'].forEach(""", self.js)
         self.assertIn('addEventListener("load", covers)', self.js)
-        for n in ("blogo", "end-top", "art", "bye", "brand"):
+        for n in ("blogo", "bye", "brand", "art"):
             self.assertRegex(self.html, rf'class="[^"]*(?<![\w-]){n}(?![\w-])', n)
+
+    def test_长图用小图点开看原图(self):
+        # 长图在页面上只显示一两百像素宽，用小图；点开后换成 data-full 里的原图。两张图比例要一致，换的时候才不会跳
+        size = lambda n: struct.unpack("<HH", (d := (CV3 / "img" / n).read_bytes())[(i := d.index(b"\x9d\x01\x2a") + 3):i + 4])
+        pairs = re.findall(r'src="/cv3/img/([\w-]+)-s\.webp\?v=\w+" data-full="/cv3/img/([\w-]+)\.webp\?v=\w+"', self.html)
+        self.assertEqual(15, len(pairs))
+        self.assertEqual(len(pairs), self.html.count("data-full="))
+        for a, b in pairs:
+            self.assertEqual(a, b)
+            (w, h), (fw, fh) = size(f"{a}-s.webp"), size(f"{b}.webp")
+            self.assertLess(w, fw * .8, a)
+            self.assertAlmostEqual(h / w, fh / fw, delta=.02, msg=a)
+        self.assertIn("big.src = im.src; sharp(im, big);", self.js)
 
     def test_手机横滑的图会提前取(self):
         # 旧一点的手机浏览器懒加载不管横向，靠 ahead 提前取后一张；每个有圆点页码的横滑区都要登记

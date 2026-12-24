@@ -3,12 +3,12 @@ import sys,time,threading
 from playwright.sync_api import sync_playwright
 import lib,http.server
 T='m' in sys.argv;C='ctl' in sys.argv;W,H=(390,844) if T else (1440,900)
-K=b'$$("img[loading=lazy]", e.target).forEach((i) => { i.loading = "eager"; }); } }), { rootMargin: "150% 0px" }'
+K=b'[".svg", "."].forEach((x) => els.forEach('
 class S(lib.H):
     def do_GET(s):
         if '.webp' in s.path or 'sig_thanks' in s.path: time.sleep(.6)
         if C and '/cv.js' in s.path:
-            t=open('cv3/cv.js','rb').read();assert t.count(K)==1;t=t.replace(K,b'} }), { rootMargin: "150% 0px" }')
+            t=open('cv3/cv.js','rb').read();assert t.count(K)==1;t=t.replace(K,b'[].forEach((x) => els.forEach(')
             s.send_response(200);s.send_header('Content-Type','application/javascript');s.send_header('Content-Length',str(len(t)));s.end_headers();s.wfile.write(t);return
         try: super().do_GET()
         except OSError: pass

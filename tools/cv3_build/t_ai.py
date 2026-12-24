@@ -15,7 +15,7 @@ with sync_playwright() as p:
         top="document.querySelector('.chapter.ai').getBoundingClientRect().top"
         pg.evaluate("document.querySelector('#dock a[href=\"#ai\"]').click()");pg.wait_for_timeout(1900)
         print('底栏 AI',round(pg.evaluate(top)),pg.evaluate("document.querySelector('#dock .on').textContent"))
-        pg.evaluate("document.querySelector('.aigo').scrollIntoView({block:'center',behavior:'instant'})");pg.wait_for_timeout(1500);pg.click('.aigo');pg.wait_for_timeout(1900);print('索引入口',round(pg.evaluate(top)))
+        pg.evaluate("document.querySelector('.icard.k-ai').scrollIntoView({block:'center',behavior:'instant'})");pg.wait_for_timeout(1500);pg.click('.icard.k-ai');pg.wait_for_timeout(1900);print('索引入口',round(pg.evaluate(top)))
         for k in (1,3,0):
             pg.evaluate(GO,['.ai-over',0]);pg.wait_for_timeout(1300);pg.click(f'.ai-four a:nth-child({k+1})',position=dict(x=60,y=60));pg.wait_for_timeout(2300);print('卡片→插件',k+1,'当前',pg.evaluate(ON,'.ai-art')+1)
         for k in (2,0,3,1):
@@ -35,7 +35,7 @@ with sync_playwright() as p:
     if w=='wheel':
         pg=new(**D);pg.goto(U+'#ai');pg.wait_for_timeout(1300);pg.mouse.move(700,450)
         pg.evaluate("""()=>{window.F=[];let l=performance.now();const t=n=>{F.push(n-l);l=n;requestAnimationFrame(t)};requestAnimationFrame(t);const on=%s;window.S=[];setInterval(()=>{const k=on('.ai-art')+'/'+on('.ai-fl li');if(S[S.length-1]!==k)S.push(k)},60)}"""%ON)
-        end=pg.evaluate("document.querySelector('#end').getBoundingClientRect().top+scrollY");n=0
+        end=pg.evaluate("document.querySelector('#arena').getBoundingClientRect().top+scrollY");n=0
         while pg.evaluate('scrollY')<end-50 and n<230: pg.mouse.wheel(0,120);pg.wait_for_timeout(45);n+=1
         F=sorted(pg.evaluate('F'));print('帧',len(F),'中位',round(F[len(F)//2],1),'p95',round(F[int(len(F)*.95)],1),'最长',round(F[-1],1));print('插件/步骤',pg.evaluate('S'))
         print('未出现',pg.evaluate("[...document.querySelectorAll('.ai :is(.rv,.wipe,.clip)')].filter(e=>!e.classList.contains('in')).map(e=>e.className+e.textContent.slice(0,12))"),'滚到',pg.evaluate('scrollY'),end)
@@ -59,11 +59,11 @@ with sync_playwright() as p:
                 pg.evaluate("([s,f])=>{const r=document.querySelector(s);scrollTo({top:r.getBoundingClientRect().top+scrollY-140,behavior:'instant'});r.scrollTo({left:(r.scrollWidth-r.clientWidth)*f,behavior:'smooth'})}",[s,f]);pg.wait_for_timeout(1300);pg.screenshot(path=f'shots/tt_{s[4:]}{int(f*2)}.png')
         pg.evaluate("s=>{const e=document.querySelector(s);scrollTo({top:e.getBoundingClientRect().top+scrollY-120,behavior:'instant'})}",'.ai-four');pg.evaluate("document.querySelector('.ai-four').scrollTo({left:0,behavior:'instant'})");pg.wait_for_timeout(900);pg.tap('.ai-four a:nth-child(1)',position=dict(x=80,y=90));pg.wait_for_timeout(2300);print('卡片→表格转稿',round(pg.evaluate("document.querySelector('#ai-p1').getBoundingClientRect().top")))
         pg.evaluate("document.querySelector('.ai-fl').scrollTo({left:0,behavior:'instant'});document.querySelector('.ai-fl').scrollIntoView({block:'center',behavior:'instant'})");pg.wait_for_timeout(1300);pg.tap('.ai-fl li:nth-child(1) .sc',position=dict(x=200,y=150));pg.wait_for_timeout(1000);print('大图',pg.evaluate("[document.querySelector('#lb').open,document.querySelector('.cnt').textContent]"));pg.screenshot(path='shots/tt_lb.png');pg.keyboard.press('Escape');pg.wait_for_timeout(800)
-        print('小于44的点击区',pg.evaluate("[...document.querySelectorAll('.ai :is(button,a),.aigo')].map(e=>[e.className+e.textContent.slice(0,8),e.getBoundingClientRect(),getComputedStyle(e).pointerEvents]).filter(x=>x[1].width&&x[2]!='none'&&(x[1].height<43.5||x[1].width<43.5)).map(x=>x[0]+' '+Math.round(x[1].width)+'x'+Math.round(x[1].height)).slice(0,6)"),'小于12的字',pg.evaluate("[...new Set([...document.querySelectorAll('.ai *,.aigo *')].filter(e=>[...e.childNodes].some(n=>n.nodeType==3&&n.textContent.trim())&&e.getBoundingClientRect().width&&parseFloat(getComputedStyle(e).fontSize)<11.9).map(e=>e.parentElement.className+'|'+e.textContent.slice(0,10)+'|'+getComputedStyle(e).fontSize))].slice(0,8)"))
+        print('小于44的点击区',pg.evaluate("[...document.querySelectorAll('.ai :is(button,a),.icard.k-ai')].map(e=>[e.className+e.textContent.slice(0,8),e.getBoundingClientRect(),getComputedStyle(e).pointerEvents]).filter(x=>x[1].width&&x[2]!='none'&&(x[1].height<43.5||x[1].width<43.5)).map(x=>x[0]+' '+Math.round(x[1].width)+'x'+Math.round(x[1].height)).slice(0,6)"),'小于12的字',pg.evaluate("[...new Set([...document.querySelectorAll('.ai *,.aigo *')].filter(e=>[...e.childNodes].some(n=>n.nodeType==3&&n.textContent.trim())&&e.getBoundingClientRect().width&&parseFloat(getComputedStyle(e).fontSize)<11.9).map(e=>e.parentElement.className+'|'+e.textContent.slice(0,10)+'|'+getComputedStyle(e).fontSize))].slice(0,8)"))
     if w=='font':  # 实际用到的字体：网页字体之外的都列出来（本机装了苹方、鸿蒙之类时先排除）
-        pg=new(**D);pg.goto(U);pg.wait_for_timeout(800);pg.evaluate("document.querySelectorAll('.ai *,.aigo *,.hpop *,#more *').forEach(e=>{const f=getComputedStyle(e).fontFamily;if(/PingFang|HarmonyOS|MiSans|SF Pro/.test(f))e.style.fontFamily=f.replace(/\"?(PingFang SC|HarmonyOS Sans SC|MiSans|SF Pro[^,\"]*)\"?,\\s*/g,'')});document.querySelectorAll('.ai-art,.ai-fl figure').forEach(e=>e.style.visibility='visible')");pg.wait_for_timeout(1800)
+        pg=new(**D);pg.goto(U);pg.wait_for_timeout(800);pg.evaluate("document.querySelectorAll('.ai *,.icard.k-ai *,.hpop *,#more *').forEach(e=>{const f=getComputedStyle(e).fontFamily;if(/PingFang|HarmonyOS|MiSans|SF Pro/.test(f))e.style.fontFamily=f.replace(/\"?(PingFang SC|HarmonyOS Sans SC|MiSans|SF Pro[^,\"]*)\"?,\\s*/g,'')});document.querySelectorAll('.ai-art,.ai-fl figure').forEach(e=>e.style.visibility='visible')");pg.wait_for_timeout(1800)
         cs=pg.context.new_cdp_session(pg);cs.send('DOM.enable');cs.send('CSS.enable');root=cs.send('DOM.getDocument',dict(depth=0))['root']['nodeId'];bad=set();n=0
-        for q in ('.ai :is(b,p,span,h2,h3,h4,em,strong,small,li,dt,dd,s,button,a)','.aigo :is(i,b,span)','.hpop p','#more :is(p,h2,h3,b)'):
+        for q in ('.ai :is(b,p,span,h2,h3,h4,em,strong,small,li,dt,dd,s,button,a)','.icard.k-ai :is(i,b,small)','.hpop p','#more :is(p,h2,h3,b)'):
             for i in cs.send('DOM.querySelectorAll',dict(nodeId=root,selector=q))['nodeIds']:
                 n+=1
                 for f in cs.send('CSS.getPlatformFontsForNode',dict(nodeId=i))['fonts']:

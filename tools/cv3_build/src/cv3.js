@@ -11,11 +11,13 @@
     p.t = t; p.v += (t - p.v) * .12; p.idle = Math.abs(t - p.v) < .001; if (p.idle) p.v = t;
     p.el.scrollLeft = max * p.v;
   }
-  // 从下往上展开的图在展开前是裁掉的，浏览器觉得看不见，等动画开始才去取，网速慢时就对着空框播。版块离屏幕还有一屏半时先取好（和浏览器自带懒加载的距离差不多）
-  const soon = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { soon.unobserve(e.target); $$("img[loading=lazy]", e.target).forEach((i) => { i.loading = "eager"; }); } }), { rootMargin: "150% 0px" });
+  // 从下往上展开的图在展开前是裁掉的，浏览器自带的懒加载觉得看不见，等动画开始才去取，网速慢时就对着空框播。这几类版块往下还有三屏时先取好；同一批里标题字（几 KB 的 svg）排在大图前面
+  const soon = new IntersectionObserver((es) => { const els = es.filter((e) => e.isIntersecting).map((e) => e.target); els.forEach((el) => soon.unobserve(el)); [".svg", "."].forEach((x) => els.forEach((el) => $$(`img[loading=lazy][src*="${x}"]`, el).forEach((i) => { i.loading = "eager"; }))); }, { rootMargin: "150% 0px 300%" });
   $$(".g-sec,.nk-guide,.nk-nodes,.nk-floors,.data,.ai-plug,.bye").forEach((el) => soon.observe(el));
-  // 从底栏直接跳到某一章时，封面的标志和大图要等跳到了才去取，网速慢时展开动画对着空框播完，标志才冒出来。首屏取完、浏览器空闲了就先取好（五章封面、培训和结尾页的标题，合计不到 1 MB）。标志和标题字只有几十 KB，排在封面大图前面，不然要一起排队
-  const covers = () => (window.requestIdleCallback || setTimeout)(() => [".blogo[loading=lazy],.end-top .art img[loading=lazy],.bye img[loading=lazy]", ".brand img[loading=lazy],.end-top img[loading=lazy]"].forEach((s, k) => $$(s).forEach((i) => { if (!k) i.fetchPriority = "high"; i.loading = "eager"; })));
+  // 从底栏跳转时，浏览器自带的懒加载会顺带取上一章末尾的几十张图（离屏幕好几屏的也取）。把目标那一章的优先级调高，不用排在它们后面（在 travel 里调用）
+  const first = (el) => $$("img[loading=lazy]").forEach((i) => { i.fetchPriority = el.contains(i) ? "high" : "auto"; });
+  // 从底栏直接跳到某一章时，封面的标志和大图要等跳到了才去取，网速慢时展开动画对着空框播完，标志才冒出来。首屏取完、浏览器空闲了就先取好（五章封面和结尾页的标题，合计不到 1 MB）。标志和标题字只有几十 KB，排在封面大图前面，不然要一起排队。各版块的标题字（15 个 svg，压缩后不到 70 KB）跟在后面一起取好
+  const covers = () => (window.requestIdleCallback || setTimeout)(() => [".blogo[loading=lazy],.bye img[loading=lazy]", ".brand img[loading=lazy]", '.art img[loading=lazy][src*=".svg"]'].forEach((s, k) => $$(s).forEach((i) => { if (!k) i.fetchPriority = "high"; i.loading = "eager"; })));
   if (document.readyState === "complete") covers(); else addEventListener("load", covers);
   // 横滑的卡片：旧一点的手机浏览器自带的懒加载不管横向，排在屏幕外的图要滑到了才去取，会先看到空白（新版 Edge、Chrome 自己会提前取）。一排快到屏幕时先取好当前和后一张，往后滑时接着取（在圆点页码那段里登记）
   const ahead = new IntersectionObserver((es) => es.forEach(({ isIntersecting, target: row }) => {
@@ -24,6 +26,8 @@
     const next = new IntersectionObserver((e2) => e2.forEach((e) => { if (e.isIntersecting) { next.unobserve(e.target); e.target.loading = "eager"; } }), { root: row, rootMargin: "0px 100%" });
     $$("img[loading=lazy]", row).forEach((i) => next.observe(i));
   }), { rootMargin: "100% 0px" });
+  // 长图在页面上只显示一两百像素宽，用的是小图（原图记在 data-full）。点开时先把小图铺满，原图取好再原地换上：长图的显示宽度是固定的，换图不会跳动
+  const sharp = (im, big) => { if (!im.dataset.full) return; const f = new Image(); f.src = im.dataset.full; f.decode().then(() => { if (big.src === im.src) big.src = f.src; }, () => {}); };
   // 手机：新版会员页横滑说明时，上面对应的那台样机滚到那一段
   $$(".hots").forEach((row) => row.addEventListener("scroll", () => {
     if (W > 820) return;

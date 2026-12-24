@@ -10,7 +10,7 @@ with sync_playwright() as p:
     on="[...document.querySelectorAll('%s')].findIndex(e=>e.classList.contains('on'))"
     if w=='click':
         pg=new(viewport=dict(width=1440,height=900));pg.goto(U);pg.wait_for_timeout(600)
-        for a in ('ugg','lux','nike','arena','ai','nike'):
+        for a in ('nike','ugg','lux','ai','arena','nike'):
             pg.mouse.move(700,890) ;pg.evaluate(f"document.querySelector('#dock a[href=\"#{a}\"]').click()");pg.wait_for_timeout(1700)
             print('nav',a,pg.evaluate(f"[Math.round(document.querySelector('#{a}').parentElement.getBoundingClientRect().top),document.querySelector('#dock .on').textContent]"))
         pg.evaluate("scrollTo({top:document.querySelector('.nk-guide').getBoundingClientRect().top+scrollY,behavior:'instant'})");pg.wait_for_timeout(900)
@@ -39,6 +39,10 @@ with sync_playwright() as p:
         if w=='new1':
           pg.evaluate("document.querySelector('.index a[href=\"#lux\"]').scrollIntoView({block:'center',behavior:'instant'})");pg.wait_for_timeout(1500);pg.click('.index a[href="#lux"]');pg.wait_for_timeout(2400);print('索引→配饰',round(pg.evaluate("document.querySelector('#lux').getBoundingClientRect().top")));print(w,'errs',er[:5]);b.close();sys.exit()
         pg.evaluate(GO,['#tumi',-60]);pg.wait_for_timeout(1500);lb('#tumi .tp-pg:nth-child(3)','page');lb('#tumi .tp-l','long')
+        pg.evaluate("()=>{const d=HTMLImageElement.prototype.decode;HTMLImageElement.prototype.decode=function(){return /c31_\\d\\.webp/.test(this.src)&&!this.isConnected?new Promise(r=>setTimeout(r,1200)).then(()=>d.call(this)):d.call(this)}}")
+        B="(()=>{const b=document.querySelector('.lbs img'),r=b.getBoundingClientRect();return [b.naturalWidth,(b.getAttribute('src')||'').split('/').pop().split('?')[0],[r.left,r.top,r.width,r.height].map(Math.round).join(' ')]})()"
+        pg.click('#tumi .tp-l:nth-child(2)');pg.wait_for_timeout(700);a=pg.evaluate(B);pg.wait_for_timeout(1300);z=pg.evaluate(B);print('长图先小后大',a,'→',z,'位置大小不变',a[2]==z[2]);pg.keyboard.press('Escape');pg.wait_for_timeout(700)
+        pg.click('#tumi .tp-l:nth-child(3)');pg.wait_for_timeout(450);pg.keyboard.press('Escape');pg.wait_for_timeout(1500);print('没换完就关掉',pg.evaluate("[document.querySelector('#lb').open,document.querySelector('.lbs img').getAttribute('src'),[...document.images].filter(i=>i.style.visibility=='hidden').length]"))
         pg.evaluate(GO,['.cf',0]);pg.wait_for_timeout(1500);lb('.cf .tp-l','campaign')
         pg.evaluate(GO,['.nk-ra',0]);pg.wait_for_timeout(2600);print('比例墙裁切',pg.evaluate("[...document.querySelectorAll('.ra button')].map(e=>getComputedStyle(e).clipPath)")[0:2]);lb('.ra li:nth-child(4) button','ra')
         pg.evaluate(GO,['.nk-tpl',0]);pg.wait_for_timeout(1500);lb('.nk-tp:nth-child(2) button','tpl')
@@ -46,7 +50,7 @@ with sync_playwright() as p:
     if w=='wheel':
         pg=new(viewport=dict(width=1440,height=900));pg.goto(U+'#nike');pg.wait_for_timeout(1500);pg.mouse.move(700,450)
         pg.evaluate("""()=>{window.F=[];let l=performance.now();const t=n=>{F.push(n-l);l=n;requestAnimationFrame(t)};requestAnimationFrame(t);window.S=[];setInterval(()=>S.push([Math.round(scrollY),document.querySelector('.nk-days i b').textContent,%s,%s]),700)}"""%(on%'.nk-ph li',on%'.nk-fl li'))
-        end=pg.evaluate("document.querySelector('#arena').parentElement.getBoundingClientRect().top+scrollY");n=0
+        end=pg.evaluate("document.querySelector('#ugg').parentElement.getBoundingClientRect().top+scrollY");n=0
         while pg.evaluate('scrollY')<end-50 and n<170: pg.mouse.wheel(0,120);pg.wait_for_timeout(45);n+=1
         F=sorted(pg.evaluate('F'));print('frames',len(F),'median',round(F[len(F)//2],1),'p95',round(F[int(len(F)*.95)],1),'max',round(F[-1],1));print(pg.evaluate('S'))
         print('未出现',pg.evaluate("[...document.querySelectorAll('.chapter:has(#nike) :is(.rv,.wipe,.clip)')].filter(e=>!e.classList.contains('in')).map(e=>e.className+e.textContent.slice(0,12))"))
