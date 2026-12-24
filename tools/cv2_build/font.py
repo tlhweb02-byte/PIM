@@ -1,4 +1,4 @@
-"""Nike 章节新字的字体补充子集。
+"""Nike、AI 提效两章新字的字体补充子集。
 用法：python -I -X utf8 font.py <cv 目录> <src 目录> <Glow Sans SC Extended 目录> <NotoSansSC-VF.ttf>
 只收原子集里没有的字；输出 src/font/nk-*.woff2 和对应的 unicode-range（.txt）。"""
 import json, re, sys
@@ -12,10 +12,12 @@ from fontTools.ttLib import newTable
 CV, SRC, GLOW, NOTO = map(Path, sys.argv[1:5]); O = SRC / "font"; O.mkdir(exist_ok=True)
 html = (SRC / "nike.html").read_text(encoding="utf-8"); floors = json.loads((SRC / "floors.json").read_text(encoding="utf-8"))
 flat = lambda s: {c for c in re.sub(r"<[^>]+>", "", s) if ord(c) > 0x7e}
+ai = (SRC / "ai.html").read_text(encoding="utf-8"); bp = Path(__file__).with_name("build.py").read_text(encoding="utf-8")
+steps = re.findall(r'\(\d, "(.{2})", "(.+?)", ', bp); assert len(steps) == 6  # 工作台六步的文字写在 build.py 里
 # 各字重用到的字（和 nike.css、cv.css 的字重对应）：400 全部；500 品牌页小字和三条规则；700 标题、阶段名、节点名、楼层名
-text = {400: flat(html) | flat("".join(x[3] + x[4] for x in floors) + "运动鞋服"),
+text = {400: flat(html) | flat("".join(x[3] + x[4] for x in floors) + "运动鞋服") | flat(ai) | flat("".join(a + b for a, b in steps) + "一组网页工具，打开网页就能用除了作品集，这里还有"),
         500: flat("".join("".join(t) for t in re.findall(r'<p class="rv">(.*?)</p>|<div><span>(.*?)</span>|<li class="rv".*?<p>(.*?)</p>', html))),
-        700: flat("".join(re.findall(r"<b>(.*?)</b>", html)) + "".join(x[3] for x in floors))}
+        700: flat("".join(re.findall(r"<b>(.*?)</b>", html)) + "".join(x[3] for x in floors)) | flat("".join("".join(t) for t in re.findall(r"<(?:b|strong)\b[^>]*>(.*?)</(?:b|strong)>|<h[234][^>]*>(.*?)</h[234]>|<dt>(.*?)</dt>|<a href=.#more.>(.*?)<|class=\"(?:hd|on)\">(.*?)</(?:p|button)>", ai)) + "".join(a for a, _ in steps) + "¥小时分钟")}
 heads = {c for t in re.findall(r'<h3 class="nk-h[^>]*>(.*?)</h3>', html) for c in re.sub(r"<[^>]+>", "", t) if ord(c) > 32}
 have = lambda n: set(map(chr, TTFont(CV / "font" / n).getBestCmap()))
 def to_glyf(f):  # CFF 轮廓转成 TrueType，和原来的 ext 子集一致，压缩后更小
@@ -39,7 +41,7 @@ def save(f, chars, fam, name):
     (O / f"{name}.txt").write_text(",".join(f"U+{ord(c):X}" for c in sorted(chars)), encoding="utf-8")
     print(name, len(chars), "字", (O / f"{name}.woff2").stat().st_size, "B", "".join(sorted(chars)))
 for f in O.glob("nk-*"): f.unlink()
-for w, style, need in ((600, "Medium", set("Nike")), (800, "ExtraBold", heads), (900, "Heavy", set("Nike0123456"))):
+for w, style, need in ((600, "Medium", set("NikeAI提效")), (800, "ExtraBold", heads), (900, "Heavy", set("Nike01234567AI提效"))):
     new = need - have(f"ext-{w}.woff2")
     if new: save(TTFont(GLOW / f"GlowSansSC-Extended-{style}.otf"), new, "LH Ext", f"nk-ext-{w}")
 for w in (400, 500, 700):

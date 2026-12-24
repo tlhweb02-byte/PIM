@@ -7,7 +7,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   // 首屏之外的字体、底图（late.css）和索引版块的图（data-src）：首屏加载完再取；带锚点进来或已经开始滚动就立刻取
-  const late = () => { if (late.on) return; late.on = 1; $$("img[data-src]").forEach((i) => { i.src = i.dataset.src; }); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/cv2/late.css?v=006bc98c"; document.head.append(l); };
+  const late = () => { if (late.on) return; late.on = 1; $$("img[data-src]").forEach((i) => { i.src = i.dataset.src; }); const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/cv2/late.css?v=e659d03a"; document.head.append(l); };
   if (location.hash || scrollY > 0) late();
   else { addEventListener("load", late); ["scroll", "wheel", "touchmove", "keydown", "click"].forEach((ev) => addEventListener(ev, late, { passive: true, once: true, capture: true })); }
 
@@ -94,7 +94,7 @@
     pillStep(now);
   }
   // ---- Nike 章节：跟着滚动推进的场景 ----
-  // data-scene：cover 封面刻度；phase 三个阶段；nodes 节点时间轴；show 四台手机；floors 楼层拆解。
+  // data-scene：plug 四款插件、flow 工作台六步在 AI 章节；cover 封面刻度；phase 三个阶段；nodes 节点时间轴；show 四台手机；floors 楼层拆解。
   // 电脑端 phase / show / floors 钉在屏幕上（.nk-stage 是 sticky），手机上是普通排版，只有时间轴和手机内滚动还在动
   const acts = $$("[data-scene]").map((el) => {
     const stage = $(".nk-stage", el) || el, set = $$("[data-k]", el);
@@ -116,9 +116,12 @@
   };
   addEventListener("resize", () => acts.forEach((s) => { if (s.kind === "floors") lift(s); s.v = -1; }));
   // 点目录：滚到这一步的正中
+  const stepY = (s, k) => { const sh = s.stage.offsetHeight; return s.el.getBoundingClientRect().top + scrollY - Math.min(0, H - sh) + (s.el.offsetHeight - sh) * (k + .5) / s.n; };
+  // 链接指向钉住场景里的某一步（比如 #ai-p2）时，落点按这一步算；其余元素返回 undefined，照常取自身位置
+  const stepTop = (el) => { const s = W > 820 && acts.find((x) => x.stage !== x.el && x.stage !== el && x.stage.contains(el)); return s ? stepY(s, +el.dataset.k) : undefined; };
   const seek = (s, k) => {
     if (W <= 820) return;
-    const sh = s.stage.offsetHeight, top = s.el.getBoundingClientRect().top + scrollY - Math.min(0, H - sh), to = top + (s.el.offsetHeight - sh) * (k + .5) / s.n;
+    const to = stepY(s, k);
     const me = ++trip, from = scrollY, t0 = t0trip = performance.now(); if (calm) return jump(to);
     lock = cur;
     const step = (now) => { if (me !== trip) return; const q = clamp((now - t0) / 520, 0, 1); jump(from + (to - from) * glide(q)); if (q < 1) requestAnimationFrame(step); else lock = -1; };
@@ -143,7 +146,10 @@
     if (s.v < 0 || calm) s.v = t; else { s.v += (t - s.v) * .16; if (Math.abs(t - s.v) < .0004) s.v = t; } // 稍微滞后，滚轮一格一格时也是连续的
     if (s.v === s.last && e === s.e && W === s.w) return;
     s.last = s.v; s.e = e; s.w = W; const p = s.v;
-    if (s.kind === "phase") {
+    if (s.kind === "plug" || s.kind === "flow") {
+      if (!small) { turn(s, Math.min(s.n - 1, Math.floor(p * s.n))); s.set.forEach((x) => { if (x.matches("li")) x.style.setProperty("--q", clamp(p * s.n - x.dataset.k, 0, 1).toFixed(3)); }); }
+      if (s.kind === "plug") demo(s, small, e);
+    } else if (s.kind === "phase") {
       const i = small ? s.n - 1 : Math.min(s.n - 1, Math.floor(p * s.n)); turn(s, i); point(s, .3 + .2 * p);
       s.set.forEach((x) => { if (x.matches("li")) x.style.setProperty("--q", clamp(p * s.n - x.dataset.k, 0, 1).toFixed(3)); });
     } else if (s.kind === "nodes") {
@@ -159,6 +165,42 @@
       s.scr.forEach((c) => { const im = $("img", c); im.style.transform = `translateY(${(-(im.offsetHeight - c.clientHeight) * p).toFixed(1)}px)`; });
     } else if (!small) turn(s, Math.min(s.n - 1, Math.floor(p * s.n)));
   }
+
+  // ---- AI 提效章节 ----
+  // 插件的示意动画：电脑端轮到这一款、画面露出一半以上时播放，切走就复位；手机上滚到跟前播放一次
+  function demo(s, small, e) {
+    s.set.forEach((x) => {
+      const d = $(".ai-demo", x); if (!d) return;
+      if (!small) return d.classList.toggle("run", +x.dataset.k === s.i && e > .5);
+      if (!d.classList.contains("run") && d.getBoundingClientRect().top < H * .74) d.classList.add("run");
+    });
+  }
+  // 表格换一行，商品卡跟着换：自动轮换，点一下就停在这一行
+  $$(".m2").forEach((d) => {
+    const rows = $$(".tb button", d), cards = $$(".gd figure", d); let at = 0, hold = 0;
+    const go = (i) => { at = i; [rows, cards].forEach((g) => g.forEach((x, k) => x.classList.toggle("on", k === i))); rows.forEach((x, k) => x.setAttribute("aria-pressed", k === i)); };
+    rows.forEach((r, i) => r.addEventListener("click", () => { hold = Date.now() + 8000; go(i); }));
+    go(0);
+    if (!calm) setInterval(() => { const r = d.getBoundingClientRect(); if (!document.hidden && d.classList.contains("run") && Date.now() > hold && r.top < H && r.bottom > 0) go((at + 1) % rows.length); }, 2400);
+  });
+  // 返工前后对比：拖着看，键盘方向键也能用；第一次看到时自己左右走一遍，手一碰就停
+  $$(".cmp").forEach((c) => {
+    const bar = $("input", c); let drag = 0, own = 0;
+    const set = (v) => { v = clamp(v, 0, 100); bar.value = v; c.style.setProperty("--x", v.toFixed(2) + "%"); };
+    const at = (e) => { const r = c.getBoundingClientRect(); set((e.clientX - r.left) / r.width * 100); };
+    c.addEventListener("pointerdown", (e) => { own = drag = 1; c.setPointerCapture(e.pointerId); if (e.pointerType === "mouse") at(e); });
+    c.addEventListener("pointermove", (e) => { if (drag) at(e); });
+    ["pointerup", "pointercancel"].forEach((ev) => c.addEventListener(ev, (e) => { if (drag && ev === "pointerup") at(e); drag = 0; }));
+    bar.addEventListener("input", () => { own = 1; set(+bar.value); });
+    if (calm) return;
+    const seen = new IntersectionObserver((es) => {
+      if (!es[0].isIntersecting) return; seen.disconnect();
+      const path = [50, 16, 84, 50], t0 = performance.now() + 700, d = 1100;
+      const step = (now) => { if (own) return; const k = (now - t0) / d, i = Math.floor(k); if (k < 0) return requestAnimationFrame(step); if (i > 2) return set(50); const q = k - i; set(path[i] + (path[i + 1] - path[i]) * (q * q * (3 - 2 * q))); requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }, { threshold: .6 });
+    seen.observe(c);
+  });
 
   let cur = -1, lock = -1; // lock：跳转途中，导航直接停在目标章节
   function frame() {
@@ -213,7 +255,7 @@
   addEventListener("keydown", (e) => { if (e.key === "Escape") cancel(); });
   veil.addEventListener("click", cancel);
   // 品牌章节往上叠了一个圆角的高度，落点要跳过这一段
-  const topOf = (el) => Math.min(el.getBoundingClientRect().top + scrollY + (el.classList.contains("chapter") ? -parseFloat(getComputedStyle(el).marginTop) : 0), document.documentElement.scrollHeight - H);
+  const topOf = (el) => stepTop(el) ?? Math.min(el.getBoundingClientRect().top + scrollY + (el.classList.contains("chapter") ? -parseFloat(getComputedStyle(el).marginTop) : 0), document.documentElement.scrollHeight - H);
   const jump = (y) => scrollTo({ top: y, behavior: "instant" });
   async function travel(t, hash) {
     const el = t.classList.contains("brand") ? t.parentElement : t; // sticky 元素自身的位置不可靠
@@ -436,7 +478,7 @@
   }
 
   // 手机横滑区：圆点和「1 / 5」页码（桌面用样式隐藏）
-  $$(".cols-row,.olds,.steps,.pil-row,.nk-row,.nkp-row").forEach((row) => {
+  $$(".cols-row,.olds,.steps,.pil-row,.nk-row,.nkp-row,.ai-four,.ai-fl").forEach((row) => {
     const kids = [...row.children], tip = document.createElement("p");
     tip.className = "swipe"; tip.setAttribute("aria-hidden", "true");
     // 选中的长条是一个共用的胶囊（em），跟着手指 1:1 连续移动，只动 transform；圆点间距 12px，胶囊宽 18px
