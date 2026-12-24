@@ -205,8 +205,9 @@ class CvTemplateTests(unittest.TestCase):
   def test_第二三版nginx模板(self):
     for v in ("cv2", "cv3"):
       conf = (Path(__file__).parent / "deploy" / f"nginx-pim-{v}.conf").read_text(encoding="utf-8")
-      self.assertEqual(2, conf.count("auth_request /_cv_auth;"))  # /cv2 和 /cv2/ 下的文件都要检查，/cv3 同样
-      self.assertEqual(2, conf.count("error_page 401 = @cv_gate;"))
+      n = 2 if v == "cv2" else 0  # /cv2 和 /cv2/ 下的文件都要检查；/cv3 不用口令（用户要求，2026-12-24）
+      self.assertEqual(n, conf.count("auth_request /_cv_auth;"))
+      self.assertEqual(n, conf.count("error_page 401 = @cv_gate;"))
       self.assertNotIn('"public', conf)
       self.assertNotRegex(conf, r"location (= /_cv_auth|@cv_gate)")  # 这两个在 nginx-pim-cv.conf 里，重复定义 nginx 起不来
       self.assertEqual({f"/opt/pim/{v}/", f"/opt/pim/{v}/index.html"}, set(re.findall(r"alias (\S+);", conf)))
