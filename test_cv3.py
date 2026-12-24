@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 CV2, CV3 = ROOT / "cv2", ROOT / "cv3"
-PAGES = ("index.html", "cv.css", "late.css", "cv.js", "ugg3d.js")
+PAGES = ("index.html", "cv.css", "late.css", "cv.js", "ugg3d.js", "kit.js")
 NUM = re.compile(r"<b>(?:<svg.*?</svg>)?(?:<em[^>]*>)?([\d.,]+)(?:</em>)?<small>([^<]*)</small>")
 
 
@@ -96,17 +96,38 @@ class TestCv3(unittest.TestCase):
     def test_数字和第二版一致(self):  # 业绩数字不要在这里改；/cv2 改了数字，要重新生成 /cv3
         a, b = set(NUM.findall(self.old)), set(NUM.findall(self.html))
         self.assertGreater(len(a), 30)
-        self.assertEqual({("30", "%"), ("0", "%")}, a - b)  # 工时和错误率，写在移走的「目标一」里
+        # 30% 工时和 0% 错误率写在移走的「目标一」里；¥300 是「三件事」那一屏配图上的示意，整屏换成了 NIKE UI Kit
+        self.assertEqual({("30", "%"), ("0", "%"), ("300", "¥")}, a - b)
         self.assertEqual(set(), b - a)
 
     def test_Nike_只加不减(self):  # 用户要求大牌子篇幅多一点
-        old = part(self.old, "nike", "arena")
+        old, n = re.subn(r'<section class="nk-top nk-rules">.*?</section>', "", part(self.old, "nike", "arena"), flags=re.S)
+        self.assertEqual(1, n)  # 「贯穿所有楼层的三件事」用户觉得太简单，换成了 NIKE UI Kit 四屏，见下一条
         imgs = lambda s: set(re.findall(r"/((?:img|svg)/[\w.-]+\.(?:webp|svg))", s))
         self.assertEqual(set(), imgs(old) - imgs(self.nike))
         self.assertEqual([], [t for t in re.findall(r">([^<>]*[\u4e00-\u9fff][^<>]*)<", old) if t not in self.nike])
         self.assertEqual(7, len(set(re.findall(r"/img/(kv_\w+)\.webp", self.nike))))
         self.assertEqual(4, len(set(re.findall(r"/img/(nk_t\d)\.webp", self.nike))))
         self.assertNotIn("nk-lay", self.nike)  # 鞋款平铺照：不是设计稿，和活动无关，用户觉得莫名其妙
+
+    def test_NIKE_UI_Kit_和规范一致(self):
+        # 用户要求（2026-12-24）：「三件事」那一屏「有点简单」，换成自己的 NIKE UI Kit。数值和说明都照设计稿里的规范，不要在这里改
+        a = self.nike.index('<section class="nk-top kt kt-hero">')
+        kit = self.nike[a:self.nike.index("</section>", self.nike.index('<section class="kt kt-doc">'))]
+        self.assertEqual(["nk-top kt kt-hero", "kt kt-spec", "kt kt-wall", "kt kt-doc"], re.findall(r'<section class="([^"]+)"', kit))
+        self.assertNotIn("三件事", self.html)
+        high = [33, 50, 75, 100, 125, 145, 195, 240, 290, 340, 363, 484, 645]
+        self.assertEqual(high, [int(y) for y in re.findall(r'<i style="--y:(\d+)"[^>]*>\1</i>', kit)])
+        self.assertIn(f'max="{len(high) - 1}" step="1" value="{high.index(484)}"', kit)  # 滑块一格对应一档
+        for s in ("363 × 484", "726 × 968", "1125 × 1452", "#111111", "#FFFFFF", "图中的文案和价格是组件占位内容"):
+            self.assertIn(s, kit)
+        self.assertEqual(["#FF5000", "#1000FF", "#FF0012"], re.findall(r"<span>(#[0-9A-F]{6})</span><b>(?:NIKE|KIDS|JORDAN)</b>", kit))
+        self.assertEqual([f"{k:02}" for k in range(1, 11)], re.findall(r'<li(?: class="on")?><button type="button"><i>(\d\d)</i><b>[^<]+</b></button><figure><img src="/cv3/img/kt_doc\1\.webp', kit))
+        self.assertEqual(9, kit.count('data-lb="nike_kit"'))
+        # 交互单独一个文件，快看到时才加载
+        self.assertRegex(self.js, r'import\("/cv3/kit\.js\?v=\w{8}"\)')
+        self.assertIn("export function mount(", self.files["kit.js"])
+        self.assertIn("[[363, 2], [375, 3]]", self.files["kit.js"])  # 天猫 363 宽按 2 倍导出，京东 375 宽按 3 倍
 
     def test_AI_章节的插件和六步对得上(self):
         # 导航标签、插件、总览卡片一一对应；脚本按 data-k 切换，少一个就会错位
@@ -138,10 +159,10 @@ class TestCv3(unittest.TestCase):
         self.assertLessEqual(end, 4679)
 
     def test_不靠动画也能看全(self):
-        # 钉住、叠放、裁切的规则都要带 .js 前缀：没有脚本、打印时是普通排版
-        for rule in (".js .nk-ph figure{position:absolute", ".js .ai-plug .ai-art{grid-area:1/1", ".js .ai-fl figure{position:absolute", ".js .ra button{clip-path:"):
+        # 钉住、叠放、裁切的规则都要带 .js 前缀：没有脚本时是普通排版
+        for rule in (".js .nk-ph figure{position:absolute", ".js .ai-plug .ai-art{grid-area:1/1", ".js .ai-fl figure{position:absolute", ".js .ra button{clip-path:", ".js .kt-dl figure{position:absolute", ".js .kt-run.clip img{clip-path:"):
             self.assertIn(rule, self.css)
-        self.assertNotRegex(self.css, r"(?m)^\.nk-(ph|fl) figure\{position:absolute")
+        self.assertNotRegex(self.css, r"(?m)^\.(nk-(ph|fl)|kt-dl) figure\{position:absolute")
         self.assertNotRegex(self.css, r"(?m)^\.ai-(art|fl figure|nav)\{[^}]*(position:absolute|visibility:hidden)")
         self.assertIn("const sweep = ", self.js)  # 漏掉「进入视口」通知时的兜底
 
@@ -164,7 +185,7 @@ class TestCv3(unittest.TestCase):
         # 长图在页面上只显示一两百像素宽，用小图；点开后换成 data-full 里的原图。两张图比例要一致，换的时候才不会跳
         size = lambda n: struct.unpack("<HH", (d := (CV3 / "img" / n).read_bytes())[(i := d.index(b"\x9d\x01\x2a") + 3):i + 4])
         pairs = re.findall(r'src="/cv3/img/([\w-]+)-s\.webp\?v=\w+" data-full="/cv3/img/([\w-]+)\.webp\?v=\w+"', self.html)
-        self.assertEqual(15, len(pairs))
+        self.assertEqual(24, len(pairs))
         self.assertEqual(len(pairs), self.html.count("data-full="))
         for a, b in pairs:
             self.assertEqual(a, b)
@@ -172,6 +193,11 @@ class TestCv3(unittest.TestCase):
             self.assertLess(w, fw * .8, a)
             self.assertAlmostEqual(h / w, fh / fw, delta=.02, msg=a)
         self.assertIn("big.src = im.src; sharp(im, big);", self.js)
+        # 楼层图不是长图，看大图时按 data-w（原图的宽）摆，小图换成原图时才不会突然变大
+        wide = re.findall(r'data-full="/cv3/img/([\w-]+)\.webp\?v=\w+" data-w="(\d+)"', self.html)
+        self.assertEqual({n for n, _ in pairs if n.startswith("kt_f_")}, {n for n, _ in wide})
+        self.assertEqual([], [n for n, w in wide if size(f"{n}.webp")[0] != int(w)])
+        self.assertIn("big.style.width = im.dataset.w ?", self.js)
 
     def test_手机横滑的图会提前取(self):
         # 旧一点的手机浏览器懒加载不管横向，靠 ahead 提前取后一张；每个有圆点页码的横滑区都要登记

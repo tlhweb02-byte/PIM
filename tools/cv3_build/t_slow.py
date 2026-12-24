@@ -18,7 +18,7 @@ JS="""()=>{const shut=c=>{const m=/inset\\(([^)]*)\\)/.exec(c);if(!m)return fals
  const t=()=>{const n=performance.now();L.forEach(x=>{if(!x.o&&!shut(getComputedStyle(x.e).clipPath)){x.o=n;const q=x.e.getBoundingClientRect();x.v=q.bottom>0&&q.top<innerHeight&&q.right>0&&q.left<innerWidth}if(!x.g&&x.i.complete&&x.i.naturalWidth)x.g=n});requestAnimationFrame(t)};t()}"""
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge');A=[]
-    for sel in ('.g-sec','.nk-guide','.nk-nodes','.nk-floors','.data','.ai-plug','.bye'):
+    for sel in ('.g-sec','.nk-guide','.nk-nodes','.nk-floors','.kt-hero','.kt-wall','.data','.ai-plug','.bye'):
         c=b.new_context(viewport=dict(width=W,height=H),is_mobile=T,has_touch=T);pg=c.new_page();pg.goto(U);pg.wait_for_load_state('load');pg.wait_for_timeout(2500)  # 首屏取完后会先取各章封面，等它取完再往下看，和真人差不多
         y=pg.evaluate("s=>document.querySelector(s).getBoundingClientRect().top+scrollY",sel)-H*2.7;pg.evaluate("y=>scrollTo({top:y,behavior:'instant'})",y);pg.evaluate(JS)
         t0=time.time();y0=y;n=3.2 if sel in('.nk-floors','.ai-plug') else 2.5

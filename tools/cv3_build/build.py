@@ -1,4 +1,4 @@
-"""生成 /cv3：/cv2 的精简版，顺序是 Nike → UGG → AI 提效 → Arena → 高端配饰（TUMI、Ray-Ban、Oakley 合成一章）。Arena、UGG、AI 收短，Nike 加三段。
+"""生成 /cv3：/cv2 的精简版，顺序是 Nike → UGG → AI 提效 → Arena → 高端配饰（TUMI、Ray-Ban、Oakley 合成一章）。Arena、UGG、AI 收短，Nike 加两段，再用 NIKE UI Kit 的四屏换掉「贯穿所有楼层的三件事」。
 去掉了用户在设计稿里移走的四处：UGG 的「目标一」、AI 大赛、扫码体验、结尾的培训。
 用法：python -X utf8 build.py <cv2 目录> <源文件目录 src> <新增图片目录 img> <输出目录>
 文字、数字、图片都用 cut() 从 /cv2 的页面里原样截取再重新排版，不手抄；/cv2 改版后截不到会直接报错。
@@ -130,7 +130,7 @@ UGG3 = "\n".join(['<div class="chapter">' + pick(UGG, "brand l"), row(UGG), slim
 for k, (a, b) in enumerate((("二", "一"), ("三", "二"), ("四", "三")), 1): UGG3 = put(put(UGG3, f'alt="目标{a} ', f'alt="目标{b} '), f">target {k + 1}<", f">target {k}<")
 assert "目标四" not in UGG3 and UGG3.count("目标一") == UGG3.count("目标二") == UGG3.count("目标三") == 1
 
-# ---- Nike：原有内容全部保留，画廊排成一行，另加三段：暗场鞋款、七种比例、四套楼层模板 ----
+# ---- Nike：画廊排成一行，另加两段：七种比例、四套楼层模板；「贯穿所有楼层的三件事」换成 NIKE UI Kit 四屏 ----
 ruler = cut(pick(NIKE, "nk-show"), '<div class="nk-ruler"', "<i></i></div>")
 def im3(name, w, h, alt, more=""): return f'<img src="/cv3/img/{name}.webp" width="{w}" height="{h}" alt="{alt}" loading="lazy" decoding="async"{more}>'
 RA = [("2x1", 1800, 900), ("16x9", 1700, 954), ("1x1", 1116, 1116), ("5x2", 2200, 880), ("3x4", 837, 1116), ("9x16", 627, 1116), ("1x2", 558, 1116)]
@@ -147,7 +147,37 @@ gal = one(NIKE, r'(<section class="sec"><div class="gal g12">.*?</section>)')
 NIKE3 = put(NIKE, gal, row(gal))
 a = pick(NIKE, "nk-nodes"); NIKE3 = put(NIKE3, a, a + "\n" + RATIO)
 a = pick(NIKE, "nk-floors"); NIKE3 = put(NIKE3, a, a + "\n" + TPL)
-assert len(secs(NIKE3)) == len(secs(NIKE)) + 2
+# NIKE UI Kit（用户 2026-12-24 要求：「三件事」那一屏太简单，换成 UI Kit）。骨架在 src/kit.html，样式 src/kit.css，交互 src/kit.js；数值、说明文字都照 Figma 里那份规范，不要自己改
+KH = [(33, "11:1"), (50, "7.3:1"), (75, "4.8:1"), (100, "3.6:1"), (125, "2.9:1"), (145, "2.5:1"), (195, "1.9:1"), (240, "3:2"), (290, "5:4"), (340, "1:0.94"), (363, "1:1"), (484, "3:4"), (645, "9:16")]  # 13 档高度和比例
+KUSE = (50, 363, 484, 645)  # 规范里标了「常用」的四档
+KDOC = [("中英文分别设字体", "中文统一使用 Noto Sans SC。NIKE 英文和数字用 Helvetica Now Text，JORDAN 英文和数字用 Jordan NHG Text。"),
+        ("图片四边各外扩 1px", "开启「裁剪内容」，四边各多留 1px 防露底。以 160 × 160 的裁剪框为例，图片尺寸设为 162 × 162，X 和 Y 都设为 −1。"),
+        ("用 Fill 让卡片等分宽度", "使用横向自动布局，卡片间距设为 4px。每张卡片的宽度都设为「填充容器」，切换平台后，卡片会平分剩余宽度。"),
+        ("按画幅设置素材约束", "竖框内的方图水平居中，上下拉伸。横框内的方图垂直居中，左右拉伸。调整外框后，检查主体位置和四边有无露底。"),
+        ("换鞋图时保留鞋底基线", "先选对应的鞋类 A 图变体，再换「#商品图」。保留图片尺寸、纵向偏移和双轴 Scale 约束，让不同鞋型的鞋底对齐。"),
+        ("商品名可换行，价格不拆分", "商品名宽度设为 Fill，让长名称自动换行。把货币符号和金额放进同一组。价格组设为 Hug，确保价格完整显示在一行。"),
+        ("嵌套圆角保持同心", "内圆角等于外圆角减去内边距。外框圆角为 12px，四边内边距为 4px 时，内图圆角设为 8px，四个角的留白才一致。"),
+        ("把文字放在蒙层较深处", "在图片上叠白字时，先用中通透的深色蒙层。底图越复杂，蒙层的通透度就越低。将白字放在渐变较深的位置，避开透明区。"),
+        ("用变体切换选中状态", "在组件实例中先设「数量」，再设「选择」。三项分段选中第二项时，底色移到中间。轮播提示也用相同的变体属性切换。"),
+        ("先切换平台，再导出", "楼层宽高绑定「系统」变量。以示意图为例，切到 JD 后，宽度从 363 变成 375，高度不变。天猫按 2 倍导出，京东按 3 倍导出。")]
+KBR = [("nike", "NIKE", "#FF5000", 68.33, (("nk1", 995, "热销榜"), ("nk2", 560, "运动专区"), ("nk3", 747, "尖货日历"))),
+       ("kids", "KIDS", "#1000FF", 70, (("kd1", 995, "热销榜"), ("kd2", 560, "横滑商品"), ("kd3", 747, "六宫格商品"))),
+       ("jordan", "JORDAN", "#FF0012", 66.67, (("jd1", 995, "热销鞋榜"), ("jd2", 747, "按颜色选购"), ("jd3", 747, "按价格选购")))]
+def opts(*t, on=0): return "".join(f'<button type="button" aria-pressed="{"true" if k == on else "false"}">{x}</button>' for k, x in enumerate(t))
+def says(*t, on=0): return '<span class="kt-sw">' + "".join(f'<span{" class=" + chr(34) + "on" + chr(34) if k == on else ""}>{x}</span>' for k, x in enumerate(t)) + "</span>"
+def kfloor(br, f, hh, name): return f'<button type="button" class="kt-f" data-lb="nike_kit" aria-label="看大图：{br} {name}">' + im3("kt_f_" + f, 560, hh, f"{br} {name}楼层") + "</button>"
+def kbrand(k, key, name, hexv, size, fl):  # 左列：品牌名加 645 高的热销榜；右列：两块
+    head = f'<header><i><img src="/cv3/svg/kt_{key}.svg" width="{size:.0f}" height="{size:.0f}" alt="" loading="lazy" decoding="async"></i><span>{hexv}</span><b>{name}</b></header>'
+    return f'<article class="kt-b b-{key} rv" style="--c:{hexv.lower()};--d:{k}"><div>{head}{kfloor(name, *fl[0])}</div><div>{kfloor(name, *fl[1])}{kfloor(name, *fl[2])}</div></article>'
+KIT = fill(src("kit.html").rstrip(),
+    MATS=opts("常规", "清透", "着色", on=1), MATSAY=says("适度磨砂，放在哪里字都清楚", "磨砂更弱，底下的画面透得更多", "叠一层品牌色，这里是 NIKE 橙", on=1),
+    TICKS="".join(f'<i style="--y:{y}"{" class=" + chr(34) + ("c on" if y == 484 else "c") + chr(34) if y in KUSE else ""} data-r="{r}">{y}</i>' for y, r in KH),
+    MASKS=opts("高通透", "中通透", "低通透", on=1), MASKSAY=says("不透明度 0 到 50%，模糊 0 到 10", "不透明度 0 到 50%，模糊 0 到 40", "不透明度 0 到 80%，模糊 0 到 80", on=1),
+    DOTS="".join(f'<button type="button" aria-label="{b[1]}" aria-pressed="{"false" if k else "true"}" style="--c:{b[2].lower()}"></button>' for k, b in enumerate(KBR)),
+    BRANDS="".join(kbrand(k, *b) for k, b in enumerate(KBR)),
+    DOCS="".join(f'<li{" class=" + chr(34) + "on" + chr(34) if not k else ""}><button type="button"><i>{k + 1:02}</i><b>{t}</b></button><figure>' + im3(f"kt_doc{k + 1:02}", 912, 624, "示意图：" + t) + f"<figcaption>{x}</figcaption></figure></li>" for k, (t, x) in enumerate(KDOC)))
+a = pick(NIKE, "nk-rules"); NIKE3 = put(NIKE3, a, KIT)
+assert len(secs(NIKE3)) == len(secs(NIKE)) + 2 - 1 + 4
 
 # ---- AI：版面收紧（见 cv3.css），文字全留；「网页工具」卡片里的首页截图去掉，后面那一屏还会讲到 ----
 AI3 = put(AI, cut(AI, '<div class="st">', "</div>"), "")
@@ -210,22 +240,24 @@ h = put(h, 'alt="hello" class="hello" style="--w:225"', f'alt="hello" class="hel
 
 # 显示得小的图换成小图（thumbs.py 生成的 img/*-s.webp）。能点开的长图在 data-full 里留着原图，看大图时用
 for f in sorted(IMG.glob("*-s.webp")):
-    n = f.stem[:-2]; full = f' data-full="/cv3/img/{n}.webp"' if n[0] == "c" else ""
+    n = f.stem[:-2]; full = f' data-full="/cv3/img/{n}.webp"' if n[0] == "c" else f' data-full="/cv3/img/{n}.webp" data-w="726"' if n.startswith("kt_f_") else ""  # 726：楼层图的原图宽，363 × 2
     h = put(h, f'src="/cv3/img/{n}.webp"', f'src="/cv3/img/{n}-s.webp"{full}')
 
 # ---- cv.css / late.css ----
 c = clean(rd(CV / "cv.css"))
 c = put(c, "/* 龙辉作品集第二版（/cv2，在 /cv 上加了 Nike 和 AI 提效两章）。", "/* 龙辉作品集第三版（/cv3，第二版的精简版：Nike 排第一并加长，三个配饰品牌合成一章，其余章节收短）。")
-c = put(c, ".dm,.d2 b,.d2 b i{corner-shape:superellipse(1.7)}", ".dm,.d2 b,.d2 b i,.tp,.tp-pg,.tp-l,.strip .plain,.nk-tp button{corner-shape:superellipse(1.7)}")
+c = put(put(c, cut(c, "/* 三件事 */", "font-size:.36em}\n"), ""), cut(c, ".nk-rules{padding:64px 20px 90px}", "margin-top:12px}\n"), "")  # 换成 UI Kit 了
+c = put(c, ".dm,.d2 b,.d2 b i{corner-shape:superellipse(1.7)}", ".tp,.tp-pg,.tp-l,.strip .plain,.nk-tp button,.kt-card,.kt-b,.kt-run{corner-shape:superellipse(1.7)}")
 c = put(c, ".chapter>.nk-rules:last-child){", ".chapter>.nk-rules:last-child,.chapter>.nk-top.one:last-child,.chapter>.cf:last-child){", 2)
 c = put(c, "grid-template-columns:repeat(6,1fr);gap:calc(20*var(--u))}", "grid-template-columns:repeat(5,1fr);gap:calc(20*var(--u))}")
 c = put(c, cut(c, "/* 索引页的入口条 */", "color:#cfd3f5}\n"), ""); c = put(c, cut(c, ".aigo{height:64px", "\n"), ""); assert "aigo" not in c  # AI 现在是五张卡里的一张
 c, n = re.subn(r"\.ai-ben>\*(?!\+)", ".ai-ben :where(.b1,.b2,.b3,.b4,.b5)", c); assert n == 4, n  # 成对的卡片多包了一层
 for a, z in ((".o1{left:35.8%", "\n"), (".memo{position:absolute", "\n"), (".memo img{width", "\n"), (".hand{position:absolute", "\n"), (".js .hand{animation", "infinite}"), (".hello{position:absolute", "\n"), (".chip{position:absolute", "from{scale:0;opacity:0}}"),
              (".chip.nk img{", "\n"), ("html[data-theme=dark] .chip img[src", "\n"), (".o1{left:-20%", "\n"), (".play{position:relative", "\n"), (".chip{width:calc", "\n"), (".chip.nk{", "}")): c = put(c, cut(c, a, z), "")  # 封面右半边重排，规则都在 cv3.css
-x = src("cv3.css"); i = x.index("@media (max-width:820px){")
-m = "/* ---- 看大图 / 提示 ---- */"; c = put(c, m, x[:i] + m)
-m = "/* ---- 字体：逐段对应设计稿 ---- */"; c = put(c, m, "/* ---- 第三版：手机与桌面 ---- */\n" + x[i:] + m)
+for f, t in (("cv3.css", "第三版"), ("kit.css", "NIKE UI Kit")):  # 每个文件里，第一处手机规则之前是公共段，之后是手机和桌面
+    x = src(f); i = x.index("@media (max-width:820px){")
+    m = "/* ---- 看大图 / 提示 ---- */"; c = put(c, m, x[:i] + m)
+    m = "/* ---- 字体：逐段对应设计稿 ---- */"; c = put(c, m, f"/* ---- {t}：手机与桌面 ---- */\n" + x[i:] + m)
 l = clean(rd(CV / "late.css"))
 l, n = re.subn(r"@font-face\{[^}]*/nk-(?:ext|han)-\d+\.woff2[^}]*\}\n?", "", l); assert n == 6, n  # 补充子集已并进各字重的主文件（font.py）
 l, n = re.subn(r"/\* Nike、AI 提效两章新用到的字[^*]*\*/\n", "", l); assert n == 1
@@ -237,7 +269,7 @@ j = put(j, "// 培训卡片：自动滚动，可拖动", "// 配饰的视觉图�
 j = put(j, '  const rail = $("[data-rail]");\n  if (rail) {', '  $$("[data-rail]").forEach((rail) => {')
 j = put(j, "requestAnimationFrame(run); };\n    requestAnimationFrame(run);\n  }\n\n  // 手机横滑区", "requestAnimationFrame(run); };\n    requestAnimationFrame(run);\n  });\n\n  // 手机横滑区")
 j = put(j, "seen = es[0].isIntersecting).observe(rail);", 'seen = es[0].isIntersecting).observe(rail);\n    // 快滚到时把整条的图都取好，免得横移时一张张冒出来\n    const pre = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; pre.disconnect(); $$("img", rail).forEach((im) => { im.loading = "eager"; }); }, { rootMargin: "60% 0px" }); pre.observe(rail);')
-j = put(j, ".ai-four,.ai-fl\").forEach", ".ai-four,.ai-fl,.tp-pages,.nk-tps,.bento,.goal4 .g4,.hots,.duo,.ai-two\").forEach")
+j = put(j, ".ai-four,.ai-fl\").forEach", ".ai-four,.ai-fl,.tp-pages,.nk-tps,.bento,.goal4 .g4,.hots,.duo,.ai-two,.kt-two,.kt-bs,.kt-dl\").forEach")
 j = put(j, 'tip.className = "swipe";', 'ahead.observe(row); tip.className = "swipe";')
 j = put(j, "    lock = marks.indexOf(t);\n", "    lock = marks.indexOf(t); first(el);\n")
 j = put(j, "    big.src = im.src; big.alt = im.alt;", "    big.src = im.src; sharp(im, big); big.alt = im.alt;")
@@ -257,8 +289,8 @@ def stamp(s):
         return f"/cv3/{m[1]}?v={hashlib.sha1(f.read_bytes()).hexdigest()[:8]}"
     return re.sub(r"(?<!rako\.im)/cv3/([\w./-]+\.(?:webp|svg|jpg|css|js|woff2))(?:\?v=\w+)?", f1, s)
 def out(n, s): (OUT / n).write_text(stamp(s), encoding="utf-8", newline="\n")
-out("ugg3d.js", clean(rd(CV / "ugg3d.js"))); out("late.css", l); out("cv.css", c); out("cv.js", j); out("index.html", h)
-t = "".join(rd(OUT / n) for n in ("index.html", "cv.css", "late.css", "cv.js", "ugg3d.js"))
+out("ugg3d.js", clean(rd(CV / "ugg3d.js"))); out("kit.js", src("kit.js")); out("late.css", l); out("cv.css", c); out("cv.js", j); out("index.html", h)
+t = "".join(rd(OUT / n) for n in ("index.html", "cv.css", "late.css", "cv.js", "ugg3d.js", "kit.js"))
 assert "/cv2" not in t.replace("tools/cv2_build", "").replace("（/cv2 新增）", ""), re.findall(r".{40}/cv2.{20}", t)
 used = set(re.findall(r"/cv3/([\w./-]+\.(?:webp|svg|jpg|css|js|woff2))", t))
 extra = sorted(x for x in (str(f.relative_to(OUT)).replace("\\", "/") for f in OUT.rglob("*") if f.is_file()) if x not in used and x not in ("index.html", "font/OFL.txt"))
