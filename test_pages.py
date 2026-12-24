@@ -1,6 +1,7 @@
 """页面冒烟测试与图片压缩回归测试：python -m unittest test_pages。"""
 import io
 import os
+import re
 import unittest
 import zipfile
 from pathlib import Path
@@ -61,7 +62,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(app.title[0].value, "Rako 工作台")
         # 首页每个章节都有标题，并带粒子脚本
         self.assertEqual([h.value for h in app.header], ["浣客 :rainbow[AI]", "Claude / ChatGPT 检测", "浣客生图", "图片压缩", "智能扩图",
-                                                       "Figma 插件", "作品集", "表格转化", "品牌字体", "数据统计"])
+                                                       "浣客软件库", "作品集", "表格转化", "品牌字体", "数据统计"])
 
 
 class PcAccessTests(unittest.TestCase):
@@ -190,8 +191,14 @@ class NavGroupTests(unittest.TestCase):
                 self.assertIn(f'"{end}"', text, name)
         self.assertTrue(mod_ai.FINGERPRINT_URL.endswith("/model-fingerprint/#lab"))
         self.assertEqual(nav[":material/photo_library: 浣客生图"], ["智能扩图", "素材生成", "一键抠图", "图层拆分", "高清放大", "图片压缩"])
-        self.assertEqual(nav[":material/extension: Figma 插件"], ["浣客·图层搬家", "浣客·妙笔排图", "浣客·表格转稿", "浣客·切图命名", "快下图", "Claude 账号总览"])
-        self.assertNotIn("Figma 插件", nav[""])
+        self.assertEqual(nav[":material/extension: 浣客软件库"], ["浣客·图层搬家", "浣客·妙笔排图", "浣客·表格转稿", "浣客·切图命名", "Claude 账号总览", "快下图"])
+        self.assertNotIn("浣客软件库", nav[""])
+        # 菜单按所属软件分三组：组名加在每组第一项上面（motion.css 按网址认），顺序和上面一致
+        with open(os.path.join(os.path.dirname(APP), "assets", "motion.css"), encoding="utf-8") as f:
+            css = f.read()
+        self.assertEqual(re.findall(r'a\[href\$="(/[a-z-]+)"\]\)::before \{ content: "([^"]+)"', css),
+                         [("/figma", "Figma 插件"), ("/claude-accounts", "Orca 插件"), ("/kuaixiatu", "独立软件")])
+        self.assertNotIn("<", css)
 
 
 class BrandNameTests(unittest.TestCase):

@@ -93,7 +93,7 @@
   new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
-// 导航「浣客生图」「Figma 插件」：鼠标移上去展开菜单，移开收起；浣客生图点一下进素材生成页。
+// 导航「浣客生图」「浣客软件库」：鼠标移上去展开菜单，移开收起；浣客生图点一下进素材生成页。
 // 触屏和键盘仍是 Streamlit 自带的点一下展开（菜单里多一项素材生成）。
 (() => {
   if (window.__rakoHover) return;

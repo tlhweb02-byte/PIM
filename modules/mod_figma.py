@@ -1,4 +1,4 @@
-"""Figma 插件页：导航「Figma 插件」下拉菜单里的四个插件，各一页介绍和下载，不需要登录。
+"""Figma 插件页：导航「浣客软件库」下拉菜单里的四个 Figma 插件，各一页介绍和下载，不需要登录。
 （页面和下载不用登录；浣客·图层搬家 v1.8.0 起、浣客·妙笔排图 v1.3.0 起、浣客·表格转稿 v1.1.0 起、浣客·切图命名 v1.1.0 起插件本身要登录 rako.im 账号，文案见 PLUGINS 的 login。）
 
 - /figma          浣客·图层搬家（原 Figma2PSD-Pro，Figma 画板导出分层 PSD），GitHub 公开仓库 tlhweb02-byte/FigmaPSD

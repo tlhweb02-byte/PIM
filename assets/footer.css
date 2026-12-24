@@ -25,6 +25,10 @@ html[data-theme="dark"] { --sf-bg: #000000; --sf-head: #FFFFFF; --sf-text: #D4D4
 .sf li { margin: 0 !important; padding: 0 !important; font-size: 0.9rem; line-height: 1.4; }
 .sf a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--sf-text) !important; text-decoration: none !important; transition: color 0.2s ease; }
 .sf a:hover, .sf a:focus-visible { color: var(--sf-hover) !important; text-decoration: underline !important; text-underline-offset: 3px; }
+/* 「浣客软件库」一栏：每项前面放所属软件的 logo（--host-* 在 motion.css） */
+.sf a:is([href="/figma"], [href^="/figma-"], [href="/claude-accounts"], [href="/kuaixiatu"])::before { content: ""; flex: none; width: 1rem; height: 1rem; margin-right: 0.5rem; background: var(--host-figma) center / contain no-repeat; }
+.sf a[href="/claude-accounts"]::before { background-image: var(--host-orca); }
+.sf a[href="/kuaixiatu"]::before { background-image: var(--host-app); }
 .sf-brand { flex: none; }
 /* Logo 是黑色图片：浅色原样，深色反白；hue-rotate 保住「.im」的蓝灰色（同导航里的 Logo） */
 .sf-brand img { display: block; height: 32px; width: auto; margin-bottom: 1.4rem; filter: var(--sf-logo); }

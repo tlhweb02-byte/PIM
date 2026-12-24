@@ -92,7 +92,7 @@ class EntryTests(unittest.TestCase):
         self.assertIn(page.URL, (ROOT / "assets" / "nav.js").read_text(encoding="utf-8"))
         self.assertIn(f"https://rako.im{url}</loc>", (ROOT / "seo" / "sitemap.xml").read_text(encoding="utf-8"))
         self.assertRegex((ROOT / "app.py").read_text(encoding="utf-8"), r"plugins = \[[^\]]*\bkuaixiatu\b[^\]]*\]")
-        self.assertIn((page.NAME, url), dict(site_footer.COLUMNS)["Figma 插件"])
+        self.assertIn((page.NAME, url), dict(site_footer.COLUMNS)["浣客软件库"])
 
     def test_not_a_figma_plugin(self):
         # PLUGINS 那一套带 Figma 登录、热更新和安装步骤，桌面软件不能混进去

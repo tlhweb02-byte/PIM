@@ -99,9 +99,9 @@ class PageTests(unittest.TestCase):
         self.assertIn(page.URL, (ROOT / "assets" / "nav.js").read_text(encoding="utf-8"))
         self.assertIn(f"https://rako.im{url}</loc>", (ROOT / "seo" / "sitemap.xml").read_text(encoding="utf-8"))
         app = (ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertRegex(app, r"plugins = \[[^\]]*claude_accounts\]")
+        self.assertRegex(app, r"plugins = \[[^\]]*\bclaude_accounts\b[^\]]*\]")
         from modules import site_footer
-        self.assertIn((page.NAME, url), dict(site_footer.COLUMNS)["Figma 插件"])
+        self.assertIn((page.NAME, url), dict(site_footer.COLUMNS)["浣客软件库"])
 
 
 if __name__ == "__main__":

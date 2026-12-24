@@ -1,4 +1,4 @@
-"""「Claude 账号总览」介绍和下载页（/claude-accounts，2026-12-23 用户要求）：Orca 插件，入口暂时放在导航「Figma 插件」下拉菜单里。
+"""「Claude 账号总览」介绍和下载页（/claude-accounts，2026-12-23 用户要求）：Orca 插件，入口在导航「浣客软件库」下拉菜单的「Orca 插件」一组。
 
 它不是 Figma 插件，所以不进 mod_figma.PLUGINS（那边的清单、安装步骤、测试都是按 Figma 写的），单独一个模块。
 - 插件文件在 orca_plugins/claude-accounts/（plugin/ 是插件，switcher/ 是切换程序），版本和来源提交记在 SOURCE.json。

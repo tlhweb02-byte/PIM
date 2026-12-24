@@ -46,13 +46,13 @@ html:not([data-theme="dark"]) .rako-theme .sun, html[data-theme="dark"] .rako-th
 header div:has(> div > div > [data-testid="stTopNavLinkContainer"]) { justify-content: flex-end; }
 /* 账号 / 登录排在「更多」菜单右边（导航组件用行内 order 排序，需 !important） */
 header .rc-overflow-item:has(a[href$="/account"]) { order: 999 !important; }
-/* 「浣客生图」「Figma 插件」是下拉菜单，Streamlit 固定把菜单排在普通页面后面：挪回首页右边，「更多」仍在最后 */
+/* 「浣客生图」「浣客软件库」是下拉菜单，Streamlit 固定把菜单排在普通页面后面：挪回首页右边，「更多」仍在最后 */
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"]) { order: 100 !important; }
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="photo_library"]) { order: 5 !important; }
 header .rc-overflow-item:not(.rc-overflow-item-rest):has([data-testid="stTopNavSection"] [aria-label^="extension"]) { order: 12 !important; } /* 浣客生图后面（智能扩图已收进浣客生图菜单） */
 header .rc-overflow-item-rest { order: 101 !important; } /* 窗口窄、放不下时的折叠按钮，排在账号左边 */
-header .rc-overflow-item:has(a[href$="/excel"]) { order: 13 !important; } /* 表格转化排在 Figma 插件后面（2026-12-16 与作品集对调，作品集进「更多」） */
-/* 下拉按钮（浣客生图、Figma 插件、更多）的图标：与普通链接的图标一样大、一样的间距 */
+header .rc-overflow-item:has(a[href$="/excel"]) { order: 13 !important; } /* 表格转化排在浣客软件库后面（2026-12-16 与作品集对调，作品集进「更多」） */
+/* 下拉按钮（浣客生图、浣客软件库、更多）的图标：与普通链接的图标一样大、一样的间距 */
 header [data-testid="stTopNavSection"]:has([aria-label$=" icon"]) p { display: flex; align-items: center; }
 header [data-testid="stTopNavSection"] [aria-label$=" icon"] { font-size: 1.15em; line-height: 1 !important; margin-right: 0.5rem; }
 /* 导航一排颜色统一（用户要求）：Streamlit 默认普通链接是灰的、下拉按钮是黑的，现在未选中的都用 --text-2，图标与文字同色；
@@ -73,6 +73,24 @@ html[data-create-hover] [data-testid="stTopNavPopoverBody"] [data-testid="stTopN
 html[data-check] [data-testid="stTopNavPopoverBody"]:not(.rako-sub) a[href$="/ai"], [data-testid="stTopNavPopoverBody"] a[href$="/ai"][aria-expanded="true"] { color: var(--ink) !important; }
 /* 手机侧栏没有悬停，检测类页面缩进一级列在「AI 服务」下面 */
 [data-testid="stSidebarNavLink"]:is([href$="/Claude"], [href$="/gpt"], [href$="/split"], [href$="/model-fingerprint/#lab"]) { margin-left: 1.5rem; }
+/* 「浣客软件库」菜单按「装在哪个软件里」分三组（用户要求，2026-12-24）：Figma 插件、Orca 插件、独立软件，组名前放那个软件的 logo，一眼看出是谁的插件。
+   Streamlit 的菜单不能再分组，组名用 ::before 加在每组第一项上面（电脑下拉菜单和手机侧栏共用）；app.py 里 plugins 的顺序变了要同步这里。
+   logo 是转码后的 SVG（本文件不能出现尖括号标签），页脚也用这三个变量（footer.css） */
+:root {
+  --host-figma: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 57'%3E%3Cpath fill='%231abcfe' d='M19 28.5a9.5 9.5 0 1 1 19 0 9.5 9.5 0 0 1-19 0z'/%3E%3Cpath fill='%230acf83' d='M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0z'/%3E%3Cpath fill='%23ff7262' d='M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19z'/%3E%3Cpath fill='%23f24e1e' d='M0 9.5A9.5 9.5 0 0 0 9.5 19H19V0H9.5A9.5 9.5 0 0 0 0 9.5z'/%3E%3Cpath fill='%23a259ff' d='M0 28.5A9.5 9.5 0 0 0 9.5 38H19V19H9.5A9.5 9.5 0 0 0 0 28.5z'/%3E%3C/svg%3E");
+  --host-orca: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='1' y='1' width='62' height='62' rx='15' fill='%230b0b0c' stroke='%23fff' stroke-opacity='.3' stroke-width='2'/%3E%3Cpath fill='%23fff' transform='translate(4.4 14.6) scale(.173) translate(-6.7 -70.7)' d='m 177.8,248.3 c 23.8,-41.3 40.5,-66.8 49.5,-75.7 6.8,-6.7 10.1,-8.7 20.1,-12.5 34.6,-13.2 61,-26.8 72.4,-37.2 9.6,-8.9 9.3,-9 -23.4,-10 -35.7,-1 -43.7,0.4 -62.2,11.3 -16.7,9.9 -34.2,30.1 -42.7,49.5 -2.6,5.8 -14.8,44.3 -28,87.9 -2.9,9.5 -3,11.7 -0.9,11.7 0.4,0 7.3,-11.2 15.2,-25 z m -65.1,-8.3 C 120,239.3 130.5,237.5 136,236 c 5.5,-1.5 12.2,-3.1 15,-3.5 2.8,-0.4 5,-1 5,-1.3 0,-0.3 2.2,-7.6 4.8,-16.2 8.5,-27.8 12.2,-40.4 21.1,-71.7 4.8,-16.9 11.2,-39.2 14.3,-49.6 5.1,-17.7 5.7,-23.1 2.6,-23.1 -1.8,0 -4.1,6.9 -16.7,52 -21.8,77.7 -20.8,74.7 -26.8,79.7 -7.6,6.3 -25,14.8 -36.1,17.7 -17.1,4.5 -33.4,3.9 -53.1,-2 -18.6,-5.5 -23.1,-5.8 -33.6,-1.9 -5.9,2.2 -9.9,5 -16.7,12 -5,5 -9,10 -9,11.1 0,1.8 5.9,2 46.3,2 25.5,-0 52.3,-0.6 59.7,-1.3 z M 252.7,104.6 c 12.2,-3.5 15.8,-7.9 9.6,-11.8 -10.2,-6.5 -36.2,-1.8 -41.2,7.6 -1.3,2.3 -1,3.2 1.7,5.4 2.7,2.2 4.6,2.5 12.5,1.9 5.1,-0.4 12.9,-1.7 17.3,-3 z'/%3E%3C/svg%3E");
+  --host-app: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a84ff'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='13' y='15' width='38' height='26' rx='4'/%3E%3Cpath d='M32 41v9M22 50h20'/%3E%3C/g%3E%3C/svg%3E");
+}
+:is([data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"], [data-testid="stSidebarNavLinkContainer"]):has(> a:is([href$="/figma"], [href$="/claude-accounts"], [href$="/kuaixiatu"]))::before {
+  display: block; padding: 0.55rem 0.75rem 0.4rem 2.1rem; font-size: 0.75rem; line-height: 1.25rem; font-weight: 600; color: var(--text-2); white-space: nowrap;
+  background: var(--host) 0.5rem 0.55rem / 1.25rem 1.25rem no-repeat;
+}
+:is([data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"], [data-testid="stSidebarNavLinkContainer"]):has(> a[href$="/figma"])::before { content: "Figma 插件"; --host: var(--host-figma); }
+:is([data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"], [data-testid="stSidebarNavLinkContainer"]):has(> a[href$="/claude-accounts"])::before { content: "Orca 插件"; --host: var(--host-orca); }
+:is([data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"], [data-testid="stSidebarNavLinkContainer"]):has(> a[href$="/kuaixiatu"])::before { content: "独立软件"; --host: var(--host-app); }
+/* 第二、三组上面一条细线隔开 */
+:is([data-testid="stTopNavPopoverBody"] [data-testid="stTopNavLinkContainer"], [data-testid="stSidebarNavLinkContainer"]):has(> a:is([href$="/claude-accounts"], [href$="/kuaixiatu"])) { margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid var(--hairline); }
+
 /* 正在看菜单里的页面时，菜单按钮和其他导航项一样高亮（data-create、data-check、data-figma 由 nav.js 设置；data-check 是 AI 服务和检测页，收在「更多」里） */
 html[data-create] header [data-testid="stTopNavSection"]:has([aria-label^="photo_library"]),
 html[data-check] header [data-testid="stTopNavSection"]:has([aria-label^="apps"]),

@@ -150,7 +150,7 @@
 - 抠图、放大与 DAM 扩图共用任务系统 `material.py`；图层拆分是单独的接口 `layers.py`（`POST /api/ai/layer-decompositions` 提交即扣额度）。扣额度的请求都只发一次，网络中断不重发。
 - 一次最多 5 张、单张 6000 万像素（服务器内存小），不合 DAM 限制的图先自动缩小、转格式（`normalize`）。各模型的限制抄自 DAM 的能力接口，写在文件顶部。
 - **生图相关页面不出现「宝尊」中文名**（用户要求）：文案写「平台」，接口返回的报错和说明显示前过 `public()`（`baozun_expand/app.py`）。代码注释、日志不受限；`account_api.py` 里识别验证码邮件的关键词「宝尊」不能改，否则收不到验证码。`test_pages` 会检查。
-- 导航「浣客生图」（用户定的名字，原来叫素材生成；页面本身仍叫素材生成）：鼠标移上去展开智能扩图（排第一，用户要求，2026-12-03）、三个工具和图片压缩，点按钮直接进素材生成；触屏和键盘点一下展开、菜单里多一项素材生成。是 Streamlit 的分组菜单加 `assets/nav.js` 的悬停脚本，「Figma 插件」是同一套脚本，用图标 `photo_library` / `auto_awesome` 认按钮（点按钮进哪页在 `nav.js` 的 `HOME`）；位置和高亮在 `motion.css`（Streamlit 固定把分组排在普通页面后面，靠 order 挪）。改页面网址要同步 `nav.js`。
+- 导航「浣客生图」（用户定的名字，原来叫素材生成；页面本身仍叫素材生成）：鼠标移上去展开智能扩图（排第一，用户要求，2026-12-03）、三个工具和图片压缩，点按钮直接进素材生成；触屏和键盘点一下展开、菜单里多一项素材生成。是 Streamlit 的分组菜单加 `assets/nav.js` 的悬停脚本，「浣客软件库」是同一套脚本，用图标 `photo_library` / `auto_awesome` 认按钮（点按钮进哪页在 `nav.js` 的 `HOME`）；位置和高亮在 `motion.css`（Streamlit 固定把分组排在普通页面后面，靠 order 挪）。改页面网址要同步 `nav.js`。
 - 没做：图层拆分的手动框选、批量，从 DAM 素材库选图、入库。
 - 测试：`test_tools`（离线）。
 
@@ -177,7 +177,7 @@
 
 ## 其他页面
 
-- 顶部导航：首页、Rako 工作台（2026-12-22 用户要求，`https://work.rako.im`，独立站点、新标签页打开，首页第二屏「Rako 工作台」的「开始使用」也进这里，地址是 `mod_home.WORK_URL`；导航项和「开始使用」按钮**所有人可见**，包括未登录的访客（2026-12-23 晚用户要求；当天中午曾改成只给 `longhui` 看，已取消）；工作台凭邀请码使用，由它自己的登录页把关）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、Figma 插件（悬停菜单：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`、浣客·切图命名 `/figma-slice`，然后是桌面软件快下图 `/kuaixiatu`，最后是 Orca 插件 Claude 账号总览 `/claude-accounts`）、表格转化 `/excel`（2026-12-16 用户要求与作品集对调）、账号页（显示用户名）、「更多」下拉菜单（最前面是 AI 服务 `/ai`，它有二级菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测（2026-12-23 用户要求，原来是单独的「AI 服务」悬停菜单）。Streamlit 不支持多级菜单：`app.py` 里仍是平级，`motion.css` 在「更多」里隐藏这四项，`nav.js` 末尾一段复制出 `.rako-sub` 浮层，点击转给隐藏的原链接；触屏点第一下展开、第二下进 `/ai`，手机侧栏改为缩进显示。改网址要同步这两个文件；然后是作品集 `/cv`（所有人可见）、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
+- 顶部导航：首页、Rako 工作台（2026-12-22 用户要求，`https://work.rako.im`，独立站点、新标签页打开，首页第二屏「Rako 工作台」的「开始使用」也进这里，地址是 `mod_home.WORK_URL`；导航项和「开始使用」按钮**所有人可见**，包括未登录的访客（2026-12-23 晚用户要求；当天中午曾改成只给 `longhui` 看，已取消）；工作台凭邀请码使用，由它自己的登录页把关）、浣客生图（悬停菜单，点按钮进素材生成：智能扩图 `/expand`（用户要求放第一个，2026-12-03，原来是单独的顶层链接）、一键抠图、图层拆分、高清放大、图片压缩）、浣客软件库（悬停菜单，分三组：浣客·图层搬家 `/figma`、浣客·妙笔排图 `/figma-product`、浣客·表格转稿 `/figma-table`、浣客·切图命名 `/figma-slice`，然后是 Orca 插件 Claude 账号总览 `/claude-accounts`，最后是独立软件快下图 `/kuaixiatu`）、表格转化 `/excel`（2026-12-16 用户要求与作品集对调）、账号页（显示用户名）、「更多」下拉菜单（最前面是 AI 服务 `/ai`，它有二级菜单：Claude 检测 `/Claude`、ChatGPT 检测 `/gpt`、分流测试 `/split`、模型指纹检测（2026-12-23 用户要求，原来是单独的「AI 服务」悬停菜单）。Streamlit 不支持多级菜单：`app.py` 里仍是平级，`motion.css` 在「更多」里隐藏这四项，`nav.js` 末尾一段复制出 `.rako-sub` 浮层，点击转给隐藏的原链接；触屏点第一下展开、第二下进 `/ai`，手机侧栏改为缩进显示。改网址要同步这两个文件；然后是作品集 `/cv`（所有人可见）、品牌字体、数据统计、电脑开关 `/pc`、VPN 订阅 `/vpn`）。`/vpn` 凭口令。
 - **`/pc`（电脑开关）只限 `longhui` 账号**（用户要求，`mod_pc.OWNER`，在 `app.py` 判断）：其他账号没有这个页面（显示「页面未找到」），未登录访问只显示登录页且导航里不出现。不要把 `longhui` 账号删掉后放任别人注册同名账号。
   - 03 号（ThinkStation P328，原名 Apple iMac）经家里 NAS 唤醒，服务器要走 Tailscale 到家里；2026-12-19 实测丢包约 60%、会整段断开约 30 秒，开机报「连接 NAS 失败：TimeoutError」。所以 `wake_via_nas` 连不上时最多试 5 次（约 1 分钟），密码错误不重试、唤醒命令发出后不重发。不要改回只连一次。
 - `/vpn`（VPN 订阅，`modules/mod_vpn.py`）：FlowerCloud 订阅更新开关、账号密码复制、各客户端订阅链接和图文教程。配置在 `secrets.toml` 的 `[vpn]`（portal / account / account_password / links），不入库。
@@ -197,13 +197,16 @@
   - 网站 Logo 在 `static/logos/`（各站 favicon，48px PNG，文件名就是脚本里的 key），国旗在 `static/flags/`（flagcdn，公有领域，按两位国家代码）。`static/` 通过 `/app/static/` **公开访问，不要放别的文件**。国旗在脚本里用 emoji 表示、显示时换成图片（Windows 的 Chrome 不显示国旗 emoji），导出报告时去掉。加网站时补一个 Logo，没有也不会报错。
 - 首页粒子（`assets/particles.js`，用户要求细腻）：WebGL2 画约 2 万个小圆点（手机 7000），不支持时退回 Canvas 2D 小方点（1 万 / 3000）；不要改回少而大的带光晕粒子。取点是格子加抖动（疏密均匀），不要改成纯随机；平均帧长超过 24ms 会自动少画（最少 35%）。文件每次打开首页都现读，改线上文件会立刻生效，先在副本里试。内置浏览器没有 WebGL，测着色器用无头 Chromium（`--use-angle=swiftshader`）。
 - 首页左右交替（用户要求，手法参考 91ais.com，代码自己写）：桌面端单数屏文案在右、粒子在左，`particles.js` 的 `leftSide()` 与 `home.css` 的 `.st-key-home-sec-1/3/5/7/9` 要一致；769px 以下不交替：文案靠上（第一屏 `padding-top: 7vh`、其他屏 18vh），粒子在下方居中（`cy = 0.64` 屏高，大小也受屏高约束）；窄屏没有横穿的路程，过渡时粒子拉成一股从侧边划弧再收拢（`swing`，左右交替）；窄屏图形还要跟着滚动走（`follow = 0.4`，按章节实际位置视差，过渡时从上一屏的位置流到下一屏的位置），不要改回固定位置（手指一滑只有文字动、粒子像钉在原地，用户反馈），和桌面端一样是流过去的，不要改回原地变形（用户要求手机端也要无缝衔接），不要改回文案居中、粒子贴底（手机上半屏会空出一大块，用户反馈）。衔接靠四点，不要拆掉：滚动进度带惯性；粒子各自动身（靠近目的地一侧先走），收成一股横穿屏幕边飞边变形，不整块平移、不炸开；约 9% 的粒子是常驻尘埃，不变形；文案按离屏幕中线的距离淡出（`--home-show`，默认 1）。每屏高 116vh 是留给横穿的路程。「减少动态效果」时不横穿，直接换形态。
-- 首页章节按顶部导航排序（用户要求，`mod_home.SECTIONS`）：AI 服务（第一屏不动）、网站标题、Claude / ChatGPT 检测（原名环境检测，导航里现在收在「更多」，2026-12-03 改名）、浣客生图、图片压缩、智能扩图、Figma 插件、作品集、表格转化、品牌字体、数据统计；账号、电脑开关、VPN 订阅不放。每屏一个粒子形态，`particles.js` 的 `POINTS` / `VIEWS` 顺序要一致：对话气泡、浣熊、雷达（扫描扇面一直转，`SWEEP`）、图片、球体、圆环、拼图、作品卡片、网格、Aa、柱状图。增减章节后 `home.css` 的右侧选择器也要跟着改。作品集链接是网址，新标签页打开。
+- 首页章节按顶部导航排序（用户要求，`mod_home.SECTIONS`）：AI 服务（第一屏不动）、网站标题、Claude / ChatGPT 检测（原名环境检测，导航里现在收在「更多」，2026-12-03 改名）、浣客生图、图片压缩、智能扩图、浣客软件库、作品集、表格转化、品牌字体、数据统计；账号、电脑开关、VPN 订阅不放。每屏一个粒子形态，`particles.js` 的 `POINTS` / `VIEWS` 顺序要一致：对话气泡、浣熊、雷达（扫描扇面一直转，`SWEEP`）、图片、球体、圆环、拼图、作品卡片、网格、Aa、柱状图。增减章节后 `home.css` 的右侧选择器也要跟着改。作品集链接是网址，新标签页打开。
 - 首页每屏的按钮（ui-ux-pro-max，2026-12-04，用户要求）：原来是「→ 打开」文字链接，改成高 44px 的胶囊按钮，文字写清去处（`mod_home.CTA`，按首页上的名字取，没写的显示「打开」）；前两屏实心、其余描边，样式在 `home.css`「每屏的按钮」一段。右侧章节圆点外观不变，`home.css` 用伪元素把点击区扩到 44px 宽并加焦点框，没有改 `particles.js`。增减章节时给 `CTA` 补一条。第一屏有两个按钮（2026-12-23 用户要求）：实心「了解 AI 服务」和次按钮「免费试用生图」（`mod_home.TRIAL`，进素材生成 `/dam`，访客免费体验 1 次），所有人看到的一样。
 - **右侧章节圆点是一个共用的选中胶囊**（2026-12-04，用户按「界面连续性动画改造规范」要求，模式 g）：`particles.js` 的 `syncDots`。11 个圆点固定 6px、间距 10px，只用 `transform` 定位；选中位空出 16px，跟着滚动进度连续打开 / 合上，相邻圆点平移让位。胶囊（`nav` 的最后一个子元素，`aria-hidden`）只改 `translateY` + `scale`，两端各自追目标：顺着运动方向的一端快（速率 34/秒）、另一端慢（桌面 10/秒约 0.3 秒、手机 7/秒），途中拉长、最长时宽度约 85%，中途反向从当前帧接着走。被胶囊整个盖住的圆点不画（否则从圆角抗锯齿边上透出来），静止画面与原来「选中点变成 6×22」逐像素一致。不要改回给 `height` 做动画。「减少动态效果」时直接落到最近一屏、不拉伸。当前圆点带 `aria-current`。
 - 首页左右两个「AI」联动（用户要求）：左边标题的「AI」先是黑色，右边粒子「AI」分出粒子流飞过去，从右往左点亮，之后留少量细流，滚到第二屏归零、回来重播。`particles.js` 的 `link()` 在第一屏容器上写 `--ai-charge` / `--ai-pulse`，`home.css` 据此显示；默认值 0 就是黑色，去掉脚本里的赋值左边会一直黑。开了「减少动态效果」时直接彩色、不飞粒子。
-- **Figma 插件**（`modules/mod_figma.py` + `assets/figma.css`）：导航里是下拉菜单（用户要求，排在浣客生图后面；原来在智能扩图后面，智能扩图已收进浣客生图菜单），四个插件各一页介绍和下载，不需要登录。都是用户自己做的插件。
+- **浣客软件库**（导航下拉菜单，2026-12-24 用户要求，原来叫「Figma 插件」）：用户自己做的插件和软件都在这里，按「装在哪个软件里」分三组：Figma 插件（四款）、Orca 插件（Claude 账号总览）、独立软件（快下图），组名前放对应软件的 logo，要一眼看出是谁的插件。
+  - Streamlit 的菜单不能再分组：组名和 logo 是 `motion.css` 用 `::before` 加在每组第一项上面的（按网址认），电脑下拉菜单和手机侧栏共用；logo 是三个变量 `--host-figma`、`--host-orca`、`--host-app`，页脚同一栏每项前面也用它们（`footer.css`）。
+  - 增减软件、改顺序时同步：`app.py` 的 `plugins`、`motion.css` 的组名、`nav.js` 的 `data-figma`、`site_footer.COLUMNS`、`footer.css`、`mod_home.SECTIONS` 那一屏的说明；`test_pages` 会核对菜单顺序和组名。
+- **Figma 插件**（`modules/mod_figma.py` + `assets/figma.css`）：在导航「浣客软件库」菜单的第一组（菜单排在浣客生图后面，用户要求），四个插件各一页介绍和下载，不需要登录。都是用户自己做的插件。
   - `/figma` 浣客·图层搬家（原 Figma2PSD-Pro，画板导出分层 PSD），GitHub **公开**仓库 `tlhweb02-byte/FigmaPSD`；`/figma-product` 浣客·妙笔排图（原 商品图片生成器 / Product Image Generator，从 Google 表格填 Figma 商品卡），GitHub **私有**仓库 `tlhweb02-byte/ProductImageGenerator-order-fixed`，页面上不放源码链接。
-  - 菜单与「浣客生图」同一套（但没有自己的页面，点按钮保持展开）：`app.py` 的分组 `:material/extension: Figma 插件`，`nav.js` 的 `ICONS` 靠图标 `extension` 认按钮、`data-figma` 高亮，`motion.css` 用 order 12 排位。改网址要同步 `nav.js`。
+  - 菜单与「浣客生图」同一套（但没有自己的页面，点按钮保持展开）：`app.py` 的分组 `:material/extension: 浣客软件库`，`nav.js` 的 `ICONS` 靠图标 `extension` 认按钮、`data-figma` 高亮，`motion.css` 用 order 12 排位。改网址要同步 `nav.js`。
   - 插件文件在 `figma_plugins/<插件>/`（各仓库里已构建好的产物），版本和来源提交记在 `SOURCE.json`；各插件的文案、文件清单都在 `mod_figma.PLUGINS`。下载时在内存里打成 ZIP（插件名文件夹 + 安装说明），按文件修改时间缓存。不要在服务器上构建插件。
   - **浣客·妙笔排图原版界面预填了用户的 Google 表格 ID 和 API Key，本仓库是公开的**：入库前由同步脚本、打包时再由 `scrub()` 清空这两个输入框（用户选择清空，使用的人填自己的）。不要把原版 `ui.html` 直接放进来，`test_figma` 会检查。
   - 插件更新后：`sudo -u tlhweb .venv/bin/python tools/sync_figma_plugins.py figma2psd`（公开仓库；图层搬家 v1.9.0 起、妙笔排图 v1.3.0 起，同步完已安装的插件下次打开自动更新，见「Figma 插件账号接口」）；私有仓库要临时给只读令牌，从标准输入传进环境变量，不要写进文件或命令行：`read -rs T; sudo -u tlhweb env GITHUB_TOKEN="$T" .venv/bin/python tools/sync_figma_plugins.py product-image`。然后跑 `test_figma` → `systemctl restart pim` → 提交。
@@ -237,15 +240,15 @@
     - 切图规范来自用户的《教学手册》（插件仓库里 `.gitignore` 排除，不要放进任何仓库）；介绍页只写通用规则，不抄手册原文。
     - v1.4～v1.6：TAB 面板总是横向排开，「展开 TAB」选项已去掉；头图、标题、装饰合成一张 `cut_bg`；新增「转画板」。介绍页文案和三张截图 2026-12-23 按 v1.6.0 更新。
     - 截图脚本注入虚构的登录状态、命名预览和检查结果（`SLICE_*`），图层名都是虚构的。
-    - 首页「Figma 插件」那一屏的说明四款都写（2026-12-23 用户同意，原来只写图层搬家、妙笔排图）；增减插件时同步改 `mod_home.SECTIONS`。
-- **快下图**（`/kuaixiatu`，2026-12-24 用户要求，`modules/mod_kuaixiatu.py` + `assets/kuaixiatu.css`）：用户自己做的安踏网盘图片下载软件（Windows / Mac 桌面软件）的宣传页，不需要登录。它不是 Figma 插件，用户要求入口放在「Figma 插件」菜单里（页脚也在那一栏）；**不要加进 `mod_figma.PLUGINS`**。改网址要同步 `nav.js` 的 `data-figma`、`seo/sitemap.xml`。
+    - 首页那一屏 2026-12-24 起随导航改名「浣客软件库」，说明写三类各有什么（原来写四款 Figma 插件的名字）；增减插件时同步改 `mod_home.SECTIONS`。
+- **快下图**（`/kuaixiatu`，2026-12-24 用户要求，`modules/mod_kuaixiatu.py` + `assets/kuaixiatu.css`）：用户自己做的安踏网盘图片下载软件（Windows / Mac 桌面软件）的宣传页，不需要登录。它不是 Figma 插件，入口在「浣客软件库」菜单的「独立软件」一组（页脚也在那一栏）；**不要加进 `mod_figma.PLUGINS`**。改网址要同步 `nav.js` 的 `data-figma`、`seo/sitemap.xml`。
   - **不放安装包和源码链接**：源码仓库是私有的，安装包按用户自己的团队配置，还没有给外人用的版本；主按钮是「联系获取」。要放下载，先在软件仓库里做出通用版。
   - `assets/kuaixiatu/` 里的录屏、截图、商品图都是软件的真实界面加虚构数据（商品图是代码画的），由软件仓库 `promo/` 里的脚本在用户的 Windows 电脑上生成，步骤见那里的 README，不要手改。软件界面改了要重拍，同时改 `VERSION`、`DATE`。页面里不要出现真实的商品、货号、分享链接。
   - 素材走 Streamlit 的媒体服务（`_media`）：视频要能按段读取，iPhone 才肯播；网址按文件内容生成，换了文件不会读到旧的。视频标签是自己写的，`st.video` 没有 `playsinline`；播放由页面里的脚本触发（`PLAY`），**不要改回只靠 `autoplay`**：网慢时会一直停在第一帧，本机预览看不出来（2026-12-24 上线时发现）。
   - 三个功能的切换是纯 CSS 单选框，截图左上角的切换按钮上也盖了能点的区域；重拍后窗口大小变了，要重新量 `.kx-spot` 的位置。
   - 系统开了「减少动态效果」时不加载视频，动画全停，各处停在看得懂的画面。
   - 测试：`test_kuaixiatu`（离线）。
-- **Claude 账号总览**（`/claude-accounts`，2026-12-23 用户要求，`modules/mod_claude_accounts.py` + `assets/claude_accounts.css`）：用户自己做的 Orca 插件的宣传页和下载，不需要登录。它不是 Figma 插件，用户要求入口**暂时**放在「Figma 插件」菜单和页脚那一栏的最后；**不要加进 `mod_figma.PLUGINS`**（那套带 Figma 登录和热更新）。改网址要同步 `nav.js` 的 `data-figma`、`seo/sitemap.xml`。
+- **Claude 账号总览**（`/claude-accounts`，2026-12-23 用户要求，`modules/mod_claude_accounts.py` + `assets/claude_accounts.css`）：用户自己做的 Orca 插件的宣传页和下载，不需要登录。它不是 Figma 插件，入口在「浣客软件库」菜单的「Orca 插件」一组（页脚也在那一栏）；**不要加进 `mod_figma.PLUGINS`**（那套带 Figma 登录和热更新）。改网址要同步 `nav.js` 的 `data-figma`、`seo/sitemap.xml`。
   - 下载包只有「插件 + 切换程序」（用户决定）：`orca_plugins/claude-accounts/` 里的 `plugin/`、`switcher/`，下载时在内存里打成 ZIP，附安装说明（与页面共用 `STEPS`、`NEEDS`、`MISSING`）。源码仓库是私有的，**隧道、修复脚本、服务器和代理相关的内容一律不放进来**，页面也不放源码链接；`test_claude_accounts` 会查密钥、邮箱、IP、本机路径。
   - 插件界面改编自 GPTSWAG 的 cloud-cat-quota（MIT），压缩包里的 LICENSE 和页尾出处要保留。
   - 插件更新后在本机重新生成（服务器上没有源码和 Chrome）：`node tools/claude_accounts/build.mjs --src <claude-vps 目录> --modules <装了 esbuild、playwright-core 的目录>`。它按白名单复制文件、扫描敏感信息、写 `SOURCE.json`、打包演示、拍截图。不要手改 `orca_plugins/` 和 `assets/claude_accounts/`。
