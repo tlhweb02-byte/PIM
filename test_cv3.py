@@ -71,11 +71,12 @@ class TestCv3(unittest.TestCase):
         self.assertIn("html[data-theme=dark] :is(.c-nike,.c-oakley) img{filter:invert(1)", self.css)  # 黑色标志在深色主题里反白
 
     def test_换章的收尾和编号(self):
-        # 用户觉得换章太突然（2026-12-24）：章末半屏收尾，底色过渡，下一章的封面从小卡片长到满屏。先做 UGG → AI → Arena
-        got = re.findall(r'<section class="seam to-(\w+)">.*?</i>(\d\d) [^<]+</p>.*?<a class="seam-n rv" href="#(\w+)".*?<b><i>(\d\d)</i>', self.html, re.S)
-        self.assertEqual([("ai", "02", "ai", "03"), ("arena", "03", "arena", "04")], got)
-        for n, no in (("ugg", "02"), ("ai", "03"), ("arena", "04")):
-            self.assertIn(f'id="{n}" data-no="{no} / 05"', self.html)
+        # 用户觉得换章太突然（2026-12-24）：章末半屏收尾，底色过渡，下一章的封面从小卡片长到满屏。先做了 UGG → AI → Arena，用户确认后铺到全篇
+        got = re.findall(r'<section class="seam to-(\w+)">.*?</i>(\d\d) [^<]+</p>.*?<a class="seam-n rv" href="#(\w+)".*?<b>(?:<i>(\d\d)</i>)?', self.html, re.S)
+        self.assertEqual([("ugg", "01", "ugg", "02"), ("ai", "02", "ai", "03"), ("arena", "03", "arena", "04"), ("lux", "04", "lux", "05"), ("more", "05", "contact", "")], got)
+        self.assertEqual([("nike", "01"), ("ugg", "02"), ("ai", "03"), ("arena", "04"), ("lux", "05")], re.findall(r'id="(\w+)" data-no="(\d\d) / 05"', self.html))
+        self.assertEqual(["nike", "ugg", "ai", "arena", "lux"], re.findall(r'<div class="chapter from to-(\w+)', self.html))  # 五章封面都会从小卡片长到满屏
+        self.assertIn('<section class="index to-nike"', self.html)
         self.assertEqual(["Part 02", "Part 04"], re.findall(r'class="part-no">(Part \d\d)<', self.html))  # 和索引的编号一致
         self.assertIn("doors.forEach(door)", self.js)
 

@@ -165,15 +165,24 @@ CARDS = [(n, *one(h, rf'<a href="#{n}" class="icard[^>]*>.*?<b>(.*?)</b><small>(
          (("nike", 0), ("ugg", 0), ("ai", ("AI 提效", "插件 · 工作台 · 桌面工具")), ("arena", 0), ("lux", ("高端配饰", "TUMI · Ray-Ban · Oakley")))]
 h = put(h, cut(h, '<a href="#ugg" class="icard', "</a></nav>"), "".join(f'<a href="#{n}" class="icard tilt rv k-{n}" style="--d:{k}"><i aria-hidden="true">0{k + 1}</i><span><b>{b}</b><small>{s}</small></span></a>' for k, (n, b, s) in enumerate(CARDS)) + "</nav>")
 # ---- 章节衔接（用户觉得换章太突然）：上一章末尾加半屏收尾，说一句这章的结论、预告下一章；底色从这一章过渡到下一章的主色，下一章的封面从小卡片长到满屏（cv3.js 的 doors）----
-# 先做 UGG → AI → Arena 两处，用户看过再铺到其他章。每行：这一章、下一章、收尾的话
-SEAMS = [("ugg", "ai", "规范定下来了，<br>重复的活就可以交给工具"), ("ai", "arena", "省下来的时间，<br>放回画面和体验上")]
+# 用户先看了 UGG → AI → Arena 两处，确认后铺到全篇。每行：这一章、下一章、收尾的话
+SEAMS = [("nike", "ugg", "规则统一了，<br>每一层楼都认得出是 Nike"),
+         ("ugg", "ai", "规范定下来了，<br>重复的活就可以交给工具"), ("ai", "arena", "省下来的时间，<br>放回画面和体验上"),
+         ("arena", "lux", "专业运动讲性能，<br>高端配饰讲质感")]
 NO = {c[0]: (f"0{k + 1}", *c[1:]) for k, c in enumerate(CARDS)}
 for a, b, say in SEAMS:
     i = h.index(f'id="{b}" data-title'); j = h.rindex('<div class="chapter', 0, i); e = h.rindex("</div>", 0, j); assert not h[e + 6:j].strip()
     seam = (f'\n<section class="seam to-{b}"><div class="seam-l"><p class="label rv"><i></i><i></i>{NO[a][0]} {NO[a][1]}</p><h3 class="rv" style="--d:1">{say}</h3></div>'
             f'<a class="seam-n rv" href="#{b}" style="--d:2"><small>下一章</small><b><i>{NO[b][0]}</i>{NO[b][1]}</b><span>{NO[b][2]}</span>{ARROW}</a></section>')
     h = h[:e] + seam + h[e:j] + put(h[j:j + 40], '<div class="chapter', f'<div class="chapter from to-{b}') + h[j + 40:]
-for n in ("ugg", "ai", "arena"): h = put(h, f'<section class="brand l" id="{n}"', f'<section class="brand l" id="{n}" data-no="{NO[n][0]} / 05"')
+for n in NO: h = put(h, f'id="{n}" data-title', f'id="{n}" data-no="{NO[n][0]} / 05" data-title')
+# 开头：索引那一屏本身就是预告，不另加收尾，只让底色过渡到 Nike 的主色，封面同样从小卡片长到满屏
+h = put(h, '<section class="index"', '<section class="index to-nike"')
+i = h.index('id="nike" data-no'); j = h.rindex('<div class="chapter', 0, i); h = h[:j] + put(h[j:i], '<div class="chapter', '<div class="chapter from to-nike') + h[i:]
+# 结尾：最后一章后面没有大封面，收住全篇，右边直接到联系方式
+i = h.index('<section class="more"'); e = h.rindex("</div>", 0, i); assert not h[e + 6:i].strip()
+h = (h[:e + 6] + f'\n<section class="seam to-more"><div class="seam-l"><p class="label rv"><i></i><i></i>{NO["lux"][0]} {NO["lux"][1]}</p><h3 class="rv" style="--d:1">作品看到这里，<br>后面是我做的网页工具</h3></div>'
+     f'<a class="seam-n rv" href="#contact" style="--d:2"><small>也可以直接</small><b>联系我</b><span>电话 · 微信 · 邮箱</span>{ARROW}</a></section>' + h[e + 6:])
 h = put(put(h, ">Part 02<", f">Part {NO['arena'][0]}<"), ">Part 01<", f">Part {NO['ugg'][0]}<")  # 和索引的编号一致
 h = h.replace('content="https://rako.im/cv2"', 'content="https://rako.im/cv3"')
 

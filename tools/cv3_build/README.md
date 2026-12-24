@@ -22,7 +22,7 @@
    - `t_act.py <click|new1|new2|wheel|calm|nojs>`、`t_ai.py <click1|click2|wheel|calm|nojs|touch|font>`：桌面点击、滚动帧率、减少动态效果、没有脚本、漏字。
    - `t_touch.py <light|dark>`、`t_rows.py <1|2>`：手机横滑、页码、看大图、样机联动。
    - `t_cover.py <fly|drag|fps|calm|nojs>`、`t_cover.py edge <宽x高> [dark]`：封面的入场动画、拖动、帧率（单独跑）、减少动态效果、没有脚本；`edge` 是鼠标移到四角时贴纸会不会碰到标题或出界。
-   - `t_seam.py <宽x高[m]> <light|dark>`：换章的收尾屏和封面放大，逐步截图拼成一张（先建 `shots/seam/`），并核对铺满时缩放归位、底下不露底。
+   - `t_seam.py <宽x高[m]> <light|dark> [nike,ugg,…]`（第三个参数只看指定的几处，不写就是五处全看）：换章的收尾屏和封面放大，逐步截图拼成一张（先建 `shots/seam/`），并核对铺满时缩放归位、底下不露底。
    - `t_slow.py <d|m> [ctl]`：慢网速下，裁掉的图在开始展开时到没到（`ctl` 是不提前取的对照）。
    - `t_jump.py <d|m> [ctl|o]`：慢网速下从底栏跳到各章，停稳时封面和标题的图到没到；`o` 数跳过去后先取的图里有几张是目标那一章的（本机服务器是 HTTP/1.1，先后顺序和线上不一样，要准就到线上量）。列出来的 `bg_16`、`p16*`、`c17_*`、`s88_*` 是压在封面下面的上一章内容，看不见，不用管。
    - `shot3.py`、`scan.py` 截图，`sheet.py` 拼成一张看，`probe.py` 查元素尺寸。
