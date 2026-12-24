@@ -165,6 +165,30 @@ CARDS = [(n, *one(h, rf'<a href="#{n}" class="icard[^>]*>.*?<b>(.*?)</b><small>(
          (("nike", 0), ("ugg", 0), ("ai", ("AI 提效", "插件 · 工作台 · 桌面工具")), ("arena", 0), ("lux", ("高端配饰", "TUMI · Ray-Ban · Oakley")))]
 h = put(h, cut(h, '<a href="#ugg" class="icard', "</a></nav>"), "".join(f'<a href="#{n}" class="icard tilt rv k-{n}" style="--d:{k}"><i aria-hidden="true">0{k + 1}</i><span><b>{b}</b><small>{s}</small></span></a>' for k, (n, b, s) in enumerate(CARDS)) + "</nav>")
 h = h.replace('content="https://rako.im/cv2"', 'content="https://rako.im/cv3"')
+
+# ---- 封面：头像放在右半边正中，七张贴纸围着它。用户要求：Gemini 换成 Claude，去掉 Arena、C4D、Midjourney，Nike 不要底色 ----
+# 贴纸是 stickers.py 生成的 svg。每行：图、名称、跟着鼠标动多少（都朝一个方向，越大的动得越多；方向相反的话相邻两张会撞上）；电脑上的中心 x、y 和宽（1920×1200 的设计稿像素）；手机上的中心离版面正中多远、多宽（屏宽的百分之一）
+CHIPS = [
+    ("ugg", "UGG", 20, 1164, 322, 252, -28.5, -36, 32),
+    ("claude", "Claude", 12, 1728, 556, 134, 37, 1, 15.5),
+    ("rb", "Ray-Ban", 18, 1218, 892, 349, -22.5, 32.5, 43),
+    ("tumi", "TUMI", 22, 1700, 764, 262, 28.5, 20.5, 33),
+    ("figma", "Figma", 10, 1046, 714, 92, -39, 13.5, 11.5),
+    ("nike", "Nike", 24, 1612, 958, 352, 22.5, 42, 43),
+    ("oakley", "Oakley", 12, 1052, 506, 124, -37.5, -14, 15),
+]
+def spot(x, y, w, px, py, pw, r):  # 中心换成左上角；r 是高除以宽
+    return ";".join(f"--{k}:{round(v, 2):g}" for k, v in dict(x=x - w / 2, y=y - w * r / 2, w=w, px=px - pw / 2, py=py - pw * r / 2, pw=pw).items())
+def chip(k, n, alt, m, *at):
+    w, hh = map(float, one(src(f"svg/chip_{n}.svg"), r'viewBox="0 0 ([\d.]+) ([\d.]+)"'))
+    return f'<span class="chip c-{n}" data-mouse="{m}" style="{spot(*at, hh / w)};--i:{k}"><img src="/cv3/svg/chip_{n}.svg" width="{w:.0f}" height="{hh:.0f}" alt="{alt}" decoding="async" draggable=false></span>'
+a = cut(h, '<span class="chip"', "</span></div>"); assert a.count('class="chip') == 10
+h = put(h, a, "".join(chip(k, *c) for k, c in enumerate(CHIPS)) + "</div>")
+orbs = cut(h, '<div class="orb o1"', "</div>") + cut(h, '<div class="orb o2"', "</div>")
+h = put(put(h, orbs, ""), '<div class="play"><div class="memo" id="memo">', f'<div class="play">{orbs}<div class="memo" id="memo" style="{spot(1407, 590, 468, 0, -4.5, 56, 1)}">')
+h = put(h, 'width="147" height="138" alt="挥手" class="hand"', f'width="217" height="205" alt="挥手" class="hand" data-mouse="4" style="{spot(1182, 602, 152, -28, -5, 18, 205 / 217)}"')
+h = put(h, 'alt="hello" class="hello" style="--w:225"', f'alt="hello" class="hello" data-mouse="16" style="{spot(1692, 334, 292, 28.5, -35, 33, 96 / 225)}"')
+
 # 显示得小的图换成小图（thumbs.py 生成的 img/*-s.webp）。能点开的长图在 data-full 里留着原图，看大图时用
 for f in sorted(IMG.glob("*-s.webp")):
     n = f.stem[:-2]; full = f' data-full="/cv3/img/{n}.webp"' if n[0] == "c" else ""
@@ -178,6 +202,8 @@ c = put(c, ".chapter>.nk-rules:last-child){", ".chapter>.nk-rules:last-child,.ch
 c = put(c, "grid-template-columns:repeat(6,1fr);gap:calc(20*var(--u))}", "grid-template-columns:repeat(5,1fr);gap:calc(20*var(--u))}")
 c = put(c, cut(c, "/* 索引页的入口条 */", "color:#cfd3f5}\n"), ""); c = put(c, cut(c, ".aigo{height:64px", "\n"), ""); assert "aigo" not in c  # AI 现在是五张卡里的一张
 c, n = re.subn(r"\.ai-ben>\*(?!\+)", ".ai-ben :where(.b1,.b2,.b3,.b4,.b5)", c); assert n == 4, n  # 成对的卡片多包了一层
+for a, z in ((".o1{left:35.8%", "\n"), (".memo{position:absolute", "\n"), (".memo img{width", "\n"), (".hand{position:absolute", "\n"), (".js .hand{animation", "infinite}"), (".hello{position:absolute", "\n"), (".chip{position:absolute", "from{scale:0;opacity:0}}"),
+             (".chip.nk img{", "\n"), ("html[data-theme=dark] .chip img[src", "\n"), (".o1{left:-20%", "\n"), (".play{position:relative", "\n"), (".chip{width:calc", "\n"), (".chip.nk{", "}")): c = put(c, cut(c, a, z), "")  # 封面右半边重排，规则都在 cv3.css
 x = src("cv3.css"); i = x.index("@media (max-width:820px){")
 m = "/* ---- 看大图 / 提示 ---- */"; c = put(c, m, x[:i] + m)
 m = "/* ---- 字体：逐段对应设计稿 ---- */"; c = put(c, m, "/* ---- 第三版：手机与桌面 ---- */\n" + x[i:] + m)

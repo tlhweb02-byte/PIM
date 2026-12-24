@@ -57,6 +57,19 @@ class TestCv3(unittest.TestCase):
         self.assertEqual(order, re.findall(r'<section class="brand[^>]* id="(\w+)"', self.html))
         self.assertIn('<a href="#index">索引</a><a href="#nike">Nike</a><a href="#ugg">UGG</a><a href="#ai">AI</a><a href="#arena">Arena</a><a href="#lux">配饰</a><a href="#contact">联系</a>', self.html)
 
+    def test_封面的贴纸(self):
+        # 用户定的（2026-12-24）：Gemini 换成 Claude，去掉 Arena、C4D、Midjourney，Nike 不要底色
+        top = self.html[(i := self.html.index('id="top"')):self.html.index("</section>", i)]
+        chips = re.findall(r'<span class="chip c-(\w+)" [^>]*><img src="/cv3/svg/chip_(\w+)\.svg\?v=\w+" [^>]*alt="([^"]+)"', top)
+        self.assertEqual({"UGG", "Claude", "Ray-Ban", "TUMI", "Figma", "Nike", "Oakley"}, {alt for _, _, alt in chips})
+        self.assertEqual((7, 7), (len(chips), top.count('class="chip')))
+        self.assertEqual([], [(a, b) for a, b, _ in chips if a != b])
+        for bad in ("Arena", "arena", "Cinema", "c4d", "Midjourney", "_mj", "emini"):
+            self.assertNotIn(bad, top)
+        nike = (CV3 / "svg" / "chip_nike.svg").read_text(encoding="utf-8")
+        self.assertEqual((1, 0), (nike.count("<path"), nike.count("<rect")))  # 只有对勾，没有底
+        self.assertIn("html[data-theme=dark] :is(.c-nike,.c-oakley) img{filter:invert(1)", self.css)  # 黑色标志在深色主题里反白
+
     def test_移走的内容没有再出现(self):  # 用户在设计稿里移走了：UGG 的「目标一」工具箱、AI 大赛、扫码下载、结尾的培训
         for bad in ('id="end"', "goal1", "award", 'class="scan"', "工具箱", "入围", "决赛", "扫码", "lanzou", "使用密码", "培训现场照片", "培训教案"):
             self.assertNotIn(bad, self.html)

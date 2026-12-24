@@ -4,7 +4,7 @@
 
 **不要直接改 `cv3/`**：改 `src/` 或 `cv2/`，再重新生成。依赖 Pillow、playwright（用本机 Edge）、fonttools、brotli。
 
-`cv3/` 和 `tools/cv3_build/img/`（新增的 13 张图和 27 张小图）先不入库，等用户确认；服务器 `/opt/pim` 上有。
+`cv3/` 和 `tools/cv3_build/img/`（新增的 14 张图和 27 张小图）先不入库，等用户确认；服务器 `/opt/pim` 上有。
 
 在仓库根目录运行：
 
@@ -15,14 +15,16 @@
    3. `python -I -X utf8 tools/cv3_build/font.py cv2/font glyphs.json tools/cv3_build/src/font <未来荧黑 Extended 目录> <NotoSansSC-VF.ttf> cv3/index.html cv3/cv.js cv3/ugg3d.js`（两款都是 OFL，原字体不入库）；
    4. 再按第 1 步生成一次。
 3. UGG 三个目标的标题是转成轮廓的 svg，只有序号和 `/cv2` 不同，由 `python -I -X utf8 tools/cv3_build/goals.py cv2/svg <未来荧黑 Extended 目录> tools/cv3_build/src/svg` 生成（文件名沿用 `/cv2` 的 `t_goal2`～`t_goal4`）。`/cv2` 改了这几个标题才要重跑。
-4. 核对（截图存到当前目录的 `shots/`、`shots/n/`，先建好；同时开的浏览器不要超过 5 个，`wheel` 量帧率时别同时跑别的）：
+4. 封面的七张贴纸是 svg，由 `python -I -X utf8 tools/cv3_build/stickers.py tools/cv3_build/src/stickers.json tools/cv3_build/src/svg` 生成（轮廓来自设计稿，Claude 的来自 simple-icons，CC0；角度直接写进图里）。要加减、挪位置改 `build.py` 的 `CHIPS`，电脑、手机各一套坐标；颜色、角度、留白改 `stickers.py`。挥手图由 `hand.py` 从设计稿里的原图调色得到。贴纸有哪些由用户定，见根目录 `CLAUDE.md`。
+5. 核对（截图存到当前目录的 `shots/`、`shots/n/`，先建好；同时开的浏览器不要超过 5 个，`wheel` 量帧率时别同时跑别的）：
    - `t_len.py`、`t_len_m.py`：各章多少屏。**Nike 要一直是最长的一章**（用户要求大牌子篇幅多一点）。
    - `t_sizes.py <宽x高> <light|dark> [m]`：某个尺寸从头滚到尾，报横向溢出、没出现的内容、被裁或压住的文字、手机点击区和字号。
    - `t_act.py <click|new1|new2|wheel|calm|nojs>`、`t_ai.py <click1|click2|wheel|calm|nojs|touch|font>`：桌面点击、滚动帧率、减少动态效果、没有脚本、漏字。
    - `t_touch.py <light|dark>`、`t_rows.py <1|2>`：手机横滑、页码、看大图、样机联动。
+   - `t_cover.py <fly|drag|fps|calm|nojs>`、`t_cover.py edge <宽x高> [dark]`：封面的入场动画、拖动、帧率（单独跑）、减少动态效果、没有脚本；`edge` 是鼠标移到四角时贴纸会不会碰到标题或出界。
    - `t_slow.py <d|m> [ctl]`：慢网速下，裁掉的图在开始展开时到没到（`ctl` 是不提前取的对照）。
    - `t_jump.py <d|m> [ctl|o]`：慢网速下从底栏跳到各章，停稳时封面和标题的图到没到；`o` 数跳过去后先取的图里有几张是目标那一章的（本机服务器是 HTTP/1.1，先后顺序和线上不一样，要准就到线上量）。列出来的 `bg_16`、`p16*`、`c17_*`、`s88_*` 是压在封面下面的上一章内容，看不见，不用管。
    - `shot3.py`、`scan.py` 截图，`sheet.py` 拼成一张看，`probe.py` 查元素尺寸。
-5. 同步到 `/opt/pim/cv3/`，跑 `test_cv3`。
+6. 同步到 `/opt/pim/cv3/`，跑 `test_cv3`。
 
 `src/`：`cv3.css` 以第一处 `@media (max-width:820px){` 分成公共段和「手机 + 桌面」段，分别插进 `cv.css`；`cv3.js` 插进 `cv.js`；`nike.html` 是 Nike 新增三段的骨架；`font/`、`svg/` 覆盖同名文件。`imgs.py` 是从设计稿导出图裁 `img/` 用的。`thumbs.py cv2 tools/cv3_build/img` 给显示得小的图另做小图（`-s.webp`），要加减改里面的 `WIDTH`，第 1 步会自动换上。
