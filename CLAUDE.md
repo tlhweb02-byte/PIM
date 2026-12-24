@@ -250,6 +250,9 @@
   - 测试：`test_kuaixiatu`（离线）。
 - **Claude 账号总览**（`/claude-accounts`，2026-12-23 用户要求，`modules/mod_claude_accounts.py` + `assets/claude_accounts.css`）：用户自己做的 Orca 插件的宣传页和下载，不需要登录。它不是 Figma 插件，入口在「浣客软件库」菜单的「Orca 插件」一组（页脚也在那一栏）；**不要加进 `mod_figma.PLUGINS`**（那套带 Figma 登录和热更新）。改网址要同步 `nav.js` 的 `data-figma`、`seo/sitemap.xml`。
   - 下载包只有「插件 + 切换程序」（用户决定）：`orca_plugins/claude-accounts/` 里的 `plugin/`、`switcher/`，下载时在内存里打成 ZIP，附安装说明（与页面共用 `STEPS`、`NEEDS`、`MISSING`）。源码仓库是私有的，**隧道、修复脚本、服务器和代理相关的内容一律不放进来**，页面也不放源码链接；`test_claude_accounts` 会查密钥、邮箱、IP、本机路径。
+  - **安装默认交给 AI**（2026-12-24 用户要求，原来的 6 个手动步骤太麻烦）：页面一键复制 `PROMPT`，AI 下载 `install.md` 照着做，由 `setup.mjs`（`prepare` / `apply` / `undo`）下载文件、写配置、启动切换程序并设为开机启动。两个文件在 `orca_plugins/claude-accounts-setup/`（手写的，`build.mjs` 不会动它），和插件文件一起由 nginx 直接提供：`/claude-accounts/install.md`、`/setup.mjs`、`/files/`（`deploy/nginx-pim-web.conf`），改了即时生效、不用重启。手动步骤收在「不用 AI，自己动手装」折叠框里。
+    - 不能破的规矩：密钥只由用户填进记事本，不进对话、不打印；插件权限要用户点头，不能让 AI 自动带 `--approve`；默认的 Claude（`.claude/settings.json`）最后才改，而且先确认切换程序能转发，否则正在帮忙安装的 Claude 会断线；被拒绝的管理密钥立刻从记事本里清掉（连续错 5 次网关会封约 30 分钟）。
+    - 插件增减文件时要同步 `setup.mjs` 的 `FILES`（`test_claude_accounts` 会查）。改了 `setup.mjs` 在 Windows 电脑上跑 `node --test tools/claude_accounts/setup.test.mjs`：全在临时文件夹和另一组端口里，不碰真实配置。
   - 插件界面改编自 GPTSWAG 的 cloud-cat-quota（MIT），压缩包里的 LICENSE 和页尾出处要保留。
   - 插件更新后在本机重新生成（服务器上没有源码和 Chrome）：`node tools/claude_accounts/build.mjs --src <claude-vps 目录> --modules <装了 esbuild、playwright-core 的目录>`。它按白名单复制文件、扫描敏感信息、写 `SOURCE.json`、打包演示、拍截图。不要手改 `orca_plugins/` 和 `assets/claude_accounts/`。
   - 「别光看图，直接点」里是插件的真实界面加虚构数据（`tools/claude_accounts/demo.ts`），不连网；截图也是用它拍的。页面里的账号和数字都是示例，不要放真实用量。

@@ -4,6 +4,8 @@
 - 插件文件在 orca_plugins/claude-accounts/（plugin/ 是插件，switcher/ 是切换程序），版本和来源提交记在 SOURCE.json。
 - 页面里能点的演示 assets/claude_accounts/demo.html 就是插件自己的界面代码，数据是虚构的，不联网。
 - 截图、演示、插件文件都由 tools/claude_accounts/build.mjs 在站长电脑上生成，不要手改。
+- 安装默认交给 AI（2026-12-24 用户要求）：页面上一键复制 PROMPT，AI 照 orca_plugins/claude-accounts-setup/ 里的 install.md 运行 setup.mjs；
+  这两个文件和插件文件由 nginx 直接提供（deploy/nginx-pim-web.conf）。手动步骤 STEPS 收在折叠框里，压缩包里的安装说明也用它。
 - 隧道、修复脚本、服务器相关的内容不公开（用户决定），页面和安装说明里写明缺了什么。
 样式在 assets/claude_accounts.css，只用变量，深浅两套。
 """
@@ -17,6 +19,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from modules.mod_vpn import notice_html
+
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ROOT / "orca_plugins" / "claude-accounts"
 ASSETS = ROOT / "assets"
@@ -24,6 +28,21 @@ SHOTS = ASSETS / "claude_accounts"
 NAME = "Claude 账号总览"
 URL = "claude-accounts"
 SHOT_NAMES = ("panel-dark", "panel-light", "wide-dark", "wide-light", "mascot")
+
+GUIDE_URL = f"https://rako.im/{URL}/install.md"
+# 一键复制给 AI 的话。密钥和权限两条写在这里，算用户自己的要求，不只是网页上的说明
+PROMPT = f"""帮我在这台 Windows 电脑上安装 Orca 插件「{NAME}」。
+
+先用 curl 下载安装说明，读完全文再照着一步步做：
+{GUIDE_URL}
+
+插件要的权限先讲给我听，我同意了再装。密钥我自己填在弹出的记事本里，不要让我发到对话里，也不要读取或显示出来。"""
+# (标题, 说明)：用 AI 安装时用户自己要做的事
+ASKS_YOU = [
+    ("发给 AI", "粘贴到 Claude Code、Codex 这类能在你电脑上运行命令的 AI 里。"),
+    ("同意权限", "它会先说要改哪些地方、插件要什么权限，你同意了才继续。"),
+    ("填密钥", "记事本会自己弹出来，填好保存，再告诉 AI 一声。"),
+]
 
 ACCOUNT_CONFIG = """{
   "env": {
@@ -40,7 +59,7 @@ DEFAULT_CONFIG = """{
 
 # (标题, 说明, 代码, 代码语言)；页面和压缩包里的安装说明.txt 共用
 STEPS = [
-    ("放好切换程序", "在 %LOCALAPPDATA% 里新建 claude-vps 文件夹，把压缩包「切换程序」里的 switch.mjs 和 meter.mjs 放进去。插件只认这个位置。", None, None),
+    ("放好切换程序", "先下载压缩包并解压。在 %LOCALAPPDATA% 里新建 claude-vps 文件夹，把压缩包「切换程序」里的 switch.mjs 和 meter.mjs 放进去。插件只认这个位置。", None, None),
     ("写好每个账号的配置", "账号 1 写在用户文件夹的 .claude-vps1\\settings.json。账号 2 是 .claude-vps2、端口 8318，账号 3 是 .claude-vps3、端口 8319。",
      ACCOUNT_CONFIG, "json"),
     ("让默认的 Claude 走切换程序", "改用户文件夹的 .claude\\settings.json，地址换成 8316。这个文件里原有的其他设置要保留。", DEFAULT_CONFIG, "json"),
@@ -53,13 +72,15 @@ STEPS = [
 NEEDS = [
     ("Orca 桌面版", "Windows，1.4.291 或更新的版本"),
     ("自己的 CLIProxyAPI 网关", "每个账号一个实例，本机从 127.0.0.1 的 8317、8318、8319 能连上，最多 3 个"),
-    ("Node.js 22.15 以上", "用来运行切换程序"),
+    ("Node.js 22.15 以上", "用来运行切换程序。没有的话，AI 会先问你，再帮你装"),
 ]
 
 MISSING = ("压缩包里没有隧道和修复脚本，它们只适用于作者自己的服务器。所以诊断里的「重连隧道」「启动切换程序」会提示没能执行，要自己动手重连、重启；"
            "「管理」按钮打开的是本机 6090 端口的登录页，没有搭的话请用 CLIProxyAPI 自带的管理页面授权。")
 
 FAQ = [
+    ("AI 会改我电脑上的什么？", "会新建 %LOCALAPPDATA%\\claude-vps 文件夹，给每个账号写一份配置，把默认 Claude 的接口地址换成本机的切换程序，再把切换程序加入开机启动。"
+     "原来的设置会备份，对 AI 说「照安装说明恢复原样」就能改回去。"),
     ("没有 CLIProxyAPI 网关，能用吗？", "不能。面板里的额度、用量和请求记录都从网关读取，没有网关就没有数据。这个插件适合已经自己搭好网关的人。"),
     ("额度快用完时，会自动换账号吗？", "不会。当前账号的 5h 或 7d 用到 80%，并且另一个账号明显更宽裕时，面板和通知会推荐它，换不换由你点。"),
     ("查额度会消耗额度吗？", "不会。默认每 5 分钟向 Anthropic 查一次用量，间隔可以在 3 到 60 分钟之间改。请求记录每 30 秒从你自己的网关读取。"),
@@ -99,7 +120,7 @@ def readme():
     i = info()
     needs = "\n".join(f"- {a}：{b}" for a, b in NEEDS)
     steps = "\n\n".join(f"{n}. {t}\n{d}" + (f"\n\n{code}" if code else "") for n, (t, d, code, _) in enumerate(STEPS, 1))
-    return (f"{NAME} v{i['version']}（{i['date']}）\nOrca 插件\n\n【需要准备】\n{needs}\n\n【安装】\n{steps}\n\n【没有包含的内容】\n{MISSING}\n\n"
+    return (f"{NAME} v{i['version']}（{i['date']}）\nOrca 插件\n\n【让 AI 帮你装】\n把下面这段话发给 Claude Code 或 Codex：\n\n{PROMPT}\n\n【需要准备】\n{needs}\n\n【自己动手装】\n{steps}\n\n【没有包含的内容】\n{MISSING}\n\n"
             f"【隐私】\n管理密钥存在 Orca 的加密存储里，只发给本机 127.0.0.1 上对应账号的端口。插件不连接 rako.im。\n\n"
             f"【许可】\nMIT。界面改编自 GPTSWAG 的 cloud-cat-quota（MIT），许可证见「插件」文件夹里的 LICENSE。\n\n更多说明：https://rako.im/{URL}\n")
 
@@ -297,7 +318,11 @@ def _privacy():
 
 def _needs():
     cells = "".join(f"<div><b>{_esc(a)}</b><p>{_esc(b)}</p></div>" for a, b in NEEDS)
-    return '<div id="ca-install"></div>' + _h2("安装", "适合已经有自己的 CLIProxyAPI 网关的人。先确认这三样都有") + f'<section class="ca-needs">{cells}</section>'
+    return f'<h3 class="ca-needs-h">开始前，先确认这三样</h3><section class="ca-needs">{cells}</section>'
+
+
+def _asks_you():
+    return '<ol class="ca-you">' + "".join(f"<li><i>{n}</i><div><b>{_esc(a)}</b><p>{_esc(b)}</p></div></li>" for n, (a, b) in enumerate(ASKS_YOU, 1)) + "</ol>"
 
 
 def _shot_files():
@@ -333,13 +358,18 @@ def render():
             st.html(_tries())
             st.iframe(_demo((SHOTS / "demo.html").stat().st_mtime_ns), height=720)
         st.html(_privacy())
+        st.html('<div id="ca-install"></div>' + _h2("安装，交给 AI", "复制这段话发给它，下载、配置、启动都由它来做"))
+        with st.container(key="ca-ai"):
+            st.html(notice_html("ca-prompt", PROMPT, "复制安装指令"), unsafe_allow_javascript=True)
+            st.html(_asks_you())
         st.html(_needs())
-        with st.container(key="ca-steps"):
-            for n, (title, text, code, lang) in enumerate(STEPS, 1):
-                with st.container(key=f"ca-step-{n}"):
-                    st.html(f'<div class="ca-step"><i>{n}</i><div><h3>{_esc(title)}</h3><p>{_esc(text)}</p></div></div>')
-                    if code:
-                        st.code(code, language=lang)
+        with st.container(key="ca-manual"), st.expander("不用 AI，自己动手装"):
+            with st.container(key="ca-steps"):
+                for n, (title, text, code, lang) in enumerate(STEPS, 1):
+                    with st.container(key=f"ca-step-{n}"):
+                        st.html(f'<div class="ca-step"><i>{n}</i><div><h3>{_esc(title)}</h3><p>{_esc(text)}</p></div></div>')
+                        if code:
+                            st.code(code, language=lang)
         st.html(_h2("常见问题"))
         with st.container(key="ca-faq"):
             for q, a in FAQ:

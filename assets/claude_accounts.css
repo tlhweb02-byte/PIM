@@ -4,7 +4,7 @@
    注意：本文件（包括注释）不能出现尖括号标签，否则 st.html 会丢掉整段样式。 */
 :root {
   --ca-green: #34C759; --ca-orange: #FF8D28; --ca-red: #FF383C; --ca-blue: #0088FF;
-  --ca-green-t: #008932; --ca-orange-t: #C55300; --ca-red-t: #E9152D; --ca-blue-t: #1E6EF4; --ca-blue-b: #1E6EF4;
+  --ca-green-t: #008932; --ca-orange-t: #C55300; --ca-red-t: #E9152D; --ca-blue-t: #1E6EF4; --ca-blue-b: #1E6EF4; --ca-green-b: #008932;
   --ca-a1: #6155F5; --ca-a2: #00C3D0; --ca-white: #FFFFFF;
   --ca-card: #F4F4F7; --ca-in: #FFFFFF; --ca-edge: rgba(60, 60, 67, 0.12); --ca-track: rgba(120, 120, 128, 0.2); --ca-fill: rgba(120, 120, 128, 0.12);
   --ca-glow: rgba(52, 199, 89, 0.16); --ca-halo: rgba(0, 136, 255, 0.10); --ca-shadow: 0 30px 80px -20px rgba(30, 40, 60, 0.28), 0 8px 24px rgba(30, 40, 60, 0.08);
@@ -12,7 +12,7 @@
 }
 html[data-theme="dark"] {
   --ca-green: #30D158; --ca-orange: #FF9230; --ca-red: #FF4245; --ca-blue: #0091FF;
-  --ca-green-t: #30D158; --ca-orange-t: #FF9230; --ca-red-t: #FF6165; --ca-blue-t: #5CB8FF; --ca-blue-b: #1E6EF4;
+  --ca-green-t: #30D158; --ca-orange-t: #FF9230; --ca-red-t: #FF6165; --ca-blue-t: #5CB8FF; --ca-blue-b: #1E6EF4; --ca-green-b: #008932;
   --ca-a1: #6D7CFF; --ca-a2: #00D2E0;
   --ca-card: #161618; --ca-in: #242427; --ca-edge: rgba(255, 255, 255, 0.09); --ca-track: rgba(120, 120, 128, 0.32); --ca-fill: rgba(120, 120, 128, 0.24);
   --ca-glow: rgba(48, 209, 88, 0.15); --ca-halo: rgba(0, 145, 255, 0.12); --ca-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.9), 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -204,9 +204,22 @@ html[data-theme="dark"] {
 
 /* ---------- 安装 ---------- */
 #ca-install { scroll-margin-top: 4rem; }
+.st-key-ca-ai { display: grid !important; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: clamp(1.8rem, 4vw, 3.4rem); padding: clamp(1.2rem, 3vw, 2.4rem); border-radius: 28px; background: var(--ca-card); }
+.st-key-ca-ai > * { width: auto !important; min-width: 0; }
+/* 复制框（结构来自 mod_vpn.notice_html） */
+.st-key-ca-ai .vpn-notice { padding: clamp(1.2rem, 2.4vw, 1.8rem); border-radius: 20px; border: 1px solid var(--ca-edge); background: var(--ca-in); }
+.st-key-ca-ai .vpn-notice pre { margin: 0; padding: 0; border: 0; background: none; font-family: inherit; font-size: 1rem; line-height: 1.8; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.st-key-ca-ai .vpn-copy-btn { width: 100%; min-height: 3.4rem; margin-top: 1.4rem; border: none; border-radius: 999px; background: var(--solid); color: var(--on-solid); font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer; transition: background-color 0.2s ease; }
+.st-key-ca-ai .vpn-copy-btn:hover { background: var(--solid-hover); } .st-key-ca-ai .vpn-copy-btn.done { background: var(--ca-green-b); color: var(--ca-white); }
+.st-key-ca-ai .vpn-copy-btn:focus-visible { outline: 2px solid var(--ca-blue); outline-offset: 3px; }
+.st-key-ca-page .ca-you { display: grid; gap: 1.7rem; margin: 0; padding: 0; } .ca-you li { display: flex; gap: 1.1rem; }
+.ca-you i { flex: none; display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: var(--solid); color: var(--on-solid); font-style: normal; font-weight: 700; }
+.ca-you b { display: block; padding-top: 0.25rem; font-size: 1.12rem; color: var(--ink); } .ca-you p { margin-top: 0.25rem; font-size: 0.98rem; line-height: 1.7; color: var(--text-2); }
+.st-key-ca-page .ca-needs-h { margin: 2.8rem 0 1.1rem !important; font-size: 1.15rem !important; text-align: center; }
+.st-key-ca-manual { width: 100%; max-width: 820px; margin: 1.6rem auto 0; } .st-key-ca-manual summary { min-height: var(--tap); }
 .ca-needs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
 .ca-needs > div { padding: 1.4rem 1.5rem; border-radius: 20px; background: var(--ca-card); } .ca-needs b { font-size: 1.08rem; color: var(--ink); } .ca-needs p { margin-top: 0.3rem; font-size: 0.94rem; line-height: 1.65; color: var(--text-2); }
-.st-key-ca-steps { width: 100%; max-width: 820px; margin: 2.6rem auto 0; gap: 0; }
+.st-key-ca-steps { width: 100%; margin: 1.2rem 0 0; gap: 0; }
 [class*="st-key-ca-step-"] { position: relative; gap: 0.9rem; padding: 0 0 2rem 3.6rem; }
 [class*="st-key-ca-step-"]:not(:last-child)::before { content: ""; position: absolute; left: 1.1rem; top: 2.6rem; bottom: 0.4rem; width: 2px; border-radius: 1px; background: var(--line); }
 .ca-step { position: relative; }
@@ -256,7 +269,7 @@ html[data-theme="dark"] {
   .ca-b-speed, .ca-b-use, .ca-b-note, .ca-b-diag, .ca-b-log { grid-column: span 12; }
 }
 @media (max-width: 900px) {
-  .ca-row, .ca-priv { grid-template-columns: minmax(0, 1fr); }
+  .ca-row, .ca-priv, .st-key-ca-ai { grid-template-columns: minmax(0, 1fr) !important; }
   .st-key-ca-demo { grid-template-columns: minmax(0, 1fr); justify-items: center; } .st-key-ca-demo > :last-child { width: min(100%, 400px) !important; }
   .ca-asks, .ca-needs { grid-template-columns: minmax(0, 1fr); }
   .ca-try { scroll-margin-top: 6rem; }
