@@ -334,7 +334,7 @@
   - **`cv3/` 和 `tools/cv3_build/img/` 没有入库**（`.gitignore`）：成品和新增的 13 张图等用户确认后再提交，到时从 `.gitignore` 去掉那两行。生成目录在用户的电脑上，服务器上这一份不要随手删。
   - 口令：和 `/cv` 同一个（`cv_gate.PATHS`）；以前解锁过的浏览器，第一次打开 `/cv3` 要再输一次。nginx 配置 `/etc/nginx/snippets/pim-cv3.conf`（模板 `deploy/nginx-pim-cv3.conf`），依赖 `pim-cv.conf` 里的 `/_cv_auth` 和 `@cv_gate`。
   - 手机上成组的小卡片一律横滑（`src/cv3.css` 里 `.bento,.goal4 .g4,.hots,.duo,.ai-two`），新版会员页横滑说明时，上面的样机跟着滚到那一段。
-  - 从下往上展开的图要提前取（`src/cv3.js` 的 `soon`）：展开前是裁掉的，浏览器自带的懒加载会等动画开始才去取，网速慢时对着空框播。新加这类版块要把选择器补进去，`t_slow.py` 可核对。
+  - 从下往上展开的图要提前取（`src/cv3.js` 的 `soon`）：展开前是裁掉的，浏览器自带的懒加载会等动画开始才去取，网速慢时对着空框播。新加这类版块要把选择器补进去，`t_slow.py` 可核对。五章封面、培训和结尾页的标题由 `covers` 在首屏取完后先取好，不然从底栏直接跳过去时标志会晚一两秒才出来，`t_jump.py` 可核对。
   - 测试：`test_cv3`（离线；没有 `cv3/` 目录时跳过）。
 - `/zg`（张歌 · 电商视觉设计作品集，用户要求，2026-12-06）：独立静态网页，**由 nginx 直接提供，不经过 Streamlit**，改文件不用重启 pim。文件在 `zg/`（`index.html`、`zg.css`、`zg.js`、`img/`、`svg/`、`font/`），`/zg/` 下公开访问，**不要放别的文件**。nginx 配置 `/etc/nginx/snippets/pim-zg.conf`，由 `sites-available/pim` 的 443 块 include（不在代码仓库里，备份 `pim.bak-zg`）。没有放进顶部导航和首页（用户没要求）。
   - 内容来自 Figma 文件 `5GGxePQcSRHtjkm26pS8yw` 的画板「张歌 · 电商视觉设计作品集 · 暖调编辑版」（node `114:1474`，24 屏，每屏 1920×1200），文案、坐标、颜色逐项照搬；页面上有电话、邮箱、二维码，所以 `noindex`。

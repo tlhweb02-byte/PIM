@@ -18,6 +18,7 @@
    - `t_act.py <click|new1|new2|wheel|calm|nojs>`、`t_ai.py <click1|click2|wheel|calm|nojs|touch|font>`：桌面点击、滚动帧率、减少动态效果、没有脚本、漏字。
    - `t_touch.py <light|dark>`、`t_rows.py <1|2>`：手机横滑、页码、看大图、样机联动。
    - `t_slow.py <d|m> [ctl]`：慢网速下，裁掉的图在开始展开时到没到（`ctl` 是不提前取的对照）。
+   - `t_jump.py <d|m> [ctl]`：慢网速下从底栏跳到各章，停稳时封面和标题的图到没到。列出来的 `bg_16`、`s88_*`、`oak*` 等是压在封面下面的上一章内容，看不见，不用管。
    - `shot3.py`、`scan.py` 截图，`sheet.py` 拼成一张看，`probe.py` 查元素尺寸。
 4. 同步到 `/opt/pim/cv3/`，跑 `test_cv3`。
 

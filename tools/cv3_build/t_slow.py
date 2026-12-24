@@ -19,7 +19,7 @@ JS="""()=>{const shut=c=>{const m=/inset\\(([^)]*)\\)/.exec(c);if(!m)return fals
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge');A=[]
     for sel in ('.g-sec','.nk-guide','.nk-nodes','.nk-floors','.data','.ai-plug','.bye'):
-        c=b.new_context(viewport=dict(width=W,height=H),is_mobile=T,has_touch=T);pg=c.new_page();pg.goto(U);pg.wait_for_timeout(200)
+        c=b.new_context(viewport=dict(width=W,height=H),is_mobile=T,has_touch=T);pg=c.new_page();pg.goto(U);pg.wait_for_load_state('load');pg.wait_for_timeout(2500)  # 首屏取完后会先取各章封面，等它取完再往下看，和真人差不多
         y=pg.evaluate("s=>document.querySelector(s).getBoundingClientRect().top+scrollY",sel)-H*2.7;pg.evaluate("y=>scrollTo({top:y,behavior:'instant'})",y);pg.evaluate(JS)
         t0=time.time();y0=y;n=3.2 if sel in('.nk-floors','.ai-plug') else 2.5
         while y<y0+H*n: y=y0+H*.9*(time.time()-t0);pg.evaluate("y=>scrollTo({top:y,behavior:'instant'})",y);pg.wait_for_timeout(25)

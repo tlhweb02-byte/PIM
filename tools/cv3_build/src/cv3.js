@@ -14,6 +14,16 @@
   // 从下往上展开的图在展开前是裁掉的，浏览器觉得看不见，等动画开始才去取，网速慢时就对着空框播。版块离屏幕还有一屏半时先取好（和浏览器自带懒加载的距离差不多）
   const soon = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { soon.unobserve(e.target); $$("img[loading=lazy]", e.target).forEach((i) => { i.loading = "eager"; }); } }), { rootMargin: "150% 0px" });
   $$(".g-sec,.nk-guide,.nk-nodes,.nk-floors,.data,.ai-plug,.bye").forEach((el) => soon.observe(el));
+  // 从底栏直接跳到某一章时，封面的标志和大图要等跳到了才去取，网速慢时展开动画对着空框播完，标志才冒出来。首屏取完、浏览器空闲了就先取好（五章封面、培训和结尾页的标题，合计不到 1 MB）
+  const covers = () => (window.requestIdleCallback || setTimeout)(() => $$(".brand img[loading=lazy],.end-top img[loading=lazy],.bye img[loading=lazy]").forEach((i) => { i.loading = "eager"; }));
+  if (document.readyState === "complete") covers(); else addEventListener("load", covers);
+  // 横滑的卡片：旧一点的手机浏览器自带的懒加载不管横向，排在屏幕外的图要滑到了才去取，会先看到空白（新版 Edge、Chrome 自己会提前取）。一排快到屏幕时先取好当前和后一张，往后滑时接着取（在圆点页码那段里登记）
+  const ahead = new IntersectionObserver((es) => es.forEach(({ isIntersecting, target: row }) => {
+    if (!isIntersecting) return;
+    ahead.unobserve(row);
+    const next = new IntersectionObserver((e2) => e2.forEach((e) => { if (e.isIntersecting) { next.unobserve(e.target); e.target.loading = "eager"; } }), { root: row, rootMargin: "0px 100%" });
+    $$("img[loading=lazy]", row).forEach((i) => next.observe(i));
+  }), { rootMargin: "100% 0px" });
   // 手机：新版会员页横滑说明时，上面对应的那台样机滚到那一段
   $$(".hots").forEach((row) => row.addEventListener("scroll", () => {
     if (W > 820) return;

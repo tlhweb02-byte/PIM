@@ -182,6 +182,7 @@ j = put(j, '  const rail = $("[data-rail]");\n  if (rail) {', '  $$("[data-rail]
 j = put(j, "requestAnimationFrame(run); };\n    requestAnimationFrame(run);\n  }\n\n  // 手机横滑区", "requestAnimationFrame(run); };\n    requestAnimationFrame(run);\n  });\n\n  // 手机横滑区")
 j = put(j, "seen = es[0].isIntersecting).observe(rail);", 'seen = es[0].isIntersecting).observe(rail);\n    // 快滚到时把整条的图都取好，免得横移时一张张冒出来\n    const pre = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; pre.disconnect(); $$("img", rail).forEach((im) => { im.loading = "eager"; }); }, { rootMargin: "60% 0px" }); pre.observe(rail);')
 j = put(j, ".ai-four,.ai-fl\").forEach", ".ai-four,.ai-fl,.tp-pages,.nk-tps,.bento,.goal4 .g4,.hots,.duo,.ai-two\").forEach")
+j = put(j, 'tip.className = "swipe";', 'ahead.observe(row); tip.className = "swipe";')
 j = put(j, "\n  let cur = -1, lock = -1;", src("cv3.js") + "\n  let cur = -1, lock = -1;")
 j = put(j, "    acts.forEach(act);\n", "    acts.forEach(act);\n    pans.forEach(pan);\n")
 

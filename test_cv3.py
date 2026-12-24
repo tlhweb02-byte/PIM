@@ -117,6 +117,14 @@ class TestCv3(unittest.TestCase):
         self.assertGreaterEqual(len(names), 7)
         for n in names:
             self.assertRegex(self.html, rf'class="[^"]*(?<![\w-]){re.escape(n[1:])}(?![\w-])', n)
+        # 五章封面、培训和结尾页的标题在首屏取完后先取好，从底栏直接跳过去时标志不会晚出来
+        self.assertIn('$$(".brand img[loading=lazy],.end-top img[loading=lazy],.bye img[loading=lazy]").forEach((i) => { i.loading = "eager"; })', self.js)
+
+    def test_手机横滑的图会提前取(self):
+        # 旧一点的手机浏览器懒加载不管横向，靠 ahead 提前取后一张；每个有圆点页码的横滑区都要登记
+        self.assertEqual(1, self.js.count("const ahead = new IntersectionObserver("))
+        self.assertIn('ahead.observe(row); tip.className = "swipe";', self.js)
+        self.assertLess(self.js.index("const ahead = "), self.js.index("ahead.observe(row)"))
 
     def test_字体是子集且不含专有字体(self):
         fonts = list((CV3 / "font").glob("*.woff2"))
