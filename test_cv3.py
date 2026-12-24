@@ -70,6 +70,15 @@ class TestCv3(unittest.TestCase):
         self.assertEqual((1, 0), (nike.count("<path"), nike.count("<rect")))  # 只有对勾，没有底
         self.assertIn("html[data-theme=dark] :is(.c-nike,.c-oakley) img{filter:invert(1)", self.css)  # 黑色标志在深色主题里反白
 
+    def test_换章的收尾和编号(self):
+        # 用户觉得换章太突然（2026-12-24）：章末半屏收尾，底色过渡，下一章的封面从小卡片长到满屏。先做 UGG → AI → Arena
+        got = re.findall(r'<section class="seam to-(\w+)">.*?</i>(\d\d) [^<]+</p>.*?<a class="seam-n rv" href="#(\w+)".*?<b><i>(\d\d)</i>', self.html, re.S)
+        self.assertEqual([("ai", "02", "ai", "03"), ("arena", "03", "arena", "04")], got)
+        for n, no in (("ugg", "02"), ("ai", "03"), ("arena", "04")):
+            self.assertIn(f'id="{n}" data-no="{no} / 05"', self.html)
+        self.assertEqual(["Part 02", "Part 04"], re.findall(r'class="part-no">(Part \d\d)<', self.html))  # 和索引的编号一致
+        self.assertIn("doors.forEach(door)", self.js)
+
     def test_移走的内容没有再出现(self):  # 用户在设计稿里移走了：UGG 的「目标一」工具箱、AI 大赛、扫码下载、结尾的培训
         for bad in ('id="end"', "goal1", "award", 'class="scan"', "工具箱", "入围", "决赛", "扫码", "lanzou", "使用密码", "培训现场照片", "培训教案"):
             self.assertNotIn(bad, self.html)

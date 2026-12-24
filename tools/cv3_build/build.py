@@ -164,6 +164,17 @@ h = put(h, "UGG、Nike、Arena、TUMI、Ray-Ban、Oakley", "Nike、UGG、Arena�
 CARDS = [(n, *one(h, rf'<a href="#{n}" class="icard[^>]*>.*?<b>(.*?)</b><small>(.*?)</small>')) if n in ("nike", "ugg", "arena") else (n, *t) for n, t in
          (("nike", 0), ("ugg", 0), ("ai", ("AI 提效", "插件 · 工作台 · 桌面工具")), ("arena", 0), ("lux", ("高端配饰", "TUMI · Ray-Ban · Oakley")))]
 h = put(h, cut(h, '<a href="#ugg" class="icard', "</a></nav>"), "".join(f'<a href="#{n}" class="icard tilt rv k-{n}" style="--d:{k}"><i aria-hidden="true">0{k + 1}</i><span><b>{b}</b><small>{s}</small></span></a>' for k, (n, b, s) in enumerate(CARDS)) + "</nav>")
+# ---- 章节衔接（用户觉得换章太突然）：上一章末尾加半屏收尾，说一句这章的结论、预告下一章；底色从这一章过渡到下一章的主色，下一章的封面从小卡片长到满屏（cv3.js 的 doors）----
+# 先做 UGG → AI → Arena 两处，用户看过再铺到其他章。每行：这一章、下一章、收尾的话
+SEAMS = [("ugg", "ai", "规范定下来了，<br>重复的活就可以交给工具"), ("ai", "arena", "省下来的时间，<br>放回画面和体验上")]
+NO = {c[0]: (f"0{k + 1}", *c[1:]) for k, c in enumerate(CARDS)}
+for a, b, say in SEAMS:
+    i = h.index(f'id="{b}" data-title'); j = h.rindex('<div class="chapter', 0, i); e = h.rindex("</div>", 0, j); assert not h[e + 6:j].strip()
+    seam = (f'\n<section class="seam to-{b}"><div class="seam-l"><p class="label rv"><i></i><i></i>{NO[a][0]} {NO[a][1]}</p><h3 class="rv" style="--d:1">{say}</h3></div>'
+            f'<a class="seam-n rv" href="#{b}" style="--d:2"><small>下一章</small><b><i>{NO[b][0]}</i>{NO[b][1]}</b><span>{NO[b][2]}</span>{ARROW}</a></section>')
+    h = h[:e] + seam + h[e:j] + put(h[j:j + 40], '<div class="chapter', f'<div class="chapter from to-{b}') + h[j + 40:]
+for n in ("ugg", "ai", "arena"): h = put(h, f'<section class="brand l" id="{n}"', f'<section class="brand l" id="{n}" data-no="{NO[n][0]} / 05"')
+h = put(put(h, ">Part 02<", f">Part {NO['arena'][0]}<"), ">Part 01<", f">Part {NO['ugg'][0]}<")  # 和索引的编号一致
 h = h.replace('content="https://rako.im/cv2"', 'content="https://rako.im/cv3"')
 
 # ---- 封面：头像放在右半边正中，七张贴纸围着它。用户要求：Gemini 换成 Claude，去掉 Arena、C4D、Midjourney，Nike 不要底色 ----
@@ -223,7 +234,7 @@ j = put(j, 'tip.className = "swipe";', 'ahead.observe(row); tip.className = "swi
 j = put(j, "    lock = marks.indexOf(t);\n", "    lock = marks.indexOf(t); first(el);\n")
 j = put(j, "    big.src = im.src; big.alt = im.alt;", "    big.src = im.src; sharp(im, big); big.alt = im.alt;")
 j = put(j, "\n  let cur = -1, lock = -1;", src("cv3.js") + "\n  let cur = -1, lock = -1;")
-j = put(j, "    acts.forEach(act);\n", "    acts.forEach(act);\n    pans.forEach(pan);\n")
+j = put(j, "    acts.forEach(act);\n", "    acts.forEach(act);\n    pans.forEach(pan);\n    doors.forEach(door);\n")
 
 # ---- 写出：先写被引用的，再写引用它们的；按内容算 ?v= ----
 if OUT.exists(): shutil.rmtree(OUT)

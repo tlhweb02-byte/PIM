@@ -11,6 +11,13 @@
     p.t = t; p.v += (t - p.v) * .12; p.idle = Math.abs(t - p.v) < .001; if (p.idle) p.v = t;
     p.el.scrollLeft = max * p.v;
   }
+  // 换章：下一章的封面先是一张小卡片，跟着滚动长到满屏。以封面上边为原点缩放，章节的位置不变，底栏跳转不受影响
+  const doors = $$(".chapter.from").map((ch) => ({ ch, el: $(".brand", ch), t: -1 }));
+  function door(d) {
+    if (calm) return;
+    const t = clamp((d.ch.getBoundingClientRect().top / H - .1) / .9, 0, 1); if (t === d.t) return;
+    d.t = t; d.el.style.scale = t ? 1 - t * (W > 820 ? .3 : .16) : ""; d.el.style.clipPath = t ? `inset(0 round ${(Math.min(1, t * 4) * (W > 820 ? 44 : 30)).toFixed(1)}px)` : "";
+  }
   // 从下往上展开的图在展开前是裁掉的，浏览器自带的懒加载觉得看不见，等动画开始才去取，网速慢时就对着空框播。这几类版块往下还有三屏时先取好；同一批里标题字（几 KB 的 svg）排在大图前面
   const soon = new IntersectionObserver((es) => { const els = es.filter((e) => e.isIntersecting).map((e) => e.target); els.forEach((el) => soon.unobserve(el)); [".svg", "."].forEach((x) => els.forEach((el) => $$(`img[loading=lazy][src*="${x}"]`, el).forEach((i) => { i.loading = "eager"; }))); }, { rootMargin: "150% 0px 300%" });
   $$(".g-sec,.nk-guide,.nk-nodes,.nk-floors,.data,.ai-plug,.bye").forEach((el) => soon.observe(el));
