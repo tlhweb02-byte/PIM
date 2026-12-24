@@ -141,14 +141,13 @@ def ra(k, n, w, hh):  # 先露出正中的方图，再展开成自己的比例
 TP = [("nk_t1", 1285, "鞋履趋势有备而来", "排行式", "01 放大，02-04 并排"), ("nk_t2", 1329, "NIKE 经典系列", "系列式", "胶囊标签切换系列"), ("nk_t3", 1402, "早冬新装备 礼遇升温", "场景式", "角标提示天气"), ("nk_t4", 1333, "男生清凉感穿搭", "穿搭式", "一大两小，其余横滑")]
 def tp(k, n, hh, name, b, t): return f'<figure class="nk-tp rv" style="--d:{k}"><figcaption><b>{b}</b><span>{t}</span></figcaption><button type="button" data-lb="nike_tp" aria-label="看大图：{name}">' + im3(n, 726, hh, "商品楼层模板：" + name) + "</button></figure>"
 nk = src("nike.html"); part = lambda k: re.search(rf"<!--@{k}-->\n(.*?)\n(?=<!--@|$)", nk, re.S)[1]
-LAY = fill(part("lay"), RULER=ruler)
 RATIO = fill(part("ratio"), LIST="".join(ra(k, *r) for k, r in enumerate(RA)))
 TPL = fill(part("tpl"), LIST="".join(tp(k, *r) for k, r in enumerate(TP)))
 gal = one(NIKE, r'(<section class="sec"><div class="gal g12">.*?</section>)')
-NIKE3 = put(put(NIKE, gal, row(gal) + "\n" + LAY), 'class="nk-pin nk-guide"', 'class="nk-pin nk-top nk-guide"')
+NIKE3 = put(NIKE, gal, row(gal))
 a = pick(NIKE, "nk-nodes"); NIKE3 = put(NIKE3, a, a + "\n" + RATIO)
 a = pick(NIKE, "nk-floors"); NIKE3 = put(NIKE3, a, a + "\n" + TPL)
-assert len(secs(NIKE3)) == len(secs(NIKE)) + 3
+assert len(secs(NIKE3)) == len(secs(NIKE)) + 2
 
 # ---- AI：版面收紧（见 cv3.css），文字全留；「网页工具」卡片里的首页截图去掉，后面那一屏还会讲到 ----
 AI3 = put(AI, cut(AI, '<div class="st">', "</div>"), "")

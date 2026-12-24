@@ -46,7 +46,6 @@ with sync_playwright() as p:
         pg.evaluate(GO,['.cf',0]);pg.wait_for_timeout(1500);lb('.cf .tp-l','campaign')
         pg.evaluate(GO,['.nk-ra',0]);pg.wait_for_timeout(2600);print('比例墙裁切',pg.evaluate("[...document.querySelectorAll('.ra button')].map(e=>getComputedStyle(e).clipPath)")[0:2]);lb('.ra li:nth-child(4) button','ra')
         pg.evaluate(GO,['.nk-tpl',0]);pg.wait_for_timeout(1500);lb('.nk-tp:nth-child(2) button','tpl')
-        pg.evaluate(GO,['.nk-lay',0]);pg.wait_for_timeout(2500);pg.mouse.move(500,300);pg.wait_for_timeout(900);print('暗场光圈',pg.evaluate("[getComputedStyle(document.querySelector('.nk-lay')).getPropertyValue('--mx'),getComputedStyle(document.querySelector('.nk-lay'),'::after').opacity,getComputedStyle(document.querySelector('.nk-lay picture'),'::after').opacity]"));pg.screenshot(path='shots/nw_lay.png')
     if w=='wheel':
         pg=new(viewport=dict(width=1440,height=900));pg.goto(U+'#nike');pg.wait_for_timeout(1500);pg.mouse.move(700,450)
         pg.evaluate("""()=>{window.F=[];let l=performance.now();const t=n=>{F.push(n-l);l=n;requestAnimationFrame(t)};requestAnimationFrame(t);window.S=[];setInterval(()=>S.push([Math.round(scrollY),document.querySelector('.nk-days i b').textContent,%s,%s]),700)}"""%(on%'.nk-ph li',on%'.nk-fl li'))

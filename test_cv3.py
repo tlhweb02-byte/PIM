@@ -106,7 +106,7 @@ class TestCv3(unittest.TestCase):
         self.assertEqual([], [t for t in re.findall(r">([^<>]*[\u4e00-\u9fff][^<>]*)<", old) if t not in self.nike])
         self.assertEqual(7, len(set(re.findall(r"/img/(kv_\w+)\.webp", self.nike))))
         self.assertEqual(4, len(set(re.findall(r"/img/(nk_t\d)\.webp", self.nike))))
-        self.assertIn("nk-lay", self.nike)
+        self.assertNotIn("nk-lay", self.nike)  # 鞋款平铺照：不是设计稿，和活动无关，用户觉得莫名其妙
 
     def test_AI_章节的插件和六步对得上(self):
         # 导航标签、插件、总览卡片一一对应；脚本按 data-k 切换，少一个就会错位

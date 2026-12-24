@@ -72,12 +72,7 @@ html:not([data-theme=dark]) .k-ai{background:linear-gradient(100deg,#dcebff,#ebe
 .cf .body{color:rgba(255,255,255,.88)}.cf .body strong{color:#fff}.cf .num b,html[data-theme=dark] .cf .num b{color:#fff}.cf .num span{color:rgba(255,255,255,.88)}
 .ug2 h3{line-height:1.4}.ug2:after{background:linear-gradient(180deg,transparent,rgba(44,28,10,.62) 56%,rgba(38,24,8,.9))}
 /* ---- Nike：暗场鞋款。滚到时灯慢慢亮起，电脑上光圈跟着鼠标走 ---- */
-.nk-lay{color:#fff;background:#141417;overflow:hidden;--rl:rgba(255,255,255,.6)}.nk-lay .nk-ruler{--pt:.5}
-.nk-lay picture:after,.nk-lay:after{content:"";position:absolute;inset:0;pointer-events:none;background:#08080a;opacity:0}
-.js .nk-lay:not(:has(.nk-h.in)) picture:after{opacity:.86}.js .nk-lay picture:after{transition:opacity 2s var(--ease) .15s}
-.nk-lay:after{background:radial-gradient(calc(640*var(--u)) circle at var(--mx) var(--my),transparent 26%,rgba(6,6,8,.66));transition:opacity .5s}
-@media (hover:hover){.nk-lay:hover:after{opacity:1}}
-.nk-guide .nk-bg{overflow:hidden;border-radius:var(--r) var(--r) 0 0}.nk-lt{z-index:2}.nk-lt .body,.nk-ra .body{color:rgba(255,255,255,.8);text-wrap:pretty}
+.nk-guide .nk-bg{overflow:hidden;border-radius:var(--r) var(--r) 0 0}.nk-ra .body{color:rgba(255,255,255,.8);text-wrap:pretty}
 /* ---- Nike：七种比例。每张先露出正中的方图，再展开成自己的比例 ---- */
 .nk-ra{color:#fff;background:#111}
 .ra{display:flex;flex-wrap:wrap;list-style:none;padding:0}.ra li{width:calc((100% - (var(--n) - 1)*var(--g))*var(--ar)/var(--s) - .6px)}
@@ -154,8 +149,6 @@ html:not([data-theme=dark]) .k-ai{background:linear-gradient(100deg,#dcebff,#ebe
 .aq-s{margin-top:44px;display:flex;flex-direction:column;gap:28px}.aq .mqs{margin-block:30px 26px}
 .newp{padding-block:56px 60px}.new-g{display:grid;grid-template-columns:1fr 1fr;gap:26px 12px}.scr{width:100%;height:88vw}.scr+.scr,.scr:first-child{order:0}.side{grid-column:1/-1;gap:12px}.hots>.hot{flex-basis:78vw;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:18px;background:var(--card,#fff);border:1.5px solid var(--hl,#e9ebf0)}.hots .hot.on{background:var(--warm,#fbf7ef);border-color:var(--warml,#e7d8ba)}.hot span{font-size:var(--fs-sm);line-height:1.6;text-wrap:pretty}.two img{height:62px}.tps.one{padding:44px 20px 56px}.data{padding-bottom:84px}
 /* Nike */
-.nk-lay picture{display:block}.nk-lay img{display:block;width:100%;height:auto;aspect-ratio:1/1.3;object-fit:cover;object-position:50% 42%}.nk-lay picture:after{inset:0 0 auto;height:130vw}.nk-lay:before{content:"";position:absolute;z-index:1;inset:98vw 0 0;background:linear-gradient(transparent,#141417 31vw)}.nk-lay .nk-ruler{--u:.8px;left:14px;top:20px;bottom:auto;height:100vw}
-.nk-lt{position:relative;margin-top:-9vw;padding:0 20px 84px}.nk-lt br{display:none}.nk-lt .label{margin-bottom:12px}.nk-lt .body{margin-top:10px}
 .nk-ra{padding:64px 20px 84px}.nk-ra .body,.nk-tpl>.body{margin-top:12px}.ra{--g:8px;gap:18px 8px;margin-top:28px}.ra button{--cr:12px}.ra span{margin-top:9px;font-size:12px}
 .ra li{--n:2}.ra li:nth-child(4){order:1;--n:1;--s:2.5}.ra li:is(:nth-child(1),:nth-child(7)){order:2;--s:2.5}.ra li:nth-child(7){order:3}.ra li:is(:nth-child(2),:nth-child(5)){order:4;--s:2.532}.ra li:nth-child(5){order:5}.ra li:is(:nth-child(3),:nth-child(6)){order:6;--s:1.5618}.ra li:nth-child(6){order:7}
 .ai-big{height:96vw}.ai-art+.ai-art{margin-top:60px}.duo.duo>*{flex-basis:88vw}.ai-art .ai-dk{padding-inline:14px}.m1{font-size:clamp(12px,3.4vw,15px)}.b1{display:flex;flex-direction:column}.b1 .dlg{margin-block:auto}.ai-tool{display:flex;flex-direction:column}.ai-tool ul{margin-bottom:26px}.ai-tool>:last-child{margin-top:auto}.ai-ben>*+*{margin-top:12px!important}.ai-ben .swipe{margin:12px 0 18px!important}
@@ -256,9 +249,6 @@ html:not([data-theme=dark]) .k-ai{background:linear-gradient(100deg,#dcebff,#ebe
 .cf .tp-ft{margin-top:calc(26*var(--u))}.cf .tp-lg{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(14*var(--u)) calc(18*var(--u));margin-top:calc(34*var(--u))}.cf .tp-l{height:calc(210*var(--u));border-radius:calc(18*var(--u)*var(--sm))}.cf .tp-lg span{grid-column:1/-1;text-align:left}
 /* Nike：三个钉住的场景各收短一点 */
 .nk-guide{--len:1.7}.nk-show{--len:1}.nk-floors{--len:3.1}
-.nk-lay{height:calc(1130*var(--u) + var(--r));background:linear-gradient(90deg,transparent 34%,#19191d 62%),linear-gradient(#6c6a75,#5c5d66 11%,#3e3f48 29%,#292a31 47%,#1d1c21 66%,#16151a 84%,#141318)}
-.nk-lay picture{position:absolute;inset:0}.nk-lay picture img{position:absolute;left:calc(var(--side) - 60*var(--u));top:50%;width:calc(1660*var(--u));max-width:none;height:auto;translate:0 calc(-49% - var(--r)/2);-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 66%,transparent 98%);mask:linear-gradient(90deg,transparent,#000 9%,#000 66%,transparent 98%)}
-.nk-lt{position:absolute;left:calc(1210*var(--u) + var(--side));top:calc(50% - var(--r)/2);width:calc(560*var(--u));translate:0 -50%}.nk-lt .label{margin-bottom:calc(26*var(--u))}.nk-lt .body{margin-top:.9em}
 .nk-ra{padding:calc(96*var(--u)) var(--pad) calc(80*var(--u) + var(--r))}.nk-tpl{padding:calc(100*var(--u)) var(--pad) calc(64*var(--u) + var(--r))}
 :is(.nk-ra,.nk-tpl){display:grid;grid-template-columns:auto calc(720*var(--u));justify-content:space-between;align-items:end;row-gap:calc(54*var(--u))}:is(.nk-ra,.nk-tpl)>:nth-child(n+3){grid-column:1/-1}:is(.nk-ra,.nk-tpl)>.body{margin:0 0 .3em;font-size:var(--fs-sm);line-height:1.6;text-wrap:balance}
 .ra{--g:calc(20*var(--u));gap:calc(30*var(--u)) var(--g)}.ra li:nth-child(-n+3){--n:3;--s:4.782}.ra li:nth-child(n+4){--n:4;--s:4.3118}.ra span{margin-top:calc(16*var(--u))}
