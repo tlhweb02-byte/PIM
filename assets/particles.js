@@ -26,6 +26,7 @@
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const smooth = (t) => t * t * (3 - 2 * t);
+  const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
   const lerp = (a, b, t) => a + (b - a) * t;
 
   // 打乱每个形态的点，这样只画前 M 个时也是均匀变稀，不会缺一块
@@ -80,38 +81,137 @@
       [x * 0.82, y * 0.82, 0.3 * Math.cos(x * 1.4) - 0.2 + rand(-0.04, 0.04)]);
   }
 
-  function chat() { // AI 服务：对话气泡（描边）+ “AI” 字样 + 右上角星光
-    const W = 460, H = 360;
-    return sampleMask(W, H, (g) => {
-      g.lineWidth = 13;
-      g.lineJoin = "round";
-      const l = 30, t = 70, r = 390, b = 290, k = 46;
-      g.beginPath();
-      g.moveTo(l + k, t);
-      g.arcTo(r, t, r, b, k); g.arcTo(r, b, l, b, k);
-      g.lineTo(170, b); g.lineTo(105, 342); g.lineTo(105, b);
-      g.arcTo(l, b, l, t, k); g.arcTo(l, t, r, t, k);
-      g.closePath(); g.stroke();
-      g.font = 'bold 150px "Helvetica Neue", Helvetica, Arial, sans-serif';
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("AI", (l + r) / 2, (t + b) / 2 + 8);
-      // 星光先挖空周围的描边，再画四角星
-      const star = (x, y, R) => {
-        g.beginPath(); g.moveTo(x, y - R);
-        g.quadraticCurveTo(x, y, x + R, y); g.quadraticCurveTo(x, y, x, y + R);
-        g.quadraticCurveTo(x, y, x - R, y); g.quadraticCurveTo(x, y, x, y - R);
-        g.closePath(); g.fill();
-      };
-      g.globalCompositeOperation = "destination-out";
-      g.beginPath(); g.arc(388, 72, 62, 0, Math.PI * 2); g.fill();
-      g.globalCompositeOperation = "source-over";
-      star(388, 72, 58);
-    }).map(([x, y]) => {
-      // 气泡内部只有「AI」两个字，落在这个范围里的粒子做流光；第 4 个值是它在流光里的位置（约 0..1，略带倾斜），其余为 -1
-      const ai = Math.abs(x + 0.087) < 0.64 && Math.abs(y) < 0.38;
-      return [x * 0.95, y * 0.95, rand(-0.06, 0.06), ai ? (x + 0.6 - y * 0.25) / 1.05 : -1];
+  // ---------- 第一屏的画：一双没有品牌标志的球鞋 + 三个海报场景 ----------
+  // 用画布画出深浅（透明度就是粒子疏密），再用误差扩散取点：粒子疏密均匀，又有明暗层次。
+  // 鞋的画布 640 × 340，鞋头朝左、鞋底落在 y = 326
+  const path2 = (d) => new Path2D(d);
+  const UPPER = "M 26 264 C 20 238 38 216 76 202 C 122 185 172 176 212 152 C 250 128 280 94 304 64 C 312 46 322 32 340 26 L 368 17 C 381 13 390 21 392 35 C 397 66 416 90 448 99 C 486 109 520 100 545 80 C 558 68 573 63 586 69 C 599 75 602 88 600 104 C 598 128 602 152 612 178 C 619 198 621 212 617 228 C 520 246 420 262 300 270 C 190 277 92 276 26 264 Z";
+  const SOLE = "M 14 258 C 60 276 190 280 300 272 C 420 263 520 246 620 222 C 634 240 638 268 630 296 C 626 309 612 317 594 318 L 250 326 C 170 328 86 322 40 300 C 18 289 6 270 14 258 Z";
+  function shoe(g) {
+    g.save(); g.lineJoin = g.lineCap = "round";
+    const ink = (a) => { g.fillStyle = g.strokeStyle = `rgba(0,0,0,${a})`; };
+    const hole = (fn) => { g.save(); g.globalCompositeOperation = "destination-out"; ink(1); fn(); g.restore(); };
+    const seam = (d, w) => hole(() => { g.lineWidth = w; g.stroke(path2(d)); });
+    ink(0.3); g.fill(path2(UPPER));
+    g.save(); g.clip(path2(UPPER));
+    ink(0.8); g.fill(path2("M 0 300 L 0 232 C 66 222 122 236 158 284 L 158 300 Z")); // 鞋头包边
+    ink(0.85); g.fill(path2("M 640 300 L 640 40 L 566 40 C 572 96 556 134 532 162 C 510 190 508 224 520 268 L 520 300 Z")); // 后跟
+    ink(0.62); g.fill(path2("M 196 156 C 240 184 268 222 280 300 L 408 300 C 396 226 366 166 318 120 Z")); // 中段拼接
+    hole(() => g.fill(path2("M 206 156 L 300 64 L 372 78 L 300 170 Z"))); ink(0.07); g.fill(path2("M 206 156 L 300 64 L 372 78 L 300 170 Z")); // 鞋带底下的浅色
+    ink(0.75); g.fill(path2("M 304 70 C 312 44 324 30 342 24 L 372 14 L 396 30 C 396 60 380 84 356 92 Z")); // 鞋舌
+    g.restore();
+    seam("M 0 232 C 66 222 122 236 158 284", 8); seam("M 566 60 C 572 96 556 134 532 162 C 510 190 508 224 520 262", 8);
+    seam("M 214 166 C 246 190 270 226 280 278", 8); seam("M 318 120 C 366 166 396 226 408 266", 8);
+    // 鞋带
+    ink(1); g.lineWidth = 11;
+    for (const [x1, y1, x2, y2] of [[228, 146, 306, 160], [254, 121, 330, 136], [278, 96, 352, 111], [299, 70, 370, 86]]) g.stroke(path2(`M ${x1} ${y1} L ${x2} ${y2}`));
+    // 侧面：浣熊眼罩形状的贴片（自家 Logo 的一部分，不用任何真实品牌的标志）
+    g.save(); g.translate(464, 178); g.rotate(-0.2); g.scale(0.27, 0.27); g.translate(-322, -615); ink(1); g.fill(path2(LOGO_PATHS[2]), "evenodd"); g.restore();
+    ink(1); g.lineWidth = 6; g.stroke(path2(UPPER));
+    // 中底：浅色，一道流线，底下一层深色大底
+    hole(() => g.fill(path2(SOLE))); ink(0.06); g.fill(path2(SOLE));
+    g.save(); g.clip(path2(SOLE)); ink(0.95); g.fill(path2("M 0 340 L 640 340 L 640 304 C 520 312 380 314 250 314 C 170 314 90 306 34 284 L 0 270 Z"));
+    ink(0.5); g.fill(path2("M 640 214 C 560 250 470 272 380 280 C 470 286 560 286 640 280 Z")); g.restore();
+    ink(1); g.lineWidth = 6; g.stroke(path2(SOLE));
+    g.restore();
+  }
+  function shoeGap(g, s, grow, floor = FLOOR) { // 场景给鞋让出来的空
+    g.save(); g.translate(-320 * s, floor - 322 * s); g.scale(s, s); g.lineJoin = "round"; g.fillStyle = g.strokeStyle = "#000"; g.lineWidth = grow * 2 / s;
+    for (const d of [UPPER, SOLE]) { g.fill(path2(d)); g.stroke(path2(d)); }
+    g.restore();
+  }
+
+  // 误差扩散取点：深的地方密、浅的地方疏，正好 n 个
+  const toneOf = (W, H, draw) => {
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d", { willReadFrequently: true }); draw(g);
+    const d = g.getImageData(0, 0, W, H).data, a = new Float32Array(W * H); let sum = 0;
+    for (let i = 0; i < a.length; i++) sum += a[i] = d[i * 4 + 3] / 255;
+    return { W, H, a, sum };
+  };
+  function stipple({ W, H, a, sum }, n) {
+    if (!sum || n < 1) return Array.from({ length: Math.max(0, n) }, () => [W / 2, H / 2]);
+    const s = Math.sqrt(sum / n), gw = Math.max(1, Math.ceil(W / s)), gh = Math.max(1, Math.ceil(H / s)); // 每格最多一个点
+    const tone = new Float32Array(gw * gh), cnt = new Float32Array(gw * gh), pts = [];
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0, r = ((y / s) | 0) * gw; x < W; x++, i++) { const k = r + ((x / s) | 0); tone[k] += a[i]; cnt[k]++; }
+    for (let k = 0; k < tone.length; k++) tone[k] /= cnt[k] || 1;
+    const own = tone.slice();
+    for (let y = 0; y < gh; y++) for (let q = 0, dir = y % 2 ? -1 : 1; q < gw; q++) {
+      const x = dir > 0 ? q : gw - 1 - q, k = y * gw + x, on = tone[k] > 0.5 + (Math.random() - 0.5) * 0.4 ? 1 : 0, e = tone[k] - on;
+      if (on && own[k] > 0.02) pts.push([(x + 0.1 + 0.8 * Math.random()) * s, (y + 0.1 + 0.8 * Math.random()) * s]);
+      const add = (xx, yy, w) => { if (xx >= 0 && xx < gw && yy < gh) tone[yy * gw + xx] += e * w; };
+      add(x + dir, y, 7 / 16); add(x - dir, y + 1, 3 / 16); add(x, y + 1, 5 / 16); add(x + dir, y + 1, 1 / 16);
+    }
+    if (!pts.length) pts.push([W / 2, H / 2]);
+    shuffle(pts);
+    for (const m = pts.length; pts.length < n;) { const q = pts[(Math.random() * m) | 0]; pts.push([q[0] + rand(-0.5, 0.5) * s, q[1] + rand(-0.5, 0.5) * s]); }
+    pts.length = n;
+    return pts;
+  }
+
+  // 场景坐标：画面中心 0,0，高 900；FLOOR 是鞋底的高度。每层 { z: 前后, u: 颜色在 --ai-1…5 上的位置, form(g): 外形, tone(g): 填充, gap: 与后面图层之间的留白 }，从后往前排
+  const FLOOR = 232;
+  const ramp = (g, x0, y0, x1, y1, ...st) => { const q = g.createLinearGradient(x0, y0, x1, y1); st.forEach(([p, a]) => q.addColorStop(p, `rgba(0,0,0,${a})`)); return q; };
+  const disc = (x, y, r) => (g) => g.arc(x, y, r, 0, Math.PI * 2);
+  const ridge = (pts) => (g) => { g.moveTo(-820, 470); pts.forEach(([x, y]) => g.lineTo(x, y)); g.lineTo(820, 470); g.closePath(); };
+  const swell = (y, amp, len, ph) => (g) => { g.moveTo(-820, 470); for (let x = -820; x <= 820; x += 8) g.lineTo(x, y - amp * Math.abs(Math.sin((x + ph) / len)) ** 0.8); g.lineTo(820, 470); g.closePath(); };
+  const podium = (rx, y, h, z = 0.1, u = 0.98) => { // 圆台：顶面留白，侧面左右深、中间浅
+    const ry = rx * 0.115;
+    return [
+      { z, u, gap: 10, form: (g) => { g.moveTo(-rx, y); g.lineTo(-rx, y + h); g.ellipse(0, y + h, rx, ry, 0, Math.PI, 0, true); g.lineTo(rx, y); g.ellipse(0, y, rx, ry, 0, 0, Math.PI, true); }, tone: (g) => ramp(g, -rx, 0, rx, 0, [0, 1], [0.32, 0.34], [0.6, 0.16], [1, 0.95]) },
+      { z, u: u + 0.08, gap: 0, form: (g) => g.ellipse(0, y, rx, ry, 0, 0, Math.PI * 2), tone: () => "rgba(0,0,0,.05)", line: 6 },
+    ];
+  };
+  const bars = (list, u, z, a = 0.85) => list.map(([x, y, w]) => ({ z, u, gap: 9, form: (g) => g.roundRect(x, y, w, 12, 6), tone: () => `rgba(0,0,0,${a})` }));
+  const SCENES = [
+    { // 横幅：远山日出
+      ratio: "16:9", box: [1.96, 1.1025], shoe: 1.0,
+      layers: [
+        { z: -0.26, u: 0.24, du: 0.2, gap: 0, form: disc(0, -78, 276), tone: (g) => ramp(g, 0, -350, 0, 190, [0, 1], [0.6, 0.6], [1, 0.1]) },
+        { z: -0.16, u: 0.99, du: 0.12, gap: 12, form: ridge([[-820, -40], [-690, -196], [-604, -92], [-520, -150], [-372, 30], [-250, 130], [250, 130], [352, 10], [474, -176], [566, -62], [644, -124], [820, 60]]), tone: (g) => ramp(g, 0, -190, 0, 250, [0, 0.72], [1, 0.05]) },
+        { z: -0.06, u: 0.8, du: 0.1, gap: 14, form: ridge([[-820, 70], [-706, 8], [-560, 118], [-430, 190], [-200, 250], [200, 250], [440, 176], [604, 50], [724, 128], [820, 96]]), tone: (g) => ramp(g, 0, 10, 0, 400, [0, 1], [0.5, 0.42], [1, 0.12]) },
+        ...bars([[-712, -318, 170], [-640, -284, 200], [430, -334, 200], [512, -300, 130]], 0.3, -0.2),
+        ...podium(392, FLOOR + 8, 84),
+      ],
+    },
+    { // 竖版：拱门展台
+      ratio: "3:4", box: [1.035, 1.38], shoe: 0.76,
+      layers: [
+        ...[[276, 0.95, 0.04], [220, 0.62, 0.14], [164, 0.34, 0.24]].map(([r, a, u], i) => ({ z: -0.07 - i * 0.05, u, du: 0.1, gap: 0, line: 34, form: (g) => { g.moveTo(-r, FLOOR + 20); g.lineTo(-r, -84); g.arc(0, -84, r, Math.PI, 0); g.lineTo(r, FLOOR + 20); }, tone: () => "transparent", edge: a })),
+        { z: -0.22, u: 0.36, du: 0.08, gap: 0, form: disc(0, -112, 100), tone: (g) => ramp(g, 0, -212, 0, -2, [0, 1], [1, 0.35]) },
+        ...podium(262, FLOOR + 8, 54, 0.06, 0.9), ...podium(298, FLOOR + 82, 64, 0.05, 0.82),
+      ],
+    },
+    { // 横幅：海浪月夜
+      ratio: "16:9", box: [1.96, 1.1025], shoe: 1.0,
+      layers: [
+        { z: -0.28, u: 0.36, du: 0.1, gap: 0, form: disc(-420, -210, 128), tone: (g) => ramp(g, 0, -340, 0, -70, [0, 1], [1, 0.4]) },
+        ...bars([[-20, -340, 230], [90, -302, 170], [470, -256, 210], [560, -218, 130]], 0.26, -0.22),
+        { z: -0.2, u: 0.98, du: 0.1, gap: 8, form: swell(28, 76, 104, 30), tone: (g) => ramp(g, 0, -50, 0, 130, [0, 0.7], [1, 0.04]) },
+        { z: -0.12, u: 0.84, du: 0.1, gap: 12, form: swell(126, 84, 122, 170), tone: (g) => ramp(g, 0, 40, 0, 230, [0, 0.9], [1, 0.06]) },
+        { z: -0.02, u: 0.7, du: 0.1, gap: 12, form: swell(236, 88, 140, 60), tone: (g) => ramp(g, 0, 146, 0, 360, [0, 1], [1, 0.1]) },
+        ...podium(392, FLOOR + 8, 84, 0.04, 0.78),
+        { z: 0.01, u: 0.64, du: 0.1, gap: 12, form: swell(430, 66, 118, 20), tone: (g) => ramp(g, 0, 360, 0, 450, [0, 1], [1, 0.45]) },
+      ],
+    },
+  ];
+  // 一个场景取 n 个点：[x, y, z, u]，x、y 是场景坐标。后面的图层在前面图层的位置（加留白）挖空
+  function scenePoints(sc, n) {
+    const K = 0.5, W = 1600 * K, H = 900 * K, w = H * sc.box[0] / sc.box[1], trace = (g, l) => { g.beginPath(); l.form(g); };
+    const maps = sc.layers.map((l, i) => toneOf(W, H, (g) => {
+      g.beginPath(); g.rect((W - w) / 2, 0, w, H); g.clip(); g.translate(W / 2, H / 2); g.scale(K, K); g.lineJoin = "round";
+      trace(g, l); g.fillStyle = l.tone(g); g.fill();
+      if (l.line) { g.strokeStyle = `rgba(0,0,0,${l.edge || 1})`; g.lineWidth = l.line; g.stroke(); }
+      g.globalCompositeOperation = "destination-out"; g.fillStyle = g.strokeStyle = "#000";
+      for (const f of sc.layers.slice(i + 1)) { if (f.edge) continue; trace(g, f); g.fill(); if (f.gap) { g.lineWidth = f.gap * 2; g.stroke(); } }
+      shoeGap(g, sc.shoe, 9);
+    }));
+    const total = maps.reduce((s, m) => s + m.sum, 0), out = [];
+    maps.forEach((m, i) => {
+      const l = sc.layers[i], c = i === maps.length - 1 ? n - out.length : Math.round(n * m.sum / total);
+      for (const [x, y] of stipple(m, c)) out.push([x / K - 800, y / K - 450, l.z, l.u + (l.du || 0) * (y / H) + 0.05 * (x / W - 0.5)]);
     });
+    return out;
   }
 
   function grid() { // 表格转化：表格框线（横线 + 竖线），按线长分配粒子
@@ -174,20 +274,95 @@
     return [...put(back, nb, 0.24, -0.3, 0.04, -0.32), ...put(mid, nm, 0.08, -0.04, 0.01, -0.1), ...put(front, N - nb - nm, -0.08, 0.26, -0.03, 0.14)];
   }
 
+  // ---------- 第一屏的演出：原图 → 扩成横版 → 换个场景 → 再来一张，循环 ----------
+  // 每颗粒子的角色固定：画框、鞋是本色（你的原图），场景用 --ai-1…5 上色（彩色 = AI 画的）
+  // 常驻尘埃：每 11 颗拿 1 颗散在整屏、不参与变形，只随滚动缓缓上移，把前后两屏连成一片
+  const isDust = (i) => i % 11 === 5;
+  const cast = shuffle(Array.from({ length: N }, (_, i) => i).filter((i) => !isDust(i)));
+  const nFrame = Math.round(cast.length * (isMobile ? 0.11 : 0.085)), nShoe = Math.round(cast.length * 0.36);
+  const frameCast = cast.slice(0, nFrame), shoeCast = cast.slice(nFrame, nFrame + nShoe), sceneCast = cast.slice(nFrame + nShoe);
+  // 画框：四条边 + 八个控制点（和设计软件里选中画板一样）。记相对位置，框变大变小时整齐地跟着走
+  const framePts = frameCast.map((_, k) => {
+    if (k % 5 === 0) {
+      const [ax, ay] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]][(k / 5) % 8];
+      return [ax, ay, rand(-0.017, 0.017), rand(-0.017, 0.017)];
+    }
+    const t = Math.random() * 3.06, w = rand(-0.0022, 0.0022); // 横边 1.96、竖边 1.10
+    return t < 1.96 ? [t / 0.98 - 1, k % 2 ? 1 : -1, 0, w] : [k % 2 ? 1 : -1, (t - 1.96) / 0.55 - 1, w, 0];
+  });
+  const shoePts = stipple(toneOf(640, 340, shoe), nShoe).map(([x, y]) => [x - 320, y - 322, 0.1 + rand(-0.03, 0.03)]);
+  const ORIG = { name: "原图", size: [1080, 1080], box: [1.14, 1.14], shoe: 1.06, floor: 166 };
+  [["扩成横版", [1920, 1080]], ["换个场景", [1080, 1440]], ["再来一张", [1920, 1080]]].forEach(([name, size], i) => Object.assign(SCENES[i], { name, size, floor: FLOOR }));
+  function build(sc) { // 算出一个画面里每颗粒子的位置 P 和颜色 C
+    if (sc.P) return sc;
+    const [w, h] = sc.box, f = h / 900, P = new Float32Array(N * 3), C = new Float32Array(N).fill(-1);
+    const set = (i, x, y, z) => { P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; };
+    frameCast.forEach((i, k) => { const [ax, ay, ox, oy] = framePts[k]; set(i, ax * w / 2 + ox, ay * h / 2 + oy, 0); });
+    shoeCast.forEach((i, k) => { const [x, y, z] = shoePts[k]; set(i, x * sc.shoe * f, -(sc.floor + y * sc.shoe) * f, z); });
+    // 原图里还没有场景：粒子是框里一层均匀的细噪点，等 AI 把它们变成画面
+    const pts = sc.layers ? shuffle(scenePoints(sc, sceneCast.length)) : stipple(toneOf(400, 400, (g) => {
+      g.fillRect(4, 4, 392, 392); g.translate(200, 200); g.scale(400 / 900, 400 / 900); g.globalCompositeOperation = "destination-out"; shoeGap(g, sc.shoe, 12, sc.floor);
+    }), sceneCast.length).map(([x, y]) => [x * 2.25 - 450, y * 2.25 - 450, rand(-0.02, 0.02), 0]);
+    sceneCast.forEach((i, k) => { const [x, y, z, u] = pts[k]; set(i, x * f, -y * f, z); C[i] = 1 + u % 1; });
+    return Object.assign(sc, { P, C });
+  }
+  build(ORIG); build(SCENES[0]);
+  // 噪点先借用第一个场景的颜色，变形时只变位置
+  ORIG.C = SCENES[0].C;
+  const HOME = Float32Array.from((reduceMotion ? SCENES[0] : ORIG).P), AI_U = Float32Array.from(SCENES[0].C, (u) => (u < 0 ? -1 : u - 1));
+  const MOVE = 1000, GROW = 1900, HOLD = 5200, REST = 1300; // 画框和鞋移动、场景长满、停留、原图停留（毫秒）
+  const LOOP = [ORIG, ...SCENES]; // 放完一轮回到原图，再从头扩一次
+  const show = { from: ORIG, to: reduceMotion ? SCENES[0] : ORIG, at: 0, mix: reduceMotion ? 1 : 0, moving: false, dirty: false, box: ORIG.box, px: ORIG.size };
+  if (reduceMotion) Object.assign(show, { box: SCENES[0].box, px: SCENES[0].size });
+  const wait2 = Float32Array.from({ length: N }, Math.random);
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+  if (!reduceMotion) idle(() => { build(SCENES[1]); idle(() => build(SCENES[2])); }); // 空闲时先算好，变形那一刻不卡
+  function cue(sc, now) { build(sc); Object.assign(show, { from: show.to, to: sc, at: now, moving: true }); }
+  function perform(now, p) {
+    if (reduceMotion) return;
+    if (p > 0.95) { // 滚到第二屏后回到原图，回来重播
+      if (show.at) { HOME.set(ORIG.P); for (let i = 0; i < N; i++) AI_U[i] = ORIG.C[i] < 0 ? -1 : ORIG.C[i] - 1; Object.assign(show, { from: ORIG, to: ORIG, at: 0, mix: 0, moving: false, dirty: true, box: ORIG.box, px: ORIG.size }); }
+      return;
+    }
+    if (!show.moving) {
+      if (show.at && p < 0.1 && now - show.at > GROW + (show.to === ORIG ? REST : HOLD)) cue(LOOP[(LOOP.indexOf(show.to) + 1) % LOOP.length], now);
+      else return;
+    }
+    const { from, to } = show, T = now - show.at, e = smooth(clamp01(T / MOVE)), half = to.box[0] / 2;
+    const step = (j, v, puff) => { for (let m = 0; m < 3; m++) HOME[j + m] = lerp(from.P[j + m], to.P[j + m], v) + (puff ? scatter[j + m] * puff : 0); };
+    for (const i of frameCast) step(i * 3, e, 0);
+    for (const i of shoeCast) step(i * 3, e, 0);
+    for (const i of sceneCast) { // 场景从鞋背后往两边长；半路打散成噪点，再聚成新画面
+      const late = 80 + 620 * Math.min(1, Math.abs(to.P[i * 3]) / half) + 260 * wait2[i], v = smooth(clamp01((T - late) / (GROW - 960)));
+      step(i * 3, v, 0.1 * Math.sin(Math.PI * v));
+      const u = lerp(from.C[i], to.C[i], v); AI_U[i] = u - Math.floor(u);
+    }
+    show.mix = to === ORIG ? 1 - smooth(clamp01(T / 1100)) : from === ORIG ? smooth(clamp01((T - 150) / 1100)) : 1;
+    show.box = [0, 1].map((m) => lerp(from.box[m], to.box[m], e)); show.px = [0, 1].map((m) => Math.round(lerp(from.size[m], to.size[m], e)));
+    show.dirty = true;
+    if (T >= GROW) show.moving = false;
+  }
+  // 画框左上角的名字、下边的尺寸（样式在 home.css 的 .home-tag）
+  const tags = ["name", "size"].map((k) => { const el = document.createElement("div"); el.className = `home-tag home-tag-${k}`; el.setAttribute("aria-hidden", "true"); return el; });
+  function label(project, p) {
+    const [w, h] = show.box, on = Math.max(0, 1 - p * 5), a = project(-w / 2, h / 2), b = project(0, -h / 2);
+    const text = [show.to.name, `${show.px[0]} × ${show.px[1]}`];
+    tags.forEach((el, i) => {
+      if (el.textContent !== text[i]) el.textContent = text[i];
+      el.style.opacity = on.toFixed(2);
+      el.style.transform = i ? `translate(${b[0].toFixed(1)}px, ${(b[1] + 14).toFixed(1)}px) translateX(-50%)` : `translate(${a[0].toFixed(1)}px, ${(a[1] - 12).toFixed(1)}px) translateY(-100%)`;
+    });
+  }
+
   // 顺序与首页章节一致（modules/mod_home.py 的 SECTIONS，按顶部导航排；第二个是网站标题屏的浣熊 Logo）
-  const POINTS = [chat(), raccoon(), photo(), puzzle(), cards(), grid()].map(shuffle);
-  const SHAPES = POINTS.map((pts) => Float32Array.from({ length: N * 3 }, (_, k) => pts[(k / 3) | 0][k % 3]));
-  const AI_U = Float32Array.from(POINTS[0], (pt) => pt[3]); // 「AI」字形里的粒子在流光中的位置，其余为 -1
+  const POINTS = [raccoon(), photo(), puzzle(), cards(), grid()].map(shuffle);
+  const SHAPES = [HOME, ...POINTS.map((pts) => Float32Array.from({ length: N * 3 }, (_, k) => pts[(k / 3) | 0][k % 3]))]; // 第一屏是会变的 HOME
   // 单数屏文案在右、粒子在左（与 home.css 的左右交替一致）
   const leftSide = (i) => i % 2 === 1;
   // 每个章节的视角 [绕 X, 绕 Y]：粒子在右时转向左边，在左时转向右边，始终朝着文案
   const VIEWS = [[0.12, -0.28], [0.12, 0.22], [0.18, -0.35], [0.35, 0.5], [0.15, -0.4], [0.5, 0.3]];
 
-  // 常驻尘埃：每 11 颗拿 1 颗散在整屏、不参与变形，只随滚动缓缓上移，把前后两屏连成一片
-  const isDust = (i) => i % 11 === 5;
-  for (let i = 0; i < N; i++) if (isDust(i)) AI_U[i] = -1;
-
-  // 粒子流：从右边气泡里的「AI」飞到左边标题的「AI」，把它从黑色点亮（用户要求）。每颗带几节拖尾，排在普通粒子后面一起画
+  // 粒子流：从右边 AI 画的场景飞到左边标题的「AI」，把它从黑色点亮（用户要求）。每颗带几节拖尾，排在普通粒子后面一起画
   const K = reduceMotion ? 0 : isMobile ? 280 : 760, TAIL = 9, STREAM = K * TAIL;
   const aiIdx = []; // 起点只取前 35% 的粒子，自动少画时它们也一定在
   for (let i = 0; i < N * 0.35; i++) if (AI_U[i] >= 0) aiIdx.push(i);
@@ -215,7 +390,7 @@
   canvas.setAttribute("aria-hidden", "true");
   canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;";
   const host = document.querySelector('[data-testid="stApp"]') || document.body;
-  host.prepend(canvas);
+  host.prepend(canvas, ...tags);
 
   // 右侧章节圆点：所有圆点共用一个选中胶囊（2026-12-04，界面连续性规范的模式 g，用户要求）。
   // 圆点 6px、间距 10px，选中位空出 16px 放 6×22 的胶囊（与原来选中点变高时的静止画面逐像素一致）；
@@ -230,7 +405,7 @@
   host.append(dots);
 
   // 颜色：粒子本色随主题；气泡里的「AI」流光取 home.css 的 --ai-1…5，与左边标题的「AI」一致
-  const AI_PERIOD = 7, ink = (a) => `rgba(${INK},${a})`;
+  const ink = (a) => `rgba(${INK},${a})`;
   let aiRgb = null;
   function paint() {
     INK = document.documentElement.dataset.theme === "dark" ? [244, 244, 245] : [24, 24, 27];
@@ -269,7 +444,7 @@
       float r = length(gl_PointCoord - 0.5) * (px + 1.0);
       o = col * clamp((px + 1.0) * 0.5 - r, 0.0, 1.0);
     }`;
-  let loc = null, buf = null;
+  let loc = null, buf = null, tint = null;
   function initGl() {
     const prog = gl.createProgram();
     for (const [type, text] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
@@ -279,8 +454,8 @@
     gl.bindAttribLocation(prog, 0, "p"); gl.bindAttribLocation(prog, 1, "u");
     gl.linkProgram(prog); gl.useProgram(prog);
     loc = Object.fromEntries(["res", "dpr", "aiMix", "clock", "sweep", "colored", "ink", "pal"].map((n) => [n, gl.getUniformLocation(prog, n)]));
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, U, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, tint = gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, U, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
     buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -299,6 +474,7 @@
     if (gl) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      if (show.dirty) { U.set(AI_U); gl.bindBuffer(gl.ARRAY_BUFFER, tint); gl.bufferSubData(gl.ARRAY_BUFFER, 0, U, 0, N); gl.bindBuffer(gl.ARRAY_BUFFER, buf); show.dirty = false; }
       gl.uniform2f(loc.res, W, Hh); gl.uniform1f(loc.dpr, DPR);
       gl.uniform1f(loc.aiMix, aiMix); gl.uniform1f(loc.clock, clock); gl.uniform1f(loc.sweep, sweep);
       gl.uniform1f(loc.colored, aiRgb ? 1 : 0);
@@ -356,7 +532,6 @@
 
   // ---------- 滚动进度：屏幕中线走到哪两个章节中心之间，0..章节数-1 ----------
   let sections = [], secOff = []; // secOff：各章节中心离屏幕中线的距离（px），窄屏粒子跟着滚动用
-  const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
   function progress() {
     sections = [...document.querySelectorAll(SECTION_SELECTOR)];
     if (sections.length < 2) return 0;
@@ -477,8 +652,9 @@
     if (p > 0.95 && stage !== "idle") { stage = "idle"; charge = pulse = 0; }
     if (stage === "idle") {
       if (p < 0.1) { if (!readyAt) readyAt = now; } else readyAt = 0;
-      if (readyAt && now - readyAt > 900) { // 等气泡聚拢
+      if (readyAt && now - readyAt > 1400) { // 先让人看清原图
         stage = "burst"; stageAt = now; arrived = 0;
+        if (!show.at) cue(SCENES[0], now);
         for (const q of flow) { q.on = false; q.t0 = now + 1900 * Math.random() ** 1.15; q.hit = false; }
       } else return setTitle(el);
     }
@@ -534,7 +710,7 @@
     removeEventListener("rako-theme", paint);
     removeEventListener("pointermove", onMove);
     document.removeEventListener("pointerleave", onLeave);
-    canvas.remove(); dots.remove();
+    canvas.remove(); dots.remove(); tags.forEach((el) => el.remove());
     gl?.getExtension("WEBGL_lose_context")?.loseContext(); // 马上释放显存
     window.__pimParticles = null;
   }
@@ -557,6 +733,7 @@
     const p = Math.min(shown, SHAPES.length - 1);
     const a = Math.floor(p), b = Math.min(a + 1, SHAPES.length - 1), q = p - a, t = smooth(q);
     syncDots(goal, now);
+    perform(now, p);
 
     // 视角：章节视角 + 轻微摆动 + 鼠标视差（阻尼跟随）
     const sway = reduceMotion ? 0 : Math.sin(time * 0.25) * 0.12;
@@ -584,9 +761,9 @@
     const A = SHAPES[a], B = SHAPES[b], R = 120, R2 = R * R;
     // 「AI」流光：只在气泡形态下有颜色，滚动拆解时随之褪成普通粒子
     if (!aiRgb) paint();
-    const aiMix = a === 0 && aiRgb ? 1 - t : 0;
-    const clock = reduceMotion ? 0 : (time / AI_PERIOD) % 1;
-    const sweep = reduceMotion ? -9 : (clock - 0.45) / 0.25 * 1.6 - 0.3; // 每圈扫过一次的高光
+    const aiMix = a === 0 && aiRgb ? (1 - t) * show.mix : 0, veil = a === 0 ? lerp(0.5 + 0.5 * show.mix, 1, t) : 1;
+    const clock = reduceMotion ? 0 : 0.035 * Math.sin(time * 0.6); // 颜色轻轻流动，不整圈转，太阳还是太阳的颜色
+    const sweep = -9;
     const drift = reduceMotion ? 0 : 0.005, grow = Math.sqrt(N / M), hover = physics && mouse.active;
     const lum = INK[0] > 128 ? 1.3 : 1; // 深色背景上细点显暗，提亮一些
 
@@ -657,8 +834,12 @@
       const breath = reduceMotion ? 1 : 0.85 + 0.15 * Math.sin(time * 1.4 + ph);
       live[k] = sx; live[k + 1] = sy;
       live[k + 2] = (0.3 + 0.62 * depth) * bulk[i] * f * grow;
-      live[k + 3] = Math.min(1, (0.16 + 0.72 * depth) * breath * fade * lum + near);
+      live[k + 3] = Math.min(1, (0.16 + 0.72 * depth) * breath * fade * lum * (AI_U[i] < 0 ? 1 : veil) + near);
     }
+    label((x, y) => { // 与上面同一套旋转和透视
+      const x1 = x * cY, z1 = -x * sY, y2 = y * cX - z1 * sX, z2 = y * sX + z1 * cX, f = 3.2 / (3.2 - z2);
+      return [cxA + x1 * scale * f, cyA - y2 * scale * f];
+    }, p);
     link(now, p);
     draw(M, aiMix, clock, sweep);
     raf = requestAnimationFrame(frame);
