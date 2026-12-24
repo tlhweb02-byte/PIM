@@ -1,9 +1,9 @@
-# 换章衔接：python -X utf8 t_seam.py <宽x高[m]> <light|dark> [nike,ugg,…]   从收尾屏露头到下一章封面铺满，逐步截图拼成一张；并核对封面铺满时缩放归位、卡片下方不露底
+# 换章衔接：python -X utf8 t_seam.py <宽x高[m]> <light|dark> [nike,ai,…]   从收尾屏露头到下一章封面铺满，逐步截图拼成一张；并核对封面铺满时缩放归位、卡片下方不露底
 import sys
 from PIL import Image
 from playwright.sync_api import sync_playwright
 from lib import serve
-a,th=sys.argv[1:3];N=sys.argv[3].split(',') if len(sys.argv)>3 else ('nike','ugg','ai','arena','lux');m=a.endswith('m');w,h=map(int,a.rstrip('m').split('x'));U=serve()
+a,th=sys.argv[1:3];N=sys.argv[3].split(',') if len(sys.argv)>3 else ('nike','ai','ugg','arena','lux');m=a.endswith('m');w,h=map(int,a.rstrip('m').split('x'));U=serve()
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge');c=b.new_context(viewport=dict(width=w,height=h),is_mobile=m,has_touch=m)
     c.add_init_script(f"try{{localStorage.setItem('rako_theme','{th}')}}catch(e){{}}")

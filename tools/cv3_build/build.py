@@ -1,4 +1,4 @@
-"""生成 /cv3：/cv2 的精简版，顺序是 Nike → UGG → AI 提效 → Arena → 高端配饰（TUMI、Ray-Ban、Oakley 合成一章）。Arena、UGG、AI 收短，Nike 加两段，再用 NIKE UI Kit 的四屏换掉「贯穿所有楼层的三件事」。
+"""生成 /cv3：/cv2 的精简版，顺序是 Nike → AI 提效 → UGG → Arena → 高端配饰（TUMI、Ray-Ban、Oakley 合成一章）。Arena、UGG、AI 收短，Nike 加两段，再用 NIKE UI Kit 的四屏换掉「贯穿所有楼层的三件事」。
 去掉了用户在设计稿里移走的四处：UGG 的「目标一」、AI 大赛、扫码体验、结尾的培训。
 用法：python -X utf8 build.py <cv2 目录> <源文件目录 src> <新增图片目录 img> <输出目录>
 文字、数字、图片都用 cut() 从 /cv2 的页面里原样截取再重新排版，不手抄；/cv2 改版后截不到会直接报错。
@@ -186,17 +186,17 @@ AI3 = put(put(AI3, '<div class="ai-lt b1 rv">', '<div class="duo"><div class="ai
 a = cut(AI3, '<div class="ai-p b4 rv"', "</section>"); AI3 = put(AI3, a, '<div class="duo">' + put(a, '</div></div></div>\n<p class="ai-note', '</div></div></div></div>\n<p class="ai-note'))
 
 # ---- index.html ----
-h = "\n".join((head + NIKE3, UGG3, AI3, ARENA3, LUX, tail))
+h = "\n".join((head + NIKE3, AI3, UGG3, ARENA3, LUX, tail))
 h = put(h, '<a href="#ugg">UGG</a><a href="#nike">Nike</a><a href="#arena">Arena</a><a href="#tumi">TUMI</a><a href="#rayban">Ray-Ban</a><a href="#oakley">Oakley</a><a href="#ai">AI</a><a href="#end">培训</a>',
-        '<a href="#nike">Nike</a><a href="#ugg">UGG</a><a href="#ai">AI</a><a href="#arena">Arena</a><a href="#lux">配饰</a>')
+        '<a href="#nike">Nike</a><a href="#ai">AI</a><a href="#ugg">UGG</a><a href="#arena">Arena</a><a href="#lux">配饰</a>')
 h = put(h, "UGG、Nike、Arena、TUMI、Ray-Ban、Oakley", "Nike、UGG、Arena、TUMI、Ray-Ban、Oakley", 2)  # 页面简介和分享简介
 CARDS = [(n, *one(h, rf'<a href="#{n}" class="icard[^>]*>.*?<b>(.*?)</b><small>(.*?)</small>')) if n in ("nike", "ugg", "arena") else (n, *t) for n, t in
-         (("nike", 0), ("ugg", 0), ("ai", ("AI 提效", "插件 · 工作台 · 桌面工具")), ("arena", 0), ("lux", ("高端配饰", "TUMI · Ray-Ban · Oakley")))]
+         (("nike", 0), ("ai", ("AI 提效", "插件 · 工作台 · 桌面工具")), ("ugg", 0), ("arena", 0), ("lux", ("高端配饰", "TUMI · Ray-Ban · Oakley")))]
 h = put(h, cut(h, '<a href="#ugg" class="icard', "</a></nav>"), "".join(f'<a href="#{n}" class="icard tilt rv k-{n}" style="--d:{k}"><i aria-hidden="true">0{k + 1}</i><span><b>{b}</b><small>{s}</small></span></a>' for k, (n, b, s) in enumerate(CARDS)) + "</nav>")
 # ---- 章节衔接（用户觉得换章太突然）：上一章末尾加半屏收尾，说一句这章的结论、预告下一章；底色从这一章过渡到下一章的主色，下一章的封面从小卡片长到满屏（cv3.js 的 doors）----
-# 用户先看了 UGG → AI → Arena 两处，确认后铺到全篇。每行：这一章、下一章、收尾的话
-SEAMS = [("nike", "ugg", "规则统一了，<br>每一层楼都认得出是 Nike"),
-         ("ugg", "ai", "规范定下来了，<br>重复的活就可以交给工具"), ("ai", "arena", "省下来的时间，<br>放回画面和体验上"),
+# 顺序由用户定（2026-12-24 把 AI 提效移到 Nike 后面）。每行：这一章、下一章、收尾的话
+SEAMS = [("nike", "ai", "规范定下来了，<br>重复的活就可以交给工具"), ("ai", "ugg", "省下来的时间，<br>放回画面和体验上"),
+         ("ugg", "arena", "视觉把人吸引进来，<br>会员页让人愿意留下"),
          ("arena", "lux", "专业运动讲性能，<br>高端配饰讲质感")]
 NO = {c[0]: (f"0{k + 1}", *c[1:]) for k, c in enumerate(CARDS)}
 for a, b, say in SEAMS:

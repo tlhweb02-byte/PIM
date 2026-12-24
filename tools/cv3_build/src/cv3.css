@@ -89,11 +89,11 @@ html:not([data-theme=dark]) .k-ai{background:linear-gradient(100deg,#dcebff,#ebe
 /* ---- 网页工具：前面不再有培训那一屏，底色在前面的收尾里从白过渡到浅蓝 ---- */
 .more{background:var(--s3,#eef3fb);padding-top:calc(60*var(--u))}
 /* ---- 换章：半屏收尾 + 下一章封面从小卡片长到满屏。底色从这一章的末尾过渡到 --to（下一章的主色），和下一章封面背后的底色接上 ---- */
-.to-nike{--to:#cfd6df}html[data-theme=dark] .to-nike{--to:#39414d}.to-ugg{--at:#111;--to:#7a3a26}.to-lux{--at:var(--bg);--to:#a9afba}html[data-theme=dark] .to-lux{--to:#343843}.to-more{--at:var(--bg);--to:var(--s3,#eef3fb)}
-.to-ai{--at:#060606;--to:#1a3f8c}.to-arena{--at:var(--bg);--to:#86b9cb}html[data-theme=dark] .to-arena{--to:#17506a}
+.to-nike{--to:#cfd6df}html[data-theme=dark] .to-nike{--to:#39414d}.to-ugg{--at:var(--bg);--to:#dda78e}html[data-theme=dark] .to-ugg{--to:#7a3a26}.to-lux{--at:var(--bg);--to:#a9afba}html[data-theme=dark] .to-lux{--to:#343843}.to-more{--at:var(--bg);--to:var(--s3,#eef3fb)}
+.to-ai{--at:#111;--to:#1a3f8c}.to-arena{--at:#060606;--to:#17506a}
 .seam{position:relative;display:flex;justify-content:space-between;background:linear-gradient(180deg,var(--at),color-mix(in oklab,var(--at),var(--to) 22%) 40%,var(--to))}
 .chapter:has(+.chapter)>.seam:last-child{border-radius:0;clip-path:none}main>.chapter.from{margin-top:-1px;background:linear-gradient(var(--to),var(--to)) 0 0/100% 100svh no-repeat,var(--bg)}
-.seam h3{font-family:var(--ext);font-weight:700;line-height:1.32}.seam:is(.to-ai,.to-ugg){color:#fff}
+.seam h3{font-family:var(--ext);font-weight:700;line-height:1.32}.seam:is(.to-ai,.to-arena){color:#fff}
 .index.to-nike{clip-path:none;border-radius:0}.index.to-nike:after{height:46%;background:linear-gradient(transparent,var(--to))}
 .seam-n{display:grid;flex:none;color:inherit;align-self:flex-end}.seam-n small{opacity:.78}.seam-n b{font-family:var(--ext);font-weight:700;line-height:1.2;white-space:nowrap}.seam-n b i{font-style:normal;font-family:var(--exp);font-weight:900;margin-right:.45em}.seam-n span{opacity:.86}
 .seam-n svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:translate .4s var(--ease)}.seam-n:hover svg{translate:0 6px}
@@ -104,7 +104,7 @@ html:not([data-theme=dark]) .k-ai{background:linear-gradient(100deg,#dcebff,#ebe
 /* 换章 */
 .seam{flex-direction:column;gap:44px;padding:76px 20px 52px}.seam .label{margin-bottom:16px}.seam h3{font-size:var(--fs-xl)}
 .seam-n{align-self:stretch;grid-template-columns:1fr auto;row-gap:4px;min-height:44px}.seam-n small,.seam-n span{font-size:13px;grid-column:1}.seam-n b{font-size:var(--fs-xl);grid-column:1}.seam-n svg{width:34px;grid-area:1/2/4/3;align-self:center}
-.brand[data-no]:after{left:20px;top:24px;font-size:15px}#nike[data-no]:after{left:62px}.seam:is(.to-ugg,.to-more){padding-top:44px}
+.brand[data-no]:after{left:20px;top:24px;font-size:15px}#nike[data-no]:after{left:62px}.seam:is(.to-ai,.to-more){padding-top:44px}
 /* 封面 */
 .play{position:relative;inset:auto;flex:1;min-height:104vw}.play>*{left:calc(50% + var(--px)*1vw);top:calc(50% + var(--py)*1vw);width:calc(var(--pw)*1vw)}
 .play>.orb{left:50%;top:calc(50% - 4.5vw)}.o1{width:122vw}.o2{width:86vw}.chip{--fx:calc((0 - var(--px) - var(--pw)/2)*1vw);--fy:calc((-8 - var(--py))*1vw)}
@@ -169,7 +169,7 @@ html:not([data-theme=dark]) .k-ai{background:linear-gradient(100deg,#dcebff,#ebe
 /* 换章 */
 .seam{gap:calc(60*var(--u));padding:calc(150*var(--u)) var(--pad) calc(110*var(--u))}.seam .label{margin-bottom:calc(30*var(--u))}.seam h3{font-size:calc(60*var(--u))}
 .seam-n{grid-template-columns:auto auto;column-gap:calc(44*var(--u));row-gap:calc(8*var(--u))}.seam-n small,.seam-n span{font-size:var(--fs-sm);grid-column:1}.seam-n b{font-size:calc(46*var(--u));grid-column:1}.seam-n svg{width:calc(58*var(--u));grid-area:1/2/4/3;align-self:center}
-.seam:is(.to-arena,.to-ugg){padding-top:calc(80*var(--u))}.seam.to-more{padding-bottom:calc(70*var(--u))}
+.seam:is(.to-ai,.to-ugg){padding-top:calc(80*var(--u))}.seam.to-more{padding-bottom:calc(70*var(--u))}
 .cf-v:after{content:"";position:absolute;z-index:3;inset:auto calc(-1*var(--side)) 0;height:calc(330*var(--u));pointer-events:none;background:linear-gradient(transparent,rgba(6,6,6,.72) 55%,#060606 94%)} /* 样机下半截隐进收尾屏，不在底边一刀切断 */
 .brand[data-no]:after{left:calc(192*var(--u) + var(--side));top:calc(76*var(--u));font-size:var(--fs-md)}#lux[data-no]:after{left:calc(60*var(--u))}
 .play>*{left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--w)*var(--u))}

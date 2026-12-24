@@ -17,14 +17,14 @@ http.server.ThreadingHTTPServer.request_queue_size=128;v=http.server.ThreadingHT
 JS="""()=>[...document.images].filter(i=>{const r=i.getBoundingClientRect(),c=getComputedStyle(i);return r.bottom>40&&r.top<innerHeight-40&&r.right>0&&r.left<innerWidth&&r.width>2&&c.visibility!='hidden'&&c.display!='none'&&!(i.complete&&i.naturalWidth)}).map(i=>(i.getAttribute('src')||'').split('/').pop().split('?')[0])"""
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge');out=[];er=[]
-    for k in ('ugg','ai','arena','lux') if 'o' in sys.argv else ():
+    for k in ('ai','ugg','arena','lux') if 'o' in sys.argv else ():
         c=b.new_context(viewport=dict(width=390,height=844) if T else dict(width=1440,height=900),is_mobile=T,has_touch=T);pg=c.new_page();pg.on('pageerror',lambda e:er.append(str(e)));pg.goto(U);pg.wait_for_load_state('load');pg.wait_for_timeout(5000)
         at=pg.evaluate("()=>Object.fromEntries([...document.images].map(i=>[(i.currentSrc||i.src).split('/').pop().split('?')[0],(i.closest('.chapter')?.querySelector('[id]')||{}).id||'-']))");LOG.clear()
         pg.evaluate("k=>document.querySelector(`#dock a[href=\"#${k}\"]`).click()",k);pg.wait_for_timeout(4500);q=[at.get(f,'?') for f in LOG]
         print('手机' if T else '桌面','跳到',k,'：前 12 张里本章',sum(x==k for x in q[:12]),'张；4.5 秒内共取',len(q),'张，别的章',sum(x!=k for x in q),'张');c.close()
     if 'o' in sys.argv:print('报错',er);b.close();sys.exit()
     ks=None
-    for k in ('cv','index','nike','ugg','ai','arena','lux','contact'):
+    for k in ('cv','index','nike','ai','ugg','arena','lux','contact'):
         c=b.new_context(viewport=dict(width=390,height=844) if T else dict(width=1440,height=900),is_mobile=T,has_touch=T);pg=c.new_page();pg.on('pageerror',lambda e:er.append(str(e)));pg.goto(U);pg.wait_for_load_state('load');pg.wait_for_timeout(2600)
         ks=ks or pg.evaluate("[...document.querySelectorAll('#dock a[href^=\"#\"]')].map(a=>a.getAttribute('href').slice(1))")
         if k not in ks: out.append((k,'底栏没有这一项'));c.close();continue

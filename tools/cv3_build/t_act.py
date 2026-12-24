@@ -10,7 +10,7 @@ with sync_playwright() as p:
     on="[...document.querySelectorAll('%s')].findIndex(e=>e.classList.contains('on'))"
     if w=='click':
         pg=new(viewport=dict(width=1440,height=900));pg.goto(U);pg.wait_for_timeout(600)
-        for a in ('nike','ugg','lux','ai','arena','nike'):
+        for a in ('nike','ai','lux','ugg','arena','nike'):
             pg.mouse.move(700,890) ;pg.evaluate(f"document.querySelector('#dock a[href=\"#{a}\"]').click()");pg.wait_for_timeout(1700)
             print('nav',a,pg.evaluate(f"[Math.round(document.querySelector('#{a}').parentElement.getBoundingClientRect().top),document.querySelector('#dock .on').textContent]"))
         pg.evaluate("scrollTo({top:document.querySelector('.nk-guide').getBoundingClientRect().top+scrollY,behavior:'instant'})");pg.wait_for_timeout(900)
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     if w=='wheel':
         pg=new(viewport=dict(width=1440,height=900));pg.goto(U+'#nike');pg.wait_for_timeout(1500);pg.mouse.move(700,450)
         pg.evaluate("""()=>{window.F=[];let l=performance.now();const t=n=>{F.push(n-l);l=n;requestAnimationFrame(t)};requestAnimationFrame(t);window.S=[];setInterval(()=>S.push([Math.round(scrollY),document.querySelector('.nk-days i b').textContent,%s,%s]),700)}"""%(on%'.nk-ph li',on%'.nk-fl li'))
-        end=pg.evaluate("document.querySelector('#ugg').parentElement.getBoundingClientRect().top+scrollY");n=0
+        end=pg.evaluate("document.querySelector('#ai').parentElement.getBoundingClientRect().top+scrollY");n=0
         while pg.evaluate('scrollY')<end-50 and n<170: pg.mouse.wheel(0,120);pg.wait_for_timeout(45);n+=1
         F=sorted(pg.evaluate('F'));print('frames',len(F),'median',round(F[len(F)//2],1),'p95',round(F[int(len(F)*.95)],1),'max',round(F[-1],1));print(pg.evaluate('S'))
         print('未出现',pg.evaluate("[...document.querySelectorAll('.chapter:has(#nike) :is(.rv,.wipe,.clip)')].filter(e=>!e.classList.contains('in')).map(e=>e.className+e.textContent.slice(0,12))"))

@@ -24,8 +24,8 @@ class TestCv3(unittest.TestCase):
         self.text = "".join(self.files.values())
         self.html, self.css, self.js = (self.files[n] for n in ("index.html", "cv.css", "cv.js"))
         self.old = (CV2 / "index.html").read_text(encoding="utf-8")
-        self.nike, self.ugg = part(self.html, "nike", "ugg"), part(self.html, "ugg", "ai")
-        self.ai, self.arena, self.lux = part(self.html, "ai", "arena"), part(self.html, "arena", "lux"), part(self.html, "lux", "more")
+        self.nike, self.ai = part(self.html, "nike", "ai"), part(self.html, "ai", "ugg")
+        self.ugg, self.arena, self.lux = part(self.html, "ugg", "arena"), part(self.html, "arena", "lux"), part(self.html, "lux", "more")
 
     def test_资源都存在且版本号对得上(self):
         refs = re.findall(r"(?<!rako\.im)/cv3/([\w./-]+\.(?:webp|svg|jpg|css|js|woff2))(\?v=\w+)?", self.text)
@@ -52,10 +52,10 @@ class TestCv3(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual([], [a for a in re.findall(r'href="#([\w-]+)"', self.html) if a not in ids])
         cards = re.findall(r'<a href="#(\w+)" class="icard .*?<i aria-hidden="true">(\d\d)</i>', self.html)
-        order = ["nike", "ugg", "ai", "arena", "lux"]  # 用户定的：Nike 在 UGG 前面，AI 在 UGG 后面
+        order = ["nike", "ai", "ugg", "arena", "lux"]  # 用户定的（2026-12-24）：AI 提效紧跟在 Nike 后面
         self.assertEqual([(n, f"0{k}") for k, n in enumerate(order, 1)], cards)
         self.assertEqual(order, re.findall(r'<section class="brand[^>]* id="(\w+)"', self.html))
-        self.assertIn('<a href="#index">索引</a><a href="#nike">Nike</a><a href="#ugg">UGG</a><a href="#ai">AI</a><a href="#arena">Arena</a><a href="#lux">配饰</a><a href="#contact">联系</a>', self.html)
+        self.assertIn('<a href="#index">索引</a><a href="#nike">Nike</a><a href="#ai">AI</a><a href="#ugg">UGG</a><a href="#arena">Arena</a><a href="#lux">配饰</a><a href="#contact">联系</a>', self.html)
 
     def test_封面的贴纸(self):
         # 用户定的（2026-12-24）：Gemini 换成 Claude，去掉 Arena、C4D、Midjourney，Nike 不要底色
@@ -71,13 +71,13 @@ class TestCv3(unittest.TestCase):
         self.assertIn("html[data-theme=dark] :is(.c-nike,.c-oakley) img{filter:invert(1)", self.css)  # 黑色标志在深色主题里反白
 
     def test_换章的收尾和编号(self):
-        # 用户觉得换章太突然（2026-12-24）：章末半屏收尾，底色过渡，下一章的封面从小卡片长到满屏。先做了 UGG → AI → Arena，用户确认后铺到全篇
+        # 用户觉得换章太突然（2026-12-24）：章末半屏收尾，底色过渡，下一章的封面从小卡片长到满屏。用户看过样子后铺到全篇
         got = re.findall(r'<section class="seam to-(\w+)">.*?</i>(\d\d) [^<]+</p>.*?<a class="seam-n rv" href="#(\w+)".*?<b>(?:<i>(\d\d)</i>)?', self.html, re.S)
-        self.assertEqual([("ugg", "01", "ugg", "02"), ("ai", "02", "ai", "03"), ("arena", "03", "arena", "04"), ("lux", "04", "lux", "05"), ("more", "05", "contact", "")], got)
-        self.assertEqual([("nike", "01"), ("ugg", "02"), ("ai", "03"), ("arena", "04"), ("lux", "05")], re.findall(r'id="(\w+)" data-no="(\d\d) / 05"', self.html))
-        self.assertEqual(["nike", "ugg", "ai", "arena", "lux"], re.findall(r'<div class="chapter from to-(\w+)', self.html))  # 五章封面都会从小卡片长到满屏
+        self.assertEqual([("ai", "01", "ai", "02"), ("ugg", "02", "ugg", "03"), ("arena", "03", "arena", "04"), ("lux", "04", "lux", "05"), ("more", "05", "contact", "")], got)
+        self.assertEqual([("nike", "01"), ("ai", "02"), ("ugg", "03"), ("arena", "04"), ("lux", "05")], re.findall(r'id="(\w+)" data-no="(\d\d) / 05"', self.html))
+        self.assertEqual(["nike", "ai", "ugg", "arena", "lux"], re.findall(r'<div class="chapter from to-(\w+)', self.html))  # 五章封面都会从小卡片长到满屏
         self.assertIn('<section class="index to-nike"', self.html)
-        self.assertEqual(["Part 02", "Part 04"], re.findall(r'class="part-no">(Part \d\d)<', self.html))  # 和索引的编号一致
+        self.assertEqual(["Part 03", "Part 04"], re.findall(r'class="part-no">(Part \d\d)<', self.html))  # 和索引的编号一致
         self.assertIn("doors.forEach(door)", self.js)
 
     def test_移走的内容没有再出现(self):  # 用户在设计稿里移走了：UGG 的「目标一」工具箱、AI 大赛、扫码下载、结尾的培训
