@@ -118,7 +118,10 @@ class TestCv3(unittest.TestCase):
         for n in names:
             self.assertRegex(self.html, rf'class="[^"]*(?<![\w-]){re.escape(n[1:])}(?![\w-])', n)
         # 五章封面、培训和结尾页的标题在首屏取完后先取好，从底栏直接跳过去时标志不会晚出来
-        self.assertIn('$$(".brand img[loading=lazy],.end-top img[loading=lazy],.bye img[loading=lazy]").forEach((i) => { i.loading = "eager"; })', self.js)
+        self.assertIn('[".blogo[loading=lazy],.end-top .art img[loading=lazy],.bye img[loading=lazy]", ".brand img[loading=lazy],.end-top img[loading=lazy]"].forEach(', self.js)
+        self.assertIn('addEventListener("load", covers)', self.js)
+        for n in ("blogo", "end-top", "art", "bye", "brand"):
+            self.assertRegex(self.html, rf'class="[^"]*(?<![\w-]){n}(?![\w-])', n)
 
     def test_手机横滑的图会提前取(self):
         # 旧一点的手机浏览器懒加载不管横向，靠 ahead 提前取后一张；每个有圆点页码的横滑区都要登记
