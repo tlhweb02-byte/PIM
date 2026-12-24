@@ -86,7 +86,7 @@ work = st.Page(mod_home.WORK_URL, title="Rako 工作台", icon=":material/space_
 
 def home():
   st.set_page_config(page_title=brand_frontend.HOME_TITLE)  # 只有首页用带关键词的标题
-  mod_home.render_ui({p.title: p for p in (ai, claude, dam, compress, expand, figma_psd, excel, fonts, stats)})
+  mod_home.render_ui({p.title: p for p in (ai, dam, figma_psd, excel)})
 
 
 account = (st.Page(auth.render_account, title=user["username"], icon=":material/account_circle:", url_path="account")

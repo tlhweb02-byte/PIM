@@ -123,25 +123,6 @@
     return pts;
   }
 
-  function sphere() { // 图片压缩：致密球体
-    const pts = [], ga = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < N; i++) {
-      const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = ga * i, R = rand(0.52, 0.6);
-      pts.push([Math.cos(th) * r * R, y * R, Math.sin(th) * r * R]);
-    }
-    return pts;
-  }
-
-  function ring() { // 智能扩图：向外扩开的圆环
-    const pts = [];
-    for (let i = 0; i < N; i++) {
-      const a = rand(0, Math.PI * 2), b = rand(0, Math.PI * 2);
-      const R = i % 3 === 0 ? rand(0.95, 1.15) : 0.8, r = 0.07;
-      pts.push([(R + r * Math.cos(b)) * Math.cos(a), (R + r * Math.cos(b)) * Math.sin(a), r * Math.sin(b)]);
-    }
-    return pts;
-  }
-
   function photo() { // 素材生成：图片图标（相框 + 太阳 + 山峦）
     const W = 400, H = 300;
     return sampleMask(W, H, (g) => {
@@ -153,52 +134,6 @@
       g.moveTo(40, H - 40); g.lineTo(150, 120); g.lineTo(225, 205);
       g.lineTo(265, 165); g.lineTo(W - 40, H - 40); g.closePath(); g.fill();
     }).map(([x, y]) => [x * 0.9, y * 0.9, rand(-0.05, 0.05)]);
-  }
-
-  function glyphs() { // 品牌字体：“Aa”字形
-    const W = 480, H = 260;
-    return sampleMask(W, H, (g) => {
-      g.font = 'bold 210px "Helvetica Neue", Helvetica, Arial, sans-serif';
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("Aa", W / 2, H / 2 + 8);
-    }).map(([x, y]) => [x * 0.95, y * 0.95, rand(-0.07, 0.07)]);
-  }
-
-  function bars() { // 数据统计：柱状图
-    const H = [0.45, 0.8, 0.6, 1.1, 0.9], pts = [];
-    for (let i = 0; i < N; i++) {
-      const k = i % H.length, x0 = -0.8 + k * 0.4;
-      pts.push([x0 + rand(-0.12, 0.12), -0.6 + rand(0, H[k] * 1.2), rand(-0.12, 0.12)]);
-    }
-    return pts;
-  }
-
-  function radar() { // 环境检测：雷达盘（三圈刻度 + 十字线 + 扫描扇面 + 回波亮点）；第 4 个值为 1 的是扫描扇面，会一直转
-    const pts = [], RING = [0.33, 0.62, 0.92], BLIP = [[0.5, 0.28], [-0.36, 0.55], [-0.6, -0.3], [0.2, -0.7]];
-    for (let i = 0; i < N; i++) {
-      const u = Math.random();
-      let x, y, sw = 0;
-      if (u < 0.3) { // 刻度圈：按周长分配
-        const R = RING[Math.random() < 0.18 ? 0 : Math.random() < 0.4 ? 1 : 2] + rand(-0.008, 0.008), a = rand(0, Math.PI * 2);
-        x = R * Math.cos(a); y = R * Math.sin(a);
-      } else if (u < 0.36) { // 外圈短刻度
-        const a = ((Math.random() * 72) | 0) / 72 * Math.PI * 2, R = rand(0.94, 1.0);
-        x = R * Math.cos(a); y = R * Math.sin(a);
-      } else if (u < 0.44) { // 十字线
-        const v = rand(-0.92, 0.92), w = rand(-0.005, 0.005);
-        [x, y] = Math.random() < 0.5 ? [v, w] : [w, v];
-      } else if (u < 0.88) { // 扫描扇面：前沿最密，往后渐稀
-        const a = Math.random() < 0.18 ? rand(-0.025, 0) : -1.15 * Math.random() ** 1.7, R = 0.92 * Math.sqrt(Math.random());
-        x = R * Math.cos(a); y = R * Math.sin(a); sw = 1;
-      } else { // 回波亮点和圆心
-        const [bx, by] = u < 0.97 ? BLIP[(Math.random() * BLIP.length) | 0] : [0, 0], k = 0.035 * Math.sqrt(Math.random()), a = rand(0, Math.PI * 2);
-        x = bx + k * Math.cos(a); y = by + k * Math.sin(a);
-      }
-      const r2 = x * x + y * y;
-      pts.push([x * 0.95, y * 0.95, -0.12 * r2 + 0.06 + rand(-0.01, 0.01) + (sw ? 0.015 : 0), sw]);
-    }
-    return pts;
   }
 
   function puzzle() { // Figma 插件：拼图块（上、右凸起，左、下凹口），前后两面带厚度
@@ -240,14 +175,13 @@
   }
 
   // 顺序与首页章节一致（modules/mod_home.py 的 SECTIONS，按顶部导航排；第二个是网站标题屏的浣熊 Logo）
-  const POINTS = [chat(), raccoon(), radar(), photo(), sphere(), ring(), puzzle(), cards(), grid(), glyphs(), bars()].map(shuffle);
-  const RADAR = 2, SWEEP = Uint8Array.from(POINTS[RADAR], (pt) => (pt[3] > 0 ? 1 : 0)); // 雷达扫描扇面上的粒子
+  const POINTS = [chat(), raccoon(), photo(), puzzle(), cards(), grid()].map(shuffle);
   const SHAPES = POINTS.map((pts) => Float32Array.from({ length: N * 3 }, (_, k) => pts[(k / 3) | 0][k % 3]));
   const AI_U = Float32Array.from(POINTS[0], (pt) => pt[3]); // 「AI」字形里的粒子在流光中的位置，其余为 -1
   // 单数屏文案在右、粒子在左（与 home.css 的左右交替一致）
   const leftSide = (i) => i % 2 === 1;
   // 每个章节的视角 [绕 X, 绕 Y]：粒子在右时转向左边，在左时转向右边，始终朝着文案
-  const VIEWS = [[0.12, -0.28], [0.12, 0.22], [0.62, -0.3], [0.18, 0.35], [0.25, -0.2], [0.15, 0.45], [0.35, -0.5], [0.15, 0.4], [0.5, -0.3], [0.1, 0.3], [0.2, -0.45]];
+  const VIEWS = [[0.12, -0.28], [0.12, 0.22], [0.18, -0.35], [0.35, 0.5], [0.15, -0.4], [0.5, 0.3]];
 
   // 常驻尘埃：每 11 颗拿 1 颗散在整屏、不参与变形，只随滚动缓缓上移，把前后两屏连成一片
   const isDust = (i) => i % 11 === 5;
@@ -648,8 +582,6 @@
     const fade = narrow ? 0.6 : 1;
 
     const A = SHAPES[a], B = SHAPES[b], R = 120, R2 = R * R;
-    // 雷达扇面绕圆心转（「减少动态效果」时不转）
-    const spinA = a === RADAR, spinB = b === RADAR, sa = reduceMotion ? 0 : -time * 1.1, cS = Math.cos(sa), sS = Math.sin(sa);
     // 「AI」流光：只在气泡形态下有颜色，滚动拆解时随之褪成普通粒子
     if (!aiRgb) paint();
     const aiMix = a === 0 && aiRgb ? 1 - t : 0;
@@ -676,13 +608,8 @@
         ti = smooth(clamp01((q - wait * 0.42) / 0.58));
         mid = 4 * ti * (1 - ti); // 路程中段最大，两头为 0
       }
-      let ax = A[j], ay = A[j + 1], bx = B[j], by = B[j + 1];
-      if (SWEEP[i]) {
-        if (spinA) { const x0 = ax; ax = x0 * cS - ay * sS; ay = x0 * sS + ay * cS; }
-        if (spinB) { const x0 = bx; bx = x0 * cS - by * sS; by = x0 * sS + by * cS; }
-      }
-      let gx = lerp(ax, bx, ti) + Math.sin(time * 0.7 + ph) * drift;
-      let gy = lerp(ay, by, ti) + Math.cos(time * 0.6 + ph) * drift;
+      let gx = lerp(A[j], B[j], ti) + Math.sin(time * 0.7 + ph) * drift;
+      let gy = lerp(A[j + 1], B[j + 1], ti) + Math.cos(time * 0.6 + ph) * drift;
       let gz = lerp(A[j + 2], B[j + 2], ti);
       if (mid > 0.001) { // 途中收成一束、绕着前进方向扭转，再加一点飘散
         const turn = mid * (0.5 + bulk[i]) * (dir || 1), c = Math.cos(turn), n = Math.sin(turn), tight = 1 - 0.3 * mid;
