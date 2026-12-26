@@ -111,12 +111,14 @@ html:not([data-theme=dark]) .k-ai{background:linear-gradient(100deg,#dcebff,#ebe
 /* 并排的卡片改成横滑：露出下一张的边，下面有圆点和页码 */
 :is(.bento,.goal4 .g4,.hots,.duo,.ai-two){display:flex;gap:12px;width:auto;margin-inline:-20px!important;padding-inline:20px;overflow:auto hidden;scroll-snap-type:x mandatory;scroll-padding-inline:20px;scrollbar-width:none}:is(.bento,.g4,.hots,.duo,.ai-two)::-webkit-scrollbar{display:none}
 :is(.bento,.goal4 .g4,.hots,.duo,.ai-two)>*{flex:0 0 84vw;min-width:0;margin:0;scroll-snap-align:start}:is(.goal2,.goal4,.newp,.ai-s) .swipe{margin-top:14px}
-.k-lux small{letter-spacing:-.02em}
-@media (max-width:350px){.k-lux small{letter-spacing:-.045em;word-spacing:-.14em}}
+:is(.k-lux,.k-ai) small{letter-spacing:-.02em}
+@media (max-width:350px){.index .cover-top :is(.label i,.arr){display:none}:is(.k-lux,.k-ai) small{letter-spacing:-.045em;word-spacing:-.14em}}
 /* 网页工具：标题只在逗号处换行，不把「工具」拆开 */
 .more{padding-top:52px}.more h2{word-break:keep-all}.more>p:not(.label){text-wrap:balance}
-/* 索引：一行两张，中间的 AI 通栏、压矮，编号和文字并排 */
-.icard,.icard:nth-child(n+3){grid-column:span 3}.icard.k-ai{grid-column:1/-1;height:64px;display:flex;align-items:center;gap:14px;padding:0 16px}.k-ai>i{position:static!important;font-size:38px!important}.k-ai>span{position:static;align-items:flex-start;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0}
+/* 索引：Nike 通栏打头，后面四张两两一排，正好排满；标题和人物收一点，常见手机一屏放得下，不被底部导航挡住 */
+.icard,.icard:nth-child(n+3){grid-column:span 3;height:clamp(84px,12.4svh,112px)}.icard.k-nike{grid-column:1/-1}.cards{gap:10px;margin-bottom:calc(106px + env(safe-area-inset-bottom))}
+.index .cover-t{margin-top:clamp(64px,9.6svh,100px)}.index-man{--mw:min(62vw,25svh);padding-top:22px}.index-man:before{top:22px}
+@media (max-height:720px){.index-man{--mw:min(62vw,20.5svh)}}
 .g-row{flex-wrap:wrap;gap:8px}.g-row .shot:first-child{flex:none;width:100%}.g-row .shot{flex:1 1 40%;border-radius:6px}
 /* 三个品牌上下排开 */
 .brand.lx{position:relative!important;height:auto;top:0}
