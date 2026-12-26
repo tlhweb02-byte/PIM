@@ -35,7 +35,7 @@ with sync_playwright() as p:
     if w=='wheel':
         pg=new(**D);pg.goto(U+'#ai');pg.wait_for_timeout(1300);pg.mouse.move(700,450)
         pg.evaluate("""()=>{window.F=[];let l=performance.now();const t=n=>{F.push(n-l);l=n;requestAnimationFrame(t)};requestAnimationFrame(t);const on=%s;window.S=[];setInterval(()=>{const k=on('.ai-art')+'/'+on('.ai-fl li');if(S[S.length-1]!==k)S.push(k)},60)}"""%ON)
-        end=pg.evaluate("document.querySelector('#arena').getBoundingClientRect().top+scrollY");n=0
+        end=pg.evaluate("document.querySelector('#sport').getBoundingClientRect().top+scrollY");n=0
         while pg.evaluate('scrollY')<end-50 and n<230: pg.mouse.wheel(0,120);pg.wait_for_timeout(45);n+=1
         F=sorted(pg.evaluate('F'));print('帧',len(F),'中位',round(F[len(F)//2],1),'p95',round(F[int(len(F)*.95)],1),'最长',round(F[-1],1));print('插件/步骤',pg.evaluate('S'))
         print('未出现',pg.evaluate("[...document.querySelectorAll('.ai :is(.rv,.wipe,.clip)')].filter(e=>!e.classList.contains('in')).map(e=>e.className+e.textContent.slice(0,12))"),'滚到',pg.evaluate('scrollY'),end)

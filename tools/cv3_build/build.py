@@ -1,4 +1,4 @@
-"""生成 /cv3：/cv2 的精简版，顺序是 Nike → AI 提效 → UGG → Arena → 高端配饰（TUMI、Ray-Ban、Oakley 合成一章）。Arena、UGG、AI 收短，Nike 加两段，再用 NIKE UI Kit 的四屏换掉「贯穿所有楼层的三件事」。
+"""生成 /cv3：/cv2 的精简版，顺序是 Nike → AI 提效 → UGG → 专业运动（DESCENTE、Arena 合成一章）→ 高端配饰（TUMI、Ray-Ban、Oakley 合成一章）。Arena、UGG、AI 收短，Nike 加两段，再用 NIKE UI Kit 的四屏换掉「贯穿所有楼层的三件事」。
 去掉了用户在设计稿里移走的四处：UGG 的「目标一」、AI 大赛、扫码体验、结尾的培训。
 用法：python -X utf8 build.py <cv2 目录> <源文件目录 src> <新增图片目录 img> <输出目录>
 文字、数字、图片都用 cut() 从 /cv2 的页面里原样截取再重新排版，不手抄；/cv2 改版后截不到会直接报错。
@@ -179,6 +179,29 @@ KIT = fill(src("kit.html").rstrip(),
 a = pick(NIKE, "nk-rules"); NIKE3 = put(NIKE3, a, KIT)
 assert len(secs(NIKE3)) == len(secs(NIKE)) + 2 - 1 + 4
 
+# ---- DESCENTE：和 Arena 合成第 04 章「专业运动」（用户 2026-12-25 要求）。骨架在 src/dsc.html，样式在 cv3.css，图由 dsc_imgs.py 生成；内容和作品集设计稿第 36～42 屏对应，改一边要改另一边 ----
+def dim(n):  # 读 webp 的宽高
+    d = (IMG / f"{n}.webp").read_bytes(); i = d.index(b"\x9d\x01\x2a") + 3; return int.from_bytes(d[i:i + 2], "little") & 0x3fff, int.from_bytes(d[i + 2:i + 4], "little") & 0x3fff
+def dimg(n, alt): return im3(n, *dim(n), alt)
+def dpg(k, n, g, name, cap, more=""): return f'<figure class="ds-p{more}" style="--i:{k}"><figcaption>{cap}</figcaption><button type="button" class="tp-pg" data-lb="{g}" aria-label="看大图：{name}">{dimg(n, name)}</button></figure>'
+def dslot(n, name, size, k):
+    w, hh = dim(n); return f'<figure class="rv" style="--ar:{w / hh:.4f};--d:{k}"><button type="button" class="clip" data-lb="dsc_at" aria-label="看大图：{name}">{dimg(n, "DESCENTE × ATOMIC " + name)}</button><figcaption><b>{name}</b>{size}</figcaption></figure>'
+DV = ("单板滑雪", "高尔夫", "城市骑行")
+DP = [("6 月", "夏日跑训"), ("10 月", "Fizik 联名骑行鞋"), ("11 月", "高尔夫新品"), ("11 月", "ATOMIC 联名"), ("11 月", "滑雪装备指南")]
+DS = [("开场", "实景雪山铺满首屏，标题压在天空留白处。"), ("单板还是双板", "难度、场景、体能、安全性、装备五项左右对照。"), ("产品拆解", "引线从衣服指向卖点，面料和结构各归各位。"),
+      ("三层穿着", "外壳、中间、贴身三层并排，由外到里依次降低。"), ("按水平选款", "入门、进阶、专业三档，雷达图比较性能。"), ("商品列表", "男女款分两列，图片、名称、价格对齐。")]
+DB = ("高尔夫", "都市简约", "城市通勤 女款", "城市通勤 男款", "骑行"); DC = ("高尔夫", "滑雪", "综训", "男童", "女童")
+DG = ("9 月 25 日起", "高尔夫专场", "10 月 1 日起")
+DSC = fill(src("dsc.html").rstrip(),
+    VIEWS="".join(f'<button style="--ar:{(lambda d: d[0] / d[1])(dim(f"dsc_v{k}")):.4f}" class="shot clip" data-lb="dsc_v">{dimg(f"dsc_v{k}", "DESCENTE 视觉：" + t)}</button>' for k, t in enumerate(DV, 1)),
+    TOPICS="".join(dpg(k, f"dsc_p{k + 1}", "dsc_p", f"{m} {t}专题页", f"<b>{m}</b>{t}") for k, (m, t) in enumerate(DP)),
+    SKI="".join(dpg(k, f"dsc_s{k + 1}", "dsc_s", f"滑雪手册 {t}", f"<b><i>0{k + 1}</i>{t}</b><span>{x}</span>") for k, (t, x) in enumerate(DS)),
+    ATOMIC="".join(f'<button type="button" class="tp-pg" data-lb="dsc_at" style="--i:{k}" aria-label="看大图：ATOMIC 联名专题页 {k + 1}">{dimg(f"dsc_a{k + 1}", f"DESCENTE × ATOMIC 联名专题页 {k + 1}")}</button>' for k in range(2)),
+    SLOTS1="".join(dslot(*a, k) for k, a in enumerate((("dsc_hot", "尖货内页 banner", "750 × 375"), ("dsc_share", "分享图", "500 × 400"), ("dsc_two", "两栏分类页", "284 × 284"), ("dsc_three", "三栏分类页", "284 × 190")))),
+    SLOTS2="".join(dslot(*a, k) for k, a in enumerate((("dsc_tab", "双 TAB 页", "375 × 300"), ("dsc_mall", "商城页", "375 × 240"), ("dsc_cat", "分类页 banner", "284 × 168")))),
+    CAMPAIGN="".join(dpg(k, f"dsc_b{k + 1}", "dsc_c", f"行动家限时礼遇 {t}", t) for k, t in enumerate(DB)) + "".join(dpg(k + 5, f"dsc_g{k + 1}", "dsc_c", f"假日限时礼遇 {t}", f"<b>加赠品</b>{t}", " g") for k, t in enumerate(DG)),
+    KIDS="".join(dpg(k, f"dsc_c{k + 1}", "dsc_k", f"儿童分类页 {t}", t) for k, t in enumerate(DC)))
+
 # ---- AI：版面收紧（见 cv3.css），文字全留；「网页工具」卡片里的首页截图去掉，后面那一屏还会讲到 ----
 AI3 = put(AI, cut(AI, '<div class="st">', "</div>"), "")
 AI3 = put(put(AI3, '<div class="ai-dk"><h4>', '<div class="duo"><div class="ai-dk"><h4>', 4), "</article>", "</div></article>", 4)  # 四款插件：示意图加要点
@@ -186,18 +209,19 @@ AI3 = put(put(AI3, '<div class="ai-lt b1 rv">', '<div class="duo"><div class="ai
 a = cut(AI3, '<div class="ai-p b4 rv"', "</section>"); AI3 = put(AI3, a, '<div class="duo">' + put(a, '</div></div></div>\n<p class="ai-note', '</div></div></div></div>\n<p class="ai-note'))
 
 # ---- index.html ----
-h = "\n".join((head + NIKE3, AI3, UGG3, ARENA3, LUX, tail))
+h = "\n".join((head + NIKE3, AI3, UGG3, DSC, ARENA3, LUX, tail))
+h = put(h, "负责 UGG/Arena 品牌的平台用户体验", "负责 UGG/迪桑特/Arena 品牌的平台用户体验")  # 用户 2026-12-25 要求，作品集设计稿第 02 屏同步改了
 h = put(h, '<a href="#ugg">UGG</a><a href="#nike">Nike</a><a href="#arena">Arena</a><a href="#tumi">TUMI</a><a href="#rayban">Ray-Ban</a><a href="#oakley">Oakley</a><a href="#ai">AI</a><a href="#end">培训</a>',
-        '<a href="#nike">Nike</a><a href="#ai">AI</a><a href="#ugg">UGG</a><a href="#arena">Arena</a><a href="#lux">配饰</a>')
-h = put(h, "UGG、Nike、Arena、TUMI、Ray-Ban、Oakley", "Nike、UGG、Arena、TUMI、Ray-Ban、Oakley", 2)  # 页面简介和分享简介
-CARDS = [(n, *one(h, rf'<a href="#{n}" class="icard[^>]*>.*?<b>(.*?)</b><small>(.*?)</small>')) if n in ("nike", "ugg", "arena") else (n, *t) for n, t in
-         (("nike", 0), ("ai", ("AI 提效", "插件 · 工作台 · 桌面工具")), ("ugg", 0), ("arena", 0), ("lux", ("高端配饰", "TUMI · Ray-Ban · Oakley")))]
+        '<a href="#nike">Nike</a><a href="#ai">AI</a><a href="#ugg">UGG</a><a href="#sport">运动</a><a href="#lux">配饰</a>')
+h = put(h, "UGG、Nike、Arena、TUMI、Ray-Ban、Oakley", "Nike、UGG、DESCENTE、Arena、TUMI、Ray-Ban、Oakley", 2)  # 页面简介和分享简介
+CARDS = [(n, *one(h, rf'<a href="#{n}" class="icard[^>]*>.*?<b>(.*?)</b><small>(.*?)</small>')) if n in ("nike", "ugg") else (n, *t) for n, t in
+         (("nike", 0), ("ai", ("AI 提效", "插件 · 工作台 · 桌面工具")), ("ugg", 0), ("sport", ("专业运动", "DESCENTE · arena")), ("lux", ("高端配饰", "TUMI · Ray-Ban · Oakley")))]
 h = put(h, cut(h, '<a href="#ugg" class="icard', "</a></nav>"), "".join(f'<a href="#{n}" class="icard tilt rv k-{n}" style="--d:{k}"><i aria-hidden="true">0{k + 1}</i><span><b>{b}</b><small>{s}</small></span></a>' for k, (n, b, s) in enumerate(CARDS)) + "</nav>")
 # ---- 章节衔接（用户觉得换章太突然）：上一章末尾加半屏收尾，说一句这章的结论、预告下一章；底色从这一章过渡到下一章的主色，下一章的封面从小卡片长到满屏（cv3.js 的 doors）----
 # 顺序由用户定（2026-12-24 把 AI 提效移到 Nike 后面）。每行：这一章、下一章、收尾的话
 SEAMS = [("nike", "ai", "规范定下来了，<br>重复的活就可以交给工具"), ("ai", "ugg", "省下来的时间，<br>放回画面和体验上"),
-         ("ugg", "arena", "视觉把人吸引进来，<br>会员页让人愿意留下"),
-         ("arena", "lux", "专业运动讲性能，<br>高端配饰讲质感")]
+         ("ugg", "sport", "视觉把人吸引进来，<br>会员页让人愿意留下"),
+         ("sport", "lux", "专业运动讲性能，<br>高端配饰讲质感")]
 NO = {c[0]: (f"0{k + 1}", *c[1:]) for k, c in enumerate(CARDS)}
 for a, b, say in SEAMS:
     i = h.index(f'id="{b}" data-title'); j = h.rindex('<div class="chapter', 0, i); e = h.rindex("</div>", 0, j); assert not h[e + 6:j].strip()
@@ -205,6 +229,9 @@ for a, b, say in SEAMS:
             f'<a class="seam-n rv" href="#{b}" style="--d:2"><small>下一章</small><b><i>{NO[b][0]}</i>{NO[b][1]}</b><span>{NO[b][2]}</span>{ARROW}</a></section>')
     h = h[:e] + seam + h[e:j] + put(h[j:j + 40], '<div class="chapter', f'<div class="chapter from to-{b}') + h[j + 40:]
 for n in NO: h = put(h, f'id="{n}" data-title', f'id="{n}" data-no="{NO[n][0]} / 05" data-title')
+# 第 04 章里的第二个品牌 Arena：同一章，不另加收尾，前一屏（.ds-end）的底色过渡过来，封面同样从小卡片长到满屏
+h = put(h, 'id="arena" data-title', f'id="arena" data-no="{NO["sport"][0]} / 05" data-title')
+i = h.index('id="arena" data-no'); j = h.rindex('<div class="chapter', 0, i); h = h[:j] + put(h[j:i], '<div class="chapter', '<div class="chapter from to-arena') + h[i:]
 # 开头：索引那一屏本身就是预告，不另加收尾，只让底色过渡到 Nike 的主色，封面同样从小卡片长到满屏
 h = put(h, '<section class="index"', '<section class="index to-nike"')
 i = h.index('id="nike" data-no'); j = h.rindex('<div class="chapter', 0, i); h = h[:j] + put(h[j:i], '<div class="chapter', '<div class="chapter from to-nike') + h[i:]
@@ -212,7 +239,7 @@ i = h.index('id="nike" data-no'); j = h.rindex('<div class="chapter', 0, i); h =
 i = h.index('<section class="more"'); e = h.rindex("</div>", 0, i); assert not h[e + 6:i].strip()
 h = (h[:e + 6] + f'\n<section class="seam to-more"><div class="seam-l"><p class="label rv"><i></i><i></i>{NO["lux"][0]} {NO["lux"][1]}</p><h3 class="rv" style="--d:1">作品看到这里，<br>后面是我做的网页工具</h3></div>'
      f'<a class="seam-n rv" href="#contact" style="--d:2"><small>也可以直接</small><b>联系我</b><span>电话 · 微信 · 邮箱</span>{ARROW}</a></section>' + h[e + 6:])
-h = put(put(h, ">Part 02<", f">Part {NO['arena'][0]}<"), ">Part 01<", f">Part {NO['ugg'][0]}<")  # 和索引的编号一致
+h = put(put(h, ">Part 02<", f">Part {NO['sport'][0]}<"), ">Part 01<", f">Part {NO['ugg'][0]}<")  # 和索引的编号一致
 h = h.replace('content="https://rako.im/cv2"', 'content="https://rako.im/cv3"')
 
 # ---- 封面：头像放在右半边正中，七张贴纸围着它。用户要求：Gemini 换成 Claude，去掉 Arena、C4D、Midjourney，Nike 不要底色 ----

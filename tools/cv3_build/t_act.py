@@ -10,7 +10,7 @@ with sync_playwright() as p:
     on="[...document.querySelectorAll('%s')].findIndex(e=>e.classList.contains('on'))"
     if w=='click':
         pg=new(viewport=dict(width=1440,height=900));pg.goto(U);pg.wait_for_timeout(600)
-        for a in ('nike','ai','lux','ugg','arena','nike'):
+        for a in ('nike','ai','lux','ugg','sport','nike'):
             pg.mouse.move(700,890) ;pg.evaluate(f"document.querySelector('#dock a[href=\"#{a}\"]').click()");pg.wait_for_timeout(1700)
             print('nav',a,pg.evaluate(f"[Math.round(document.querySelector('#{a}').parentElement.getBoundingClientRect().top),document.querySelector('#dock .on').textContent]"))
         pg.evaluate("scrollTo({top:document.querySelector('.nk-guide').getBoundingClientRect().top+scrollY,behavior:'instant'})");pg.wait_for_timeout(900)

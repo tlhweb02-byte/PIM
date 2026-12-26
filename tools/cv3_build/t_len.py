@@ -14,6 +14,6 @@ with sync_playwright() as p:
         r=pg.evaluate(JS);print('=====',n,'总',r['total'],'屏',r['px'],'px')
         for i,h,parts in r['out']:
             print(f'{h:6} 屏  {i}')
-            if n=='desktop' and i in('lux','arena','ugg','nike','ai') and parts:
+            if n=='desktop' and i in('lux','sport','arena','ugg','nike','ai') and parts:
                 for q,z in parts:print('            ',z,q)
     b.close()

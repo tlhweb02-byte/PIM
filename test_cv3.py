@@ -25,7 +25,8 @@ class TestCv3(unittest.TestCase):
         self.html, self.css, self.js = (self.files[n] for n in ("index.html", "cv.css", "cv.js"))
         self.old = (CV2 / "index.html").read_text(encoding="utf-8")
         self.nike, self.ai = part(self.html, "nike", "ai"), part(self.html, "ai", "ugg")
-        self.ugg, self.arena, self.lux = part(self.html, "ugg", "arena"), part(self.html, "arena", "lux"), part(self.html, "lux", "more")
+        self.dsc = part(self.html, "sport", "arena")
+        self.ugg, self.arena, self.lux = part(self.html, "ugg", "sport"), part(self.html, "arena", "lux"), part(self.html, "lux", "more")
 
     def test_资源都存在且版本号对得上(self):
         refs = re.findall(r"(?<!rako\.im)/cv3/([\w./-]+\.(?:webp|svg|jpg|css|js|woff2))(\?v=\w+)?", self.text)
@@ -52,10 +53,10 @@ class TestCv3(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual([], [a for a in re.findall(r'href="#([\w-]+)"', self.html) if a not in ids])
         cards = re.findall(r'<a href="#(\w+)" class="icard .*?<i aria-hidden="true">(\d\d)</i>', self.html)
-        order = ["nike", "ai", "ugg", "arena", "lux"]  # 用户定的（2026-12-24）：AI 提效紧跟在 Nike 后面
+        order = ["nike", "ai", "ugg", "sport", "lux"]  # 用户定的：AI 提效紧跟在 Nike 后面（2026-12-24）；DESCENTE 和 Arena 合成「专业运动」（2026-12-25）
         self.assertEqual([(n, f"0{k}") for k, n in enumerate(order, 1)], cards)
-        self.assertEqual(order, re.findall(r'<section class="brand[^>]* id="(\w+)"', self.html))
-        self.assertIn('<a href="#index">索引</a><a href="#nike">Nike</a><a href="#ai">AI</a><a href="#ugg">UGG</a><a href="#arena">Arena</a><a href="#lux">配饰</a><a href="#contact">联系</a>', self.html)
+        self.assertEqual(["nike", "ai", "ugg", "sport", "arena", "lux"], re.findall(r'<section class="brand[^>]* id="(\w+)"', self.html))  # Arena 是「专业运动」里的第二个封面
+        self.assertIn('<a href="#index">索引</a><a href="#nike">Nike</a><a href="#ai">AI</a><a href="#ugg">UGG</a><a href="#sport">运动</a><a href="#lux">配饰</a><a href="#contact">联系</a>', self.html)
 
     def test_封面的贴纸(self):
         # 用户定的（2026-12-24）：Gemini 换成 Claude，去掉 Arena、C4D、Midjourney，Nike 不要底色
@@ -64,7 +65,7 @@ class TestCv3(unittest.TestCase):
         self.assertEqual({"UGG", "Claude", "Ray-Ban", "TUMI", "Figma", "Nike", "Oakley"}, {alt for _, _, alt in chips})
         self.assertEqual((7, 7), (len(chips), top.count('class="chip')))
         self.assertEqual([], [(a, b) for a, b, _ in chips if a != b])
-        for bad in ("Arena", "arena", "Cinema", "c4d", "Midjourney", "_mj", "emini"):
+        for bad in ("Arena", "arena", "DESCENTE", "Cinema", "c4d", "Midjourney", "_mj", "emini"):
             self.assertNotIn(bad, top)
         nike = (CV3 / "svg" / "chip_nike.svg").read_text(encoding="utf-8")
         self.assertEqual((1, 0), (nike.count("<path"), nike.count("<rect")))  # 只有对勾，没有底
@@ -73,9 +74,9 @@ class TestCv3(unittest.TestCase):
     def test_换章的收尾和编号(self):
         # 用户觉得换章太突然（2026-12-24）：章末半屏收尾，底色过渡，下一章的封面从小卡片长到满屏。用户看过样子后铺到全篇
         got = re.findall(r'<section class="seam to-(\w+)">.*?</i>(\d\d) [^<]+</p>.*?<a class="seam-n rv" href="#(\w+)".*?<b>(?:<i>(\d\d)</i>)?', self.html, re.S)
-        self.assertEqual([("ai", "01", "ai", "02"), ("ugg", "02", "ugg", "03"), ("arena", "03", "arena", "04"), ("lux", "04", "lux", "05"), ("more", "05", "contact", "")], got)
-        self.assertEqual([("nike", "01"), ("ai", "02"), ("ugg", "03"), ("arena", "04"), ("lux", "05")], re.findall(r'id="(\w+)" data-no="(\d\d) / 05"', self.html))
-        self.assertEqual(["nike", "ai", "ugg", "arena", "lux"], re.findall(r'<div class="chapter from to-(\w+)', self.html))  # 五章封面都会从小卡片长到满屏
+        self.assertEqual([("ai", "01", "ai", "02"), ("ugg", "02", "ugg", "03"), ("sport", "03", "sport", "04"), ("lux", "04", "lux", "05"), ("more", "05", "contact", "")], got)
+        self.assertEqual([("nike", "01"), ("ai", "02"), ("ugg", "03"), ("sport", "04"), ("arena", "04"), ("lux", "05")], re.findall(r'id="(\w+)" data-no="(\d\d) / 05"', self.html))
+        self.assertEqual(["nike", "ai", "ugg", "sport", "arena", "lux"], re.findall(r'<div class="chapter from to-(\w+)', self.html))  # 六个封面都会从小卡片长到满屏
         self.assertIn('<section class="index to-nike"', self.html)
         self.assertEqual(["Part 03", "Part 04"], re.findall(r'class="part-no">(Part \d\d)<', self.html))  # 和索引的编号一致
         self.assertIn("doors.forEach(door)", self.js)
@@ -88,10 +89,22 @@ class TestCv3(unittest.TestCase):
         self.assertEqual(["1", "2", "3"], re.findall(r">target (\d)<", self.ugg))
 
     def test_三个配饰品牌合成一章(self):
-        self.assertEqual(5, self.html.count('<div class="chapter'))  # Nike、UGG、AI 提效、Arena、高端配饰
+        self.assertEqual(6, self.html.count('<div class="chapter'))  # Nike、AI 提效、UGG、DESCENTE、Arena、高端配饰
         for b in ("tumi", "rayban", "oakley"):
             self.assertIn(f'id="{b}"', self.lux)
             self.assertIn(f'<a class="lx-go" href="#{b}"', self.lux)
+
+    def test_DESCENTE_和_Arena_合成一章(self):
+        # 用户要求（2026-12-25）：加入 DESCENTE，和 Arena 合成第 04 章；个人简介也写上。内容和作品集设计稿第 36～42 屏对应
+        self.assertIn("负责 UGG/迪桑特/Arena 品牌的平台用户体验", self.html)
+        self.assertNotIn("UGG/Arena", self.html)
+        for s in ("DESCENTE 微信小程序", "五张专题页", "滑雪手册", "一次联名", "满减活动", "儿童分类页"):
+            self.assertIn(s, self.dsc)
+        count = lambda g: self.dsc.count(f'data-lb="{g}"')
+        self.assertEqual([3, 5, 6, 9, 8, 5], [count(g) for g in ("dsc_v", "dsc_p", "dsc_s", "dsc_at", "dsc_c", "dsc_k")])
+        self.assertEqual([], NUM.findall(self.dsc))  # 没有拿到 DESCENTE 的业绩数据，不要套用别的品牌的
+        self.assertNotIn("季秉威", self.html)
+        self.assertNotIn("杨灿芳", self.html)
 
     def test_数字和第二版一致(self):  # 业绩数字不要在这里改；/cv2 改了数字，要重新生成 /cv3
         a, b = set(NUM.findall(self.old)), set(NUM.findall(self.html))

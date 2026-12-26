@@ -3,7 +3,7 @@ import sys
 from PIL import Image
 from playwright.sync_api import sync_playwright
 from lib import serve
-a,th=sys.argv[1:3];N=sys.argv[3].split(',') if len(sys.argv)>3 else ('nike','ai','ugg','arena','lux');m=a.endswith('m');w,h=map(int,a.rstrip('m').split('x'));U=serve()
+a,th=sys.argv[1:3];N=sys.argv[3].split(',') if len(sys.argv)>3 else ('nike','ai','ugg','sport','lux');m=a.endswith('m');w,h=map(int,a.rstrip('m').split('x'));U=serve()
 with sync_playwright() as p:
     b=p.chromium.launch(channel='msedge');c=b.new_context(viewport=dict(width=w,height=h),is_mobile=m,has_touch=m)
     c.add_init_script(f"try{{localStorage.setItem('rako_theme','{th}')}}catch(e){{}}")
