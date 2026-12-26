@@ -95,13 +95,13 @@ class TestCv3(unittest.TestCase):
             self.assertIn(f'<a class="lx-go" href="#{b}"', self.lux)
 
     def test_DESCENTE_和_Arena_合成一章(self):
-        # 用户要求（2026-12-25）：加入 DESCENTE，和 Arena 合成第 04 章；个人简介也写上。内容和作品集设计稿第 36～42 屏对应
+        # 用户要求（2026-12-25）：加入 DESCENTE，和 Arena 合成第 04 章；个人简介也写上。内容和作品集设计稿第 36～44 屏对应；用户又要求突出个人思考，加了设计判断
         self.assertIn("负责 UGG/迪桑特/Arena 品牌的平台用户体验", self.html)
         self.assertNotIn("UGG/Arena", self.html)
-        for s in ("DESCENTE 微信小程序", "五张专题页", "滑雪手册", "一次联名", "满减活动", "儿童分类页"):
+        for s in ("DESCENTE 微信小程序", "五张专题页", "滑雪手册", "一次联名", "满减活动", "儿童分类页", "先想清楚用户要做什么决定", "价格放在哪里", "裁切时先保什么", "联名红一路往后退"):
             self.assertIn(s, self.dsc)
         count = lambda g: self.dsc.count(f'data-lb="{g}"')
-        self.assertEqual([3, 5, 6, 9, 8, 5], [count(g) for g in ("dsc_v", "dsc_p", "dsc_s", "dsc_at", "dsc_c", "dsc_k")])
+        self.assertEqual([3, 5, 8, 9, 3, 8, 5], [count(g) for g in ("dsc_v", "dsc_p", "dsc_s", "dsc_at", "dsc_red", "dsc_c", "dsc_k")])
         self.assertEqual([], NUM.findall(self.dsc))  # 没有拿到 DESCENTE 的业绩数据，不要套用别的品牌的
         self.assertNotIn("季秉威", self.html)
         self.assertNotIn("杨灿芳", self.html)

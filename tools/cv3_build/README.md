@@ -4,7 +4,7 @@
 
 **不要直接改 `cv3/`**：改 `src/` 或 `cv2/`，再重新生成。依赖 Pillow、playwright（用本机 Edge）、fonttools、brotli。
 
-`cv3/` 和 `tools/cv3_build/img/`（新增的 77 张图和 36 张小图）先不入库，等用户确认；服务器 `/opt/pim` 上有。
+`cv3/` 和 `tools/cv3_build/img/`（新增的 82 张图和 36 张小图）先不入库，等用户确认；服务器 `/opt/pim` 上有。
 
 在仓库根目录运行：
 

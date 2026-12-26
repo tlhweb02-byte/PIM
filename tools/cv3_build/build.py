@@ -184,23 +184,40 @@ def dim(n):  # 读 webp 的宽高
     d = (IMG / f"{n}.webp").read_bytes(); i = d.index(b"\x9d\x01\x2a") + 3; return int.from_bytes(d[i:i + 2], "little") & 0x3fff, int.from_bytes(d[i + 2:i + 4], "little") & 0x3fff
 def dimg(n, alt): return im3(n, *dim(n), alt)
 def dpg(k, n, g, name, cap, more=""): return f'<figure class="ds-p{more}" style="--i:{k}"><figcaption>{cap}</figcaption><button type="button" class="tp-pg" data-lb="{g}" aria-label="看大图：{name}">{dimg(n, name)}</button></figure>'
-def dslot(n, name, size, k):
-    w, hh = dim(n); return f'<figure class="rv" style="--ar:{w / hh:.4f};--d:{k}"><button type="button" class="clip" data-lb="dsc_at" aria-label="看大图：{name}">{dimg(n, "DESCENTE × ATOMIC " + name)}</button><figcaption><b>{name}</b>{size}</figcaption></figure>'
+def dslot(n, name, size, k, g=0):
+    w, hh = dim(n); return f'<figure class="rv" style="--ar:{w / hh:.4f};--d:{k}{f";--g:{g}%" if g else ""}"><button type="button" class="clip{" gd" if g else ""}" data-lb="dsc_at" aria-label="看大图：{name}">{dimg(n, "DESCENTE × ATOMIC " + name)}</button><figcaption><b>{name}</b>{size}</figcaption></figure>'
 DV = ("单板滑雪", "高尔夫", "城市骑行")
 DP = [("6 月", "夏日跑训"), ("10 月", "Fizik 联名骑行鞋"), ("11 月", "高尔夫新品"), ("11 月", "ATOMIC 联名"), ("11 月", "滑雪装备指南")]
-DS = [("开场", "实景雪山铺满首屏，标题压在天空留白处。"), ("单板还是双板", "难度、场景、体能、安全性、装备五项左右对照。"), ("产品拆解", "引线从衣服指向卖点，面料和结构各归各位。"),
-      ("三层穿着", "外壳、中间、贴身三层并排，由外到里依次降低。"), ("按水平选款", "入门、进阶、专业三档，雷达图比较性能。"), ("商品列表", "男女款分两列，图片、名称、价格对齐。")]
+DM = [("专题页", "这件东西为什么值得买？", "需要解释的越多，价格出现得越晚。"), ("滑雪手册", "单板还是双板，该穿几层？", "新手先缺判断标准，四成篇幅用来讲怎么选、怎么穿。"),
+      ("联名点位", "这是什么，要不要点进去？", "小图只负责把人带进来，故事留给专题页。"), ("满减活动", "减多少，哪天截止？", "场景可以换，关键信息的位置不动。"),
+      ("儿童分类页", "给孩子买，从哪里找起？", "按场景、按孩子各给一个入口，共用一套栅格。")]
+DPC = [("高尔夫新品", 15, "穿搭一眼能看懂，大片后面直接跟商品。"), ("滑雪装备指南", 30, "讲完选板、产品和穿法，才推荐第一组双板装备。"), ("夏日跑训", 32, "先讲清主推跑鞋的前掌和后跟缓震，再给价格。"),
+       ("ATOMIC 联名", 49, "先讲联名的来历和设计，商品放到后半段。"), ("Fizik 联名骑行鞋", 0, "整页只讲旋钮、鞋面和鞋底，不放价格。")]  # 百分比：首个价格的纵坐标 ÷ 长页总高，从设计稿量出
+DSK = (("双板", (("s3", "看产品", "引线从衣服指向卖点。"), ("s4", "学穿法", "三层并排，由外到里。"), None, ("s6", "选商品", "男女款分两列，对齐价格。"))),
+       ("单板", (("sb1", "看产品", "换成单板的版型和口袋。"), ("sb2", "学穿法", "同样三层，换成单板款。"), ("s5", "对水平", "入门、进阶、专业三档。"), ("sb4", "选商品", "先雪服，再雪裤。"))))
+DR = [("先保人", "位置变窄，先裁后面那位的雪杖，主滑手保持完整。"), ("标志跟着空位走", "专业组居中贴顶；生活组有两个人，就放在两人之间。"), ("文案能少就少", "小图只留“正在发售”一句，大图和分享图只放标志。")]
+DD = [("开场", "斜纹铺满首屏，先抓住注意力。"), ("讲故事", "收成照片的边框，把视线让给画面。"), ("看商品", "只剩一个角，主角换成衣服。")]
+def dstep(k, st):
+    if not st: return '<p class="ds-gap"><b>双板少一步</b>单板雪服分三档，要先对照自己的水平；双板直接进商品。</p>'
+    n, t, x = st; return f'<figure class="ds-p" style="--i:{k}"><figcaption><b>{t}</b><span>{x}</span></figcaption><button type="button" class="tp-pg" data-lb="dsc_s" aria-label="看大图：滑雪手册 {t}">{dimg("dsc_" + n, "滑雪手册 " + t)}</button></figure>'
+BONE = ('<figure class="ds-p ds-bone" style="--i:0"><figcaption><b>版式骨架</b></figcaption><svg viewBox="0 0 750 1500" role="img" aria-label="满减活动的版式骨架：标志和底部五行信息固定，场景和底色可换"><rect class="f" x="265" y="90" width="220" height="110" rx="14"/><text x="375" y="270">标志 固定</text><rect class="v" x="60" y="330" width="630" height="600" rx="30"/><text x="375" y="620">场景 可换</text><text x="375" y="700">底色 可换</text><text x="375" y="1090">五行信息 固定</text>'
+        + "".join(f'<rect class="f" x="{375 - w // 2}" y="{y}" width="{w}" height="{hh}" rx="8"/>' for y, hh, w in ((1154, 40, 330), (1209, 20, 300), (1273, 20, 190), (1303, 27, 330), (1375, 25, 110))) + '</svg></figure>')
 DB = ("高尔夫", "都市简约", "城市通勤 女款", "城市通勤 男款", "骑行"); DC = ("高尔夫", "滑雪", "综训", "男童", "女童")
 DG = ("9 月 25 日起", "高尔夫专场", "10 月 1 日起")
 DSC = fill(src("dsc.html").rstrip(),
     VIEWS="".join(f'<button style="--ar:{(lambda d: d[0] / d[1])(dim(f"dsc_v{k}")):.4f}" class="shot clip" data-lb="dsc_v">{dimg(f"dsc_v{k}", "DESCENTE 视觉：" + t)}</button>' for k, t in enumerate(DV, 1)),
     TOPICS="".join(dpg(k, f"dsc_p{k + 1}", "dsc_p", f"{m} {t}专题页", f"<b>{m}</b>{t}") for k, (m, t) in enumerate(DP)),
-    SKI="".join(dpg(k, f"dsc_s{k + 1}", "dsc_s", f"滑雪手册 {t}", f"<b><i>0{k + 1}</i>{t}</b><span>{x}</span>") for k, (t, x) in enumerate(DS)),
+    MIND="".join(f'<li class="rv" style="--d:{k}"><b>{a}</b><p>{q}</p><p>{x}</p></li>' for k, (a, q, x) in enumerate(DM)),
+    PACE="".join(f'<li style="--p:{p};--i:{k}"><b>{n}</b><em>{f"{p}%" if p else "不放价格"}</em><i class="{"" if p else "np"}"></i><span>{x}</span></li>' for k, (n, p, x) in enumerate(DPC)),
+    SKI='<div class="ds-map"><figure class="ds-p ds-fk" style="--i:0"><figcaption><b>先选板型</b><span>难度、场景、体能、安全性、装备，五项左右对照。</span></figcaption><button type="button" class="tp-pg" data-lb="dsc_s" aria-label="看大图：滑雪手册 单板还是双板">' + dimg("dsc_s2", "滑雪手册 单板还是双板") + '</button></figure>' + "".join(f'<div class="ds-ln"><h4>{n}</h4><div class="ds-lr">' + "".join(dstep(k + 1, x) for k, x in enumerate(st)) + '</div></div>' for n, st in DSK) + '</div>',
+    RULES="".join(f'<li class="rv" style="--d:{k}"><b>{t}</b><p>{x}</p></li>' for k, (t, x) in enumerate(DR)),
+    REDS="".join(f'<figure class="rv" style="--d:{k}"><button type="button" class="clip" data-lb="dsc_red" aria-label="看大图：联名红 {t}">{dimg(f"dsc_red{k + 1}", "ATOMIC 联名专题页 " + t)}</button><figcaption><b>{t}</b>{x}</figcaption></figure>' for k, (t, x) in enumerate(DD)),
+    BONE=BONE,
     ATOMIC="".join(f'<button type="button" class="tp-pg" data-lb="dsc_at" style="--i:{k}" aria-label="看大图：ATOMIC 联名专题页 {k + 1}">{dimg(f"dsc_a{k + 1}", f"DESCENTE × ATOMIC 联名专题页 {k + 1}")}</button>' for k in range(2)),
-    SLOTS1="".join(dslot(*a, k) for k, a in enumerate((("dsc_hot", "尖货内页 banner", "750 × 375"), ("dsc_share", "分享图", "500 × 400"), ("dsc_two", "两栏分类页", "284 × 284"), ("dsc_three", "三栏分类页", "284 × 190")))),
+    SLOTS1="".join(dslot(*a[:3], k, a[3]) for k, a in enumerate((("dsc_hot", "尖货内页 banner", "750 × 375", 64), ("dsc_share", "分享图", "500 × 400", 68), ("dsc_two", "两栏分类页", "284 × 284", 64), ("dsc_three", "三栏分类页", "284 × 190", 65)))),
     SLOTS2="".join(dslot(*a, k) for k, a in enumerate((("dsc_tab", "双 TAB 页", "375 × 300"), ("dsc_mall", "商城页", "375 × 240"), ("dsc_cat", "分类页 banner", "284 × 168")))),
-    CAMPAIGN="".join(dpg(k, f"dsc_b{k + 1}", "dsc_c", f"行动家限时礼遇 {t}", t) for k, t in enumerate(DB)) + "".join(dpg(k + 5, f"dsc_g{k + 1}", "dsc_c", f"假日限时礼遇 {t}", f"<b>加赠品</b>{t}", " g") for k, t in enumerate(DG)),
-    KIDS="".join(dpg(k, f"dsc_c{k + 1}", "dsc_k", f"儿童分类页 {t}", t) for k, t in enumerate(DC)))
+    CAMPAIGN="".join(dpg(k + 1, f"dsc_b{k + 1}", "dsc_c", f"行动家限时礼遇 {t}", t) for k, t in enumerate(DB)) + "".join(dpg(k + 6, f"dsc_g{k + 1}", "dsc_c", f"假日限时礼遇 {t}", f"<b>加赠品</b>{t}", " g") for k, t in enumerate(DG)),
+    KIDS="".join(dpg(k, f"dsc_c{k + 1}", "dsc_k", f"儿童分类页 {t}", f"<b>{'按场景' if k < 3 else '按孩子'}</b>{t}") for k, t in enumerate(DC)))
 
 # ---- AI：版面收紧（见 cv3.css），文字全留；「网页工具」卡片里的首页截图去掉，后面那一屏还会讲到 ----
 AI3 = put(AI, cut(AI, '<div class="st">', "</div>"), "")
