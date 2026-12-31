@@ -283,6 +283,9 @@
   - 页面、上传、访客体验（两个入口共用 1 次）、统计（都记「转化表格」）都在 `mod_07_excel.render_ui` 共用；两个入口各用一个上传框（`excel-upload-<入口>`），切换时不会拿旧文件按另一套规则转。
   - logo 来自用户 Figma 品牌 LOGO 组件（NIKE 黑、JORDAN 黑），存在 `assets/brands/*.svg`，由 `_brand_css()` 转成 data URI 做按钮的 CSS 遮罩，颜色跟随按钮文字（深浅主题、选中都自动变），样式在 `assets/excel.css`，只用 motion.css 变量。
   - Figma 插件「浣客·表格转稿」的预设只对应奥莱规则；改乔丹规则不用同步插件预设。测试：`test_excel_titles`（含入口切换、乔丹规则用虚构 SKU 的合成表格，不要把用户的真实运营表放进公开仓库）。
+- **`/cv` 的内容 2026-12-31 换成了 `/cv3`（用户要求）**：`cv/` 由 `python -X utf8 tools/cv3_build/to_cv.py cv3 <新目录>` 从 `/cv3` 的成品生成，只换路径和 `?v=`，不要直接改；两份各自独立，`/cv3` 以后改了，`/cv` 要重新生成才会跟着变。`/cv` 仍要口令。`cv/` 和 `cv3/` 一样不入库（`.gitignore`）。
+  - 原来的第一版在 `cv_20261204/`（按最后修改时间 2026-12-04 命名，用户要求备份），已入库，网上打不开。要退回：把 `cv/` 移走，`cp -a cv_20261204 cv`。`/cv2` 也从它生成。
+  - 下面这一条里写到的 `cv/` 文件和版块细节，说的是第一版；设计和动效规矩 `/cv3` 沿用，不同的地方见 `/cv3` 那一条。
 - `/cv`（个人简历和作品集，用户要求）：独立的静态网页，**由 nginx 直接提供，不经过 Streamlit**，有自己的深浅切换（见下）。导航里的「作品集」入口所有人可见（用户要求，访客不登录也能看到），新标签页打开。文件在 `cv/`（`index.html`、`cv.css`、`late.css`、`cv.js`、`ugg3d.js`、`img/`、`svg/`），`/cv/` 下的文件**公开访问，不要放别的文件**。nginx 配置在 `/etc/nginx/snippets/pim-cv.conf`，由 `sites-available/pim` 的 443 块 include（模板在 `deploy/nginx-pim-cv.conf`，改模板后要拷过去再 `nginx -t` + reload）。
   - **访问口令**（2026-12-07 用户要求，做法借鉴 `/vpn`，`modules/cv_gate.py`）：口令在 `secrets.toml` 的 `[cv] password`（现为用户定的 666666），改了即时生效、不用重启；清空则对所有人公开（加口令前的状态）。**只有 `longhui` 账号登录后免口令**（用户选的，其他注册用户也要输；`cv_gate.OWNER` 与 `mod_pc.OWNER` 相同，测试会核对）。
     - 因为 `/cv` 不经过 Streamlit，口令门在 nginx：`/cv` 和 `/cv/` 下**每个文件**都先 `auth_request` 内部子请求 `/_cv/check` → pim-api（`plugin_api.py`）204 放行 / 401 转口令页（named location `@cv_gate`，同样由 pim-api 返回 HTML）；表单 `POST /cv/unlock` 输对后 303 跳回原网址（只允许 `/cv` 下的路径）。pim-api 停了时 auth_request 返回 500，不会放行。改 `cv_gate.py` / `plugin_api.py` 后 `systemctl restart pim-api`，不用重启 pim。
@@ -321,7 +324,7 @@
   - UGG 主题标签和手风琴（`.tabs` / `.acc`）只在点击时切换（桌面原来是悬停即切换，按动效规范改为点击）：标签选中底色移动时是共用胶囊 `.tcap`，只在 `.tabs.moving` 期间给 `.tabs` 加层叠上下文、把按钮底色挪到 `::before`（静止时加了会让圆角抗锯齿变样）；手风琴用 FLIP（`cv.js` 的 `flipAcc()`），不要给 `.acc figure` 加回 flex 过渡。
   - 测试：`test_cv`（离线）。
 - `/cv2`（作品集第二版，用户要求，2026-12-24：把加了 Nike 的新版 Figma 作品集做成动效网页，`/cv` 保持不动）：`/cv` 的成品加一个 Nike 章节（在 UGG 和 Arena 之间）和一个「AI 提效」章节（在 Oakley 之后，用户要求，2026-12-24），封面多一张 Nike 贴纸，索引 6 张卡加一条「07 AI 提效」入口，底栏多两项。`/cv` 的设计和动效规矩全部沿用，下面只写不同的地方。没有放进主站导航（用户没要求）。
-  - **不要直接改 `cv2/`**：它由 `tools/cv2_build/build.py` 从 `cv/` + `tools/cv2_build/src/` 生成（步骤见那里的 `README.md`），路径和 `?v=` 都是生成时写的。改了 `/cv` 想同步到 `/cv2`，重新生成即可；两个目录的文件互不引用。
+  - **不要直接改 `cv2/`**：它由 `tools/cv2_build/build.py` 从 `cv_20261204/`（第一版的备份）+ `tools/cv2_build/src/` 生成（步骤见那里的 `README.md`），路径和 `?v=` 都是生成时写的。两个目录的文件互不引用。
   - 口令：和 `/cv` 同一个，口令页和检查接口共用（表单仍提交到 `/cv/unlock`），输一次两个网址都能看；`/cv2` 上线前解锁过 `/cv` 的浏览器，第一次打开 `/cv2` 要再输一次。nginx 配置 `/etc/nginx/snippets/pim-cv2.conf`（模板 `deploy/nginx-pim-cv2.conf`），依赖 `pim-cv.conf` 里的 `/_cv_auth` 和 `@cv_gate`，不能单独用。
   - Nike 章节的动效（`src/nike.js` 的 `acts`，按滚动位置算，只动 transform / opacity / clip-path）：左侧刻度尺和红色指针贯穿全章；阶段页钉住屏幕，三个阶段换底色和主图；活动节点的指针沿 10.7～10.29 走；四台手机依次升起、长图自动滚；楼层页钉住，左边列表、中间手机和红框、右边放大卡联动，点列表直接跳到该楼层。手机、打印、没有脚本时都是普通排版，钉住的规则一律带 `.js` 前缀。
   - AI 提效章节（`src/ai.html` / `ai.css` / `ai.js`，对应 Figma 第 48～56 页）：四款插件钉住切换（`data-scene="plug"`，标签可点，总览卡片直接跳到对应插件）、桌面工具、工作台六步钉住演示（`data-scene="flow"`，文字和蓝框位置在 `build.py` 的 `FLOW`）、返工前后拖动对比。链接指向钉住场景里的某一步时，落点由 `nike.js` 的 `stepTop()` 算。
