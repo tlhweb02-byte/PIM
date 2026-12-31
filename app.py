@@ -76,6 +76,7 @@ gpt = st.Page(mod_gpt.render_ui, title="ChatGPT 检测", icon=":material/network
 split = st.Page(mod_split.render_ui, title="分流测试", icon=":material/alt_route:", url_path="split")
 # 站外网址，点了在新标签页打开（地址直接写在这里会和 mod_ai 重复，统一用它的常量）
 fingerprint = st.Page(mod_ai.FINGERPRINT_URL, title="模型指纹检测", icon=":material/fingerprint:")
+arena = st.Page(mod_ai.ARENA_URL, title="Agent 编程榜", icon=":material/trophy:")
 # 作品集是 nginx 直接提供的静态页，不是 Streamlit 页面，只能放完整网址跳转；入口所有人可见（用户要求）
 cv = st.Page("https://rako.im/cv", title="作品集", icon=":material/badge:")
 
@@ -93,7 +94,7 @@ account = (st.Page(auth.render_account, title=user["username"], icon=":material/
            if user else st.Page(auth.render_login, title="登录 / 注册", icon=":material/login:", url_path="account"))
 
 main = [st.Page(home, title="首页", icon=":material/home:", url_path="home", default=True), work, excel, account]  # 表格转化放顶层、作品集收进「更多」（2026-12-16 用户要求对调）
-services = [ai, claude, claude_lower, gpt, split, fingerprint]  # AI 服务和检测类页面：收进「更多」最前面（2026-12-23 用户要求，原来是单独的「AI 服务」下拉菜单）
+services = [ai, claude, claude_lower, gpt, split, fingerprint, arena]  # AI 服务和检测类页面：收进「更多」最前面（2026-12-23 用户要求，原来是单独的「AI 服务」下拉菜单）
 create = [expand, dam, cutout, layer_split, upscale, compress]  # 「浣客生图」下拉菜单（智能扩图排第一，用户要求）：鼠标移上去展开、点一下进素材生成（assets/nav.js），位置由 motion.css 调整
 plugins = [figma_psd, figma_product, figma_table, figma_slice, claude_accounts, kuaixiatu]  # 「浣客软件库」下拉菜单（2026-12-24 用户要求，原来叫「Figma 插件」）：悬停展开，点按钮保持展开（没有自己的页面）；按 Figma 插件、Orca 插件、独立软件分组，组名和 logo 在 motion.css，改顺序要同步
 more = [*services, cv, fonts, stats, *([gen_log, pc] if is_owner or not user else []), vpn]  # 收进「更多」下拉菜单

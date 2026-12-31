@@ -43,6 +43,8 @@ PROMO = ("活动价", "随时涨价，涨价不另行通知。需要的话请尽
 
 # 第三方的模型指纹检测网站，只做跳转（新标签页打开）；app.py 的导航也用它
 FINGERPRINT_URL = "https://lab.awaara.cn/zh/model-fingerprint/#lab"
+# 第三方的 AI Agent 编程能力排行榜（Arena），只在导航放跳转（新标签页打开）
+ARENA_URL = "https://arena.ai/leaderboard/agent/code"
 
 # 自助检测入口：(名称, 网址, 说明)；http 开头的是站外网址，新标签页打开
 CHECKS = [

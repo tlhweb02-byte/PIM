@@ -154,7 +154,7 @@
   if (window.__rakoSub) return;
   window.__rakoSub = true;
   const BODY = '[data-testid="stTopNavPopoverBody"]:not(.rako-sub)', HEAD = BODY + ' a[href$="/ai"]';
-  const ITEMS = ["/Claude", "/gpt", "/split", "/model-fingerprint/#lab"].map((end) => `${BODY} a[href$="${end}"]`).join(); // 与 motion.css 里隐藏的一致
+  const ITEMS = ["/Claude", "/gpt", "/split", "/model-fingerprint/#lab", "/leaderboard/agent/code"].map((end) => `${BODY} a[href$="${end}"]`).join(); // 与 motion.css 里隐藏的一致
   let panel = null, head = null, timer = 0, touch = false;
   const watch = new MutationObserver(() => { if (!head.isConnected) close(); }); // 「更多」收起时一起收起
   function close() {
